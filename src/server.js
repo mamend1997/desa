@@ -340,6 +340,14 @@ function parseNumbers(value) {
   return String(value || '').split(/\r?\n/).map(entry => Number(entry.trim())).filter(Number.isFinite);
 }
 function makeChartData(item) {
+  if (item.category === 'Penduduk') {
+    return {
+      labels: ['85+', '80-84', '75-79', '70-74', '65-69', '60-64', '55-59', '50-54', '45-49', '40-44', '35-39', '30-34', '25-29', '20-24', '15-19', '10-14', '5-9', '0-4'],
+      values: [-10, -1, -9, -10, -23, -42, -74, -82, -69, -56, -73, -97, -117, -109, -114, -104, -95, -27],
+      secondary: [17, 10, 14, 17, 26, 55, 66, 100, 82, 76, 81, 86, 116, 107, 104, 80, 53, 22],
+      type: 'pyramid'
+    };
+  }
   return {
     labels: String(item.chart_labels || '').split(/\r?\n/).map(value => value.trim()).filter(Boolean),
     values: parseNumbers(item.chart_values),

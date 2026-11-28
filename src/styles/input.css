@@ -71,6 +71,8 @@ body { font-family: 'Arimo', 'Segoe UI', sans-serif; color: #173a30; background:
 .rich-editor ul { list-style: disc; padding-left: 1.5rem; }
 .rich-editor ol { list-style: decimal; padding-left: 1.5rem; }
 .infographic-chart { min-height: 340px; }
+.infographic-chart[data-pyramid="true"] { min-height: 520px; }
+#dusun-chart { max-height: 390px; }
 .infographic-card { box-shadow: 0 2px 6px rgba(7, 59, 44, .06); }
 @media (hover: hover) and (pointer: fine) {
   main article:not([data-carousel-item]),
