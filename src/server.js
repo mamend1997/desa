@@ -54,8 +54,18 @@ const resources = {
     { key: 'title', label: 'Judul', required: true }, { key: 'history', label: 'Sejarah desa', type: 'textarea' },
     { key: 'vision', label: 'Visi', type: 'textarea' }, { key: 'mission', label: 'Misi', type: 'textarea' },
     { key: 'borders', label: 'Batas wilayah', type: 'textarea' }, { key: 'geography', label: 'Geografis', type: 'textarea' },
+    { key: 'administration', label: 'Administrasi & wilayah (satu baris: label|isi)', type: 'textarea' },
+    { key: 'map_image', label: 'Peta wilayah desa', type: 'image' },
+    { key: 'history_image', label: 'Gambar sejarah desa', type: 'image' },
     { key: 'district', label: 'Kecamatan', placeholder: 'Contoh: Ciamis' },
-    { key: 'regency', label: 'Kabupaten', placeholder: 'Contoh: Ciamis' }
+    { key: 'regency', label: 'Kabupaten', placeholder: 'Contoh: Ciamis' },
+    { key: 'phone', label: 'Nomor telepon/WhatsApp' },
+    { key: 'email', label: 'Email desa' },
+    { key: 'instagram', label: 'Link Instagram' },
+    { key: 'facebook', label: 'Link Facebook' },
+    { key: 'twitter', label: 'Link X/Twitter' },
+    { key: 'youtube', label: 'Link YouTube' },
+    { key: 'tiktok', label: 'Link TikTok' }
   ] },
   pemerintah: { label: 'Pemerintah Desa / SOTK', singular: 'Aparatur', fields: [
     { key: 'title', label: 'Nama', required: true }, { key: 'position', label: 'Jabatan', required: true },
@@ -180,9 +190,10 @@ async function initDb() {
   if (!await db('admins').first()) {
     await db('admins').insert({ username: process.env.ADMIN_USERNAME || 'admin', password_hash: bcrypt.hashSync(process.env.ADMIN_PASSWORD || 'barowa123', 12) });
   }
-  const { seed, migrateVillageName } = require('./seed');
+  const { seed, migrateVillageName, migrateProfileData } = require('./seed');
   await seed(db);
   await migrateVillageName(db);
+  await migrateProfileData(db);
 }
 
 const app = express();

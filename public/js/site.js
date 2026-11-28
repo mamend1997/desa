@@ -1,4 +1,27 @@
 document.addEventListener('DOMContentLoaded', () => {
+  const lightbox = document.getElementById('gallery-lightbox');
+  const lightboxImage = document.getElementById('gallery-lightbox-image');
+  const lightboxCaption = document.getElementById('gallery-lightbox-caption');
+  const closeLightbox = () => {
+    if (!lightbox) return;
+    lightbox.classList.remove('open');
+    document.body.style.overflow = '';
+  };
+  if (lightbox && lightboxImage) {
+    document.querySelectorAll('[data-gallery-image]').forEach(photo => {
+      photo.addEventListener('click', () => {
+        lightboxImage.src = photo.dataset.galleryImage;
+        lightboxImage.alt = photo.dataset.galleryCaption || 'Foto galeri';
+        if (lightboxCaption) lightboxCaption.textContent = photo.dataset.galleryCaption || '';
+        lightbox.classList.add('open');
+        document.body.style.overflow = 'hidden';
+      });
+    });
+    document.getElementById('gallery-lightbox-close')?.addEventListener('click', closeLightbox);
+    lightbox.addEventListener('click', event => { if (event.target === lightbox) closeLightbox(); });
+    document.addEventListener('keydown', event => { if (event.key === 'Escape') closeLightbox(); });
+  }
+
   const newsFilters = document.querySelectorAll('.news-filter');
   const newsCards = document.querySelectorAll('.news-card');
   if (newsFilters.length && newsCards.length) {

@@ -13,7 +13,9 @@ body { font-family: 'Arimo', 'Segoe UI', sans-serif; color: #173a30; background:
 .header-typewriter::after { content: '|'; margin-left: 2px; opacity: .75; animation: header-caret .75s step-end infinite; }
 @keyframes header-caret { 50% { opacity: 0; } }
 @media (max-width: 640px) { .header-typewriter { max-width: 210px; overflow: hidden; text-overflow: clip; font-size: .72rem; } }
-.site-header-inner { background: linear-gradient(110deg, rgba(4, 71, 50, .98), rgba(15, 107, 78, .94) 58%, rgba(7, 59, 44, .98)); backdrop-filter: blur(14px); box-shadow: 0 10px 26px rgba(4, 59, 42, .16); }
+.site-header-inner { min-height: 64px; height: 64px; background: linear-gradient(110deg, rgba(4, 71, 50, .98), rgba(15, 107, 78, .94) 58%, rgba(7, 59, 44, .98)); backdrop-filter: blur(14px); box-shadow: 0 10px 26px rgba(4, 59, 42, .16); }
+.public-nav { height: auto; align-items: center; }
+.nav-trigger { min-height: 40px; align-items: center; line-height: 1.2; }
 .site-footer { background: linear-gradient(125deg, #073b2c 0%, #0a5942 58%, #176d53 100%); }
 .site-header-home { position: fixed; top: .5rem; left: 0; right: 0; }
 .announcement-bar { min-height: 46px; }

@@ -3,7 +3,7 @@ const bcrypt = require('bcryptjs');
 const demoContent = [
   ['banners', 'Selamat Datang di Desa Panyingkiran', 'Menjaga tradisi, merawat alam, membangun masa depan bersama.', 'active', 0, { subtitle: 'Informasi dan layanan masyarakat desa', image: '/theme/images/slider/slider-1-1.jpg' }],
   ['sambutan', 'Sambutan Kepala Desa', 'Drs. Andi Makkulau', 'published', 0, { nama: 'Drs. Andi Makkulau', jabatan: 'Kepala Desa Panyingkiran', content: 'Assalamu’alaikum warahmatullahi wabarakatuh.\n\nSelamat datang di website resmi Desa Panyingkiran. Media ini kami hadirkan sebagai ruang informasi, komunikasi, dan pelayanan bagi seluruh masyarakat. Mari bersama-sama menjaga kebersamaan dan membangun desa yang terbuka, maju, dan sejahtera.', image: '/theme/images/team/team-1-1.jpg' }],
-  ['profil', 'Mengenal Desa Panyingkiran', 'Desa Panyingkiran', 'published', 0, { district: 'Ciamis', regency: 'Ciamis', history: 'Desa Panyingkiran tumbuh dari tradisi gotong royong, pertanian, dan kedekatan masyarakat dengan alam.', vision: 'Terwujudnya Desa Panyingkiran yang maju, mandiri, sejahtera, dan berbudaya.', mission: 'Meningkatkan kualitas pelayanan publik.\nMenguatkan ekonomi masyarakat dan potensi lokal.\nMendorong pembangunan yang terbuka dan berkelanjutan.\nMerawat budaya serta semangat gotong royong.', borders: 'Batas administratif dan desa yang berbatasan dapat diperbarui melalui panel admin.', geography: 'Lengkapi informasi wilayah administratif melalui panel admin.' }],
+  ['profil', 'Mengenal Desa Panyingkiran', 'Desa Panyingkiran', 'published', 0, { district: 'Ciamis', regency: 'Ciamis', phone: '', email: '', instagram: '', facebook: '', twitter: '', youtube: '', tiktok: '', map_image: '/theme/images/backgrounds/contact-bg-1-1.jpg', history_image: '/theme/images/resources/about-two-1-1.jpg', administration: 'Kecamatan / Kabupaten|Ciamis, Jawa Barat\nKode Pos|46218\nLuas Wilayah|2,64 km²\nPopulasi|Sekitar 6.506 jiwa\nPembagian Wilayah|3 dusun (Gunungsari, Linggamanik, Panyingkiran), 9 RW, dan 36 RT\nKantor Desa|Jl. Linggamanik, Desa Panyingkiran, Kec. Ciamis', borders: 'Utara|Desa Imbanagara dan Kelurahan Sindangrasa\nTimur|Desa Pawindan\nSelatan|Desa Margaluyu (Kabupaten Tasikmalaya)\nBarat|Desa Imbanagara dan Kelurahan Singkup', geography: 'Desa Panyingkiran terletak di Kecamatan Ciamis dan berada di kawasan dataran serta area pertanian yang mendukung aktivitas warga.', history: 'Desa Panyingkiran tumbuh dari tradisi gotong royong, pertanian, dan kedekatan masyarakat dengan alam.', vision: 'Terwujudnya Desa Panyingkiran yang maju, mandiri, sejahtera, dan berbudaya.', mission: 'Meningkatkan kualitas pelayanan publik.\nMenguatkan ekonomi masyarakat dan potensi lokal.\nMendorong pembangunan yang terbuka dan berkelanjutan.\nMerawat budaya serta semangat gotong royong.', borders: 'Batas administratif dan desa yang berbatasan dapat diperbarui melalui panel admin.', geography: 'Lengkapi informasi wilayah administratif melalui panel admin.' }],
   ['pemerintah', 'Drs. Andi Makkulau', 'Kepala Desa', 'published', 0, { position: 'Kepala Desa', image: '/theme/images/team/team-1-1.jpg' }],
   ['pemerintah', 'Sitti Rahmawati, S.Sos.', 'Sekretaris Desa', 'published', 1, { position: 'Sekretaris Desa', image: '/theme/images/team/team-1-2.jpg' }],
   ['pemerintah', 'Muhammad Yusuf', 'Kasi Pemerintahan', 'published', 2, { position: 'Kasi Pemerintahan', image: '/theme/images/team/team-1-3.jpg' }],
@@ -97,6 +97,23 @@ function replaceVillageName(value) {
 async function migrateVillageName(db) {
   const rows = await db('content_items').select('id', 'title', 'slug', 'payload');
   for (const row of rows) {
+    if (row.title === 'Mengenal Desa Panyingkiran' || row.slug === 'profil') {
+      let payload = JSON.parse(row.payload || '{}');
+      payload = {
+        district: 'Ciamis', regency: 'Ciamis',
+        phone: payload.phone || '', email: payload.email || '', instagram: payload.instagram || '', facebook: payload.facebook || '', twitter: payload.twitter || '', youtube: payload.youtube || '', tiktok: payload.tiktok || '',
+        history: 'Latar Cerita Rakyat: Desa Panyingkiran didirikan kira-kira pada abad ke-17 oleh tokoh bernama Embah Gambir yang mendapat tugas dari Kerajaan Mataram untuk mencari permisiuri. Setelah bertahun-tahun mencari tanpa hasil dan khawatir hendak dihukum, ia bersembunyi (nyingkir) di hutan belantara—yang kemudian melahirkan nama Panyingkiran.\n\nPeninggalan Era Kolonial: Di wilayah desa ini terdapat Jembatan Cirahong (sekitar 202 meter) yang membentang di atas Sungai Citanduy dari masa pemerintahan kolonial Belanda (sekit ar 1893). Jembatan ini dikenal sebagai jembatan gandua/tunggal dua tingkat untuk kendaraan bermotor dan jalur kereta api.\n\nPerkembangan Budaya: Selain sektor pertanian, kawasan perkotaan/permukiman, Desa Panyingkiran juga dikenal dengan Kampung Angklung yang dirintis oleh Imudin dan dideklarasikan sebagai resmi pada 2014 sebagai sentra pembuatan dan edukasi wisata angklung.',
+        history_image: payload.history_image || '/theme/images/history/history-1-1.jpg',
+        map_image: payload.map_image || '/theme/images/resources/map-1-1.jpg',
+        administration: 'Kecamatan / Kabupaten|Kecamatan Ciamis, Kabupaten Ciamis, Jawa Barat\nKode Pos|46218\nLuas Wilayah|2,64 km²\nPopulasi|Sekitar 6.506 jiwa (data 2022)\nPembagian Wilayah|3 dusun (Gunungsari, Linggamanik, Panyingkiran), 9 RW, dan 36 RT\nKantor Desa|Jl. Linggamanik, Desa Panyingkiran, Kec. Ciamis',
+        borders: 'Utara|Desa Imbanagara dan Kelurahan Sindangrasa\nTimur|Desa Pawindan\nSelatan|Desa Margaluyu (Kabupaten Tasikmalaya)\nBarat|Desa Imbanagara dan Kelurahan Singkup',
+        geography: payload.geography || 'Desa Panyingkiran terletak di Kecamatan Ciamis, Kabupaten Ciamis, Jawa Barat.',
+        vision: payload.vision || '', mission: payload.mission || '', title: payload.title || 'Mengenal Desa Panyingkiran', borders: payload.borders && payload.borders.includes('|') ? payload.borders : 'Utara|Desa Imbanagara dan Kelurahan Sindangrasa\nTimur|Desa Pawindan\nSelatan|Desa Margaluyu (Kabupaten Tasikmalaya)\nBarat|Desa Imbanagara dan Kelurahan Singkup'
+      };
+      await db('content_items').where({ id: row.id }).update({ payload: JSON.stringify(payload) });
+      continue;
+    }
+
     const title = replaceVillageName(row.title);
     const slug = replaceVillageName(row.slug);
     const payload = JSON.stringify(replaceVillageName(JSON.parse(row.payload || '{}')));
@@ -104,6 +121,32 @@ async function migrateVillageName(db) {
       await db('content_items').where({ id: row.id }).update({ title, slug, payload });
     }
   }
+}
+
+async function migrateProfileData(db) {
+  const row = await db('content_items').where({ kind: 'profil' }).first();
+  if (!row) return;
+  let payload;
+  try { payload = JSON.parse(row.payload || '{}'); } catch { payload = {}; }
+  const defaults = {
+    district: 'Ciamis', regency: 'Ciamis',
+    phone: '', email: '', instagram: '', facebook: '', twitter: '', youtube: '', tiktok: '',
+    history: 'Latar Cerita Rakyat: Desa Panyingkiran didirikan kira-kira pada abad ke-17 oleh tokoh bernama Embah Gambir yang mendapat tugas dari Kerajaan Mataram untuk mencari permisiuri. Setelah bertahun-tahun mencari tanpa hasil dan khawatir akan dihukum, ia bersembunyi (nyingkir) di hutan belantara—yang kemudian melahirkan nama Panyingkiran.\n\nPeninggalan Era Kolonial: Di wilayah desa ini terdapat Jembatan Cirahong (sekitar 202 meter) yang membentang di atas Sungai Citanduy dari masa pemerintahan kolonial Belanda (sekitar tahun 1893). Jembatan ini dikenal sebagai jembatan gandua/tunggal dua tingkat untuk kendaraan bermotor dan jalur kereta api.\n\nPerkembangan Budaya: Selain sektor pertanian dan kawasan permukiman, Desa Panyingkiran juga dikenal dengan Kampung Angklung yang dirintis oleh Imudin dan dideklarasikan secara resmi pada 2014 sebagai sentra pembuatan serta edukasi wisata angklung.',
+    history_image: '/theme/images/history/history-1-1.jpg',
+    map_image: '/theme/images/resources/map-1-1.jpg',
+    administration: 'Kecamatan / Kabupaten|Kecamatan Ciamis, Kabupaten Ciamis, Jawa Barat\nKode Pos|46218\nLuas Wilayah|2,64 km²\nPopulasi|Sekitar 6.506 jiwa (data 2022)\nPembagian Wilayah|3 dusun (Gunungsari, Linggamanik, Panyingkiran), 9 RW, dan 36 RT\nKantor Desa|Jl. Linggamanik, Desa Panyingkiran, Kec. Ciamis',
+    borders: 'Utara|Desa Imbanagara dan Kelurahan Sindangrasa\nTimur|Desa Pawindan\nSelatan|Desa Margaluyu (Kabupaten Tasikmalaya)\nBarat|Desa Imbanagara dan Kelurahan Singkup',
+    geography: 'Desa Panyingkiran terletak di Kecamatan Ciamis, Kabupaten Ciamis, Jawa Barat.'
+  };
+  const nextPayload = { ...defaults, ...payload, district: payload.district || defaults.district, regency: payload.regency || defaults.regency,
+    history: payload.history && payload.history.length > 40 ? payload.history : defaults.history,
+    history_image: payload.history_image || defaults.history_image,
+    map_image: payload.map_image || defaults.map_image,
+    administration: payload.administration || defaults.administration,
+    borders: payload.borders && payload.borders.includes('|') ? payload.borders : defaults.borders,
+    geography: payload.geography && !payload.geography.includes('Lengkapi') ? payload.geography : defaults.geography
+  };
+  await db('content_items').where({ id: row.id }).update({ payload: JSON.stringify(nextPayload) });
 }
 
 async function seed(db) {
@@ -120,4 +163,4 @@ async function seed(db) {
   }
 }
 
-module.exports = { seed, migrateVillageName };
+module.exports = { seed, migrateVillageName, migrateProfileData };
