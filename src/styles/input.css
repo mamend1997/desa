@@ -97,7 +97,7 @@ body { font-family: 'Arimo', 'Segoe UI', sans-serif; color: #173a30; background:
 [data-penduduk-panel][hidden] { display: none !important; }
 .infografis-action { display: inline-flex; align-items: center; border: 1px solid #dbe4df; border-radius: .375rem; background: #fff; padding: .65rem .85rem; color: #075b45; font-size: .75rem; font-weight: 700; box-shadow: 0 2px 8px rgba(7,59,44,.06); transition: background-color .18s ease, color .18s ease; }
 .infografis-action:hover { background: #075b45; color: #fff; }
-@media print { main, body { background: #fff !important; } .site-header, .site-footer, .infografis-action, .penduduk-subtabs, .chart-view-toggle, .announcement-bar { display: none !important; } [data-penduduk-panel][hidden] { display: block !important; } }
+
 .chart-view-toggle { display: inline-flex; gap: 2px; border: 1px solid #dbe4df; border-radius: .375rem; background: #f8faf9; padding: 3px; }
 .chart-view-toggle button { border-radius: .25rem; padding: .45rem .7rem; color: #64748b; font-size: .75rem; font-weight: 700; transition: background-color .18s ease, color .18s ease; }
 .chart-view-toggle button.active { background: #075b45; color: #fff; }
@@ -105,10 +105,11 @@ body { font-family: 'Arimo', 'Segoe UI', sans-serif; color: #173a30; background:
 #pekerjaan-scroll-list::-webkit-scrollbar-track { background: #eef2ef; }
 #pekerjaan-scroll-list::-webkit-scrollbar-thumb { border-radius: 999px; background: #9ab4a7; }
 @media print {
-  body * { visibility: hidden !important; }
-  [data-penduduk-panel="umur"], [data-penduduk-panel="umur"] * { visibility: visible !important; }
-  [data-penduduk-panel="umur"] { position: absolute !important; left: 0; top: 0; width: 100%; }
-  #print-umur-table { display: none !important; }
+  body { background: #fff !important; }
+  .site-header, .site-footer, .infografis-action, .penduduk-subtabs, .chart-view-toggle, .announcement-bar, [data-penduduk-panel][hidden] { display: none !important; }
+  [data-penduduk-panel]:not([hidden]) { display: block !important; width: 100% !important; position: static !important; }
+  [data-penduduk-panel]:not([hidden]) table { width: 100% !important; }
+  [data-penduduk-panel]:not([hidden]) .infographic-chart { max-height: 420px; }
 }
 #dusun-chart { width: 100% !important; height: 390px !important; max-height: 390px; }
 #pekerjaan-table { grid-column: 1 / -1; width: 100%; }

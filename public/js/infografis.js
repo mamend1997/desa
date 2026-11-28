@@ -497,9 +497,6 @@ const initPendudukSubtabs = () => {
   const panels = Array.from(document.querySelectorAll('[data-penduduk-panel]'));
   if (!tabs.length || !panels.length) return;
 
-  const printButton = document.getElementById('print-umur-table');
-  printButton?.addEventListener('click', () => window.print());
-
   tabs.forEach(tab => {
     tab.addEventListener('click', () => {
       const target = tab.dataset.pendudukTab;

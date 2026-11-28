@@ -101,16 +101,24 @@ document.addEventListener('DOMContentLoaded', () => {
         window.print();
         return;
       }
-      const activeTable = document.querySelector('[data-penduduk-panel]:not([hidden]) table')
-        || document.querySelector('main table');
+
+      const activePanel = document.querySelector('[data-penduduk-panel]:not([hidden])')
+        || document.querySelector('main');
+      const activeTable = activePanel?.querySelector('table');
       if (!activeTable) return;
-      const rows = Array.from(activeTable.querySelectorAll('tr')).map(row =>
-        Array.from(row.cells).map(cell => `"${cell.textContent.trim().replace(/"/g, '""')}"`).join(',')
-      );
-      const blob = new Blob(['\ufeff' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+
+      const caption = activeTable.querySelector('caption')?.textContent.trim() || 'Infografis Kependudukan';
+      const title = document.querySelector('h1')?.textContent.trim() || 'Infografis Desa';
+      const tableClone = activeTable.cloneNode(true);
+      tableClone.setAttribute('border', '1');
+      tableClone.setAttribute('cellpadding', '6');
+      tableClone.setAttribute('style', 'border-collapse:collapse;width:100%;font-family:Arial,sans-serif');
+
+      const excelHtml = `<!doctype html><html><head><meta charset="utf-8"><style>table{border-collapse:collapse;width:100%;}th,td{border:1px solid #64748b;padding:6px;text-align:center;}th{background:#475569;color:#fff;}caption{font-weight:bold;text-align:left;padding:8px;}</style></head><body><h2>${title}</h2><h3>${caption}</h3>${tableClone.outerHTML}</body></html>`;
+      const blob = new Blob(['\ufeff' + excelHtml], { type: 'application/vnd.ms-excel;charset=utf-8' });
       const link = document.createElement('a');
       link.href = URL.createObjectURL(blob);
-      link.download = `infografis-${window.location.pathname.split('/').filter(Boolean).pop() || 'desa'}.csv`;
+      link.download = `infografis-${caption.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'desa'}-${window.location.pathname.split('/').filter(Boolean).pop() || 'desa'}.xls`;
       link.click();
       URL.revokeObjectURL(link.href);
     });
