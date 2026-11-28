@@ -1,4 +1,21 @@
 document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('[data-password-toggle]').forEach(button => {
+    button.addEventListener('click', event => {
+      event.preventDefault();
+      const input = document.querySelector('input[name="password"]');
+      if (!input) return;
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      button.setAttribute('aria-label', show ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
+      button.setAttribute('title', show ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
+      const icon = button.querySelector('i');
+      if (icon) {
+        icon.classList.remove('fa-eye', 'fa-eye-slash');
+        icon.classList.add(show ? 'fa-eye-slash' : 'fa-eye');
+      }
+    });
+  });
+
   const sidebar = document.getElementById('admin-sidebar');
   const backdrop = document.getElementById('admin-backdrop');
   const open = document.getElementById('admin-open');
