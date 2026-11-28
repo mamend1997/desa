@@ -45,9 +45,9 @@ const infographicContent = [
   }],
   ['APBDes Panyingkiran Tahun 2026', 'apbdes', 'APBDes', 2026, 1, {
     excerpt: 'Ringkasan pendapatan, belanja, serta pembiayaan desa. Nilai ini merupakan data ilustrasi dan dapat diganti melalui panel admin.',
-    summary: 'Pendapatan|Rp 886.027.890\nBelanja|Rp 889.716.686\nPenerimaan pembiayaan|Rp 23.688.796\nPengeluaran pembiayaan|Rp 20.000.000',
-    chart_type: 'bar', chart_labels: 'Pendapatan\nBelanja\nPenerimaan pembiayaan\nPengeluaran pembiayaan',
-    chart_values: '886027890\n889716686\n23688796\n20000000', chart_values_secondary: ''
+    summary: 'Pendapatan|Rp 850.000.000\nBelanja|Rp 620.000.000\nPembiayaan|Rp 50.000.000',
+    chart_type: 'bar', chart_labels: 'Pendapatan\nBelanja\nPembiayaan',
+    chart_values: '850000000\n620000000\n50000000', chart_values_secondary: '425000000\n298000000\n25000000'
   }],
   ['Data Stunting Desa Tahun 2026', 'stunting', 'Stunting', 2026, 2, {
     excerpt: 'Pemantauan indikator keluarga dan layanan kesehatan masyarakat. Data contoh, bukan data kesehatan resmi.',

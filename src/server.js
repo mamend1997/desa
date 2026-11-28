@@ -436,7 +436,10 @@ async function showInfographic(slug, res, next) {
     const selected = items.find(item => item.slug === slug) || items[0];
     if (!selected) return res.status(404).render('public', { page: 'not-found', pageTitle: 'Infografis tidak tersedia', navPages: [] });
     const infographicTabs = items.map(item => ({ ...item, icon: infographicIcons[item.category] || 'fa-chart-pie' }));
-    renderPublic(res, 'infografis', { pageTitle: `${selected.category} Desa Panyingkiran`, infographic: selected, infographicTabs, chartData: makeChartData(selected), populationData: makePopulationData(selected) });
+    const apbItems = selected.category === 'APBDes'
+      ? await getItems('apb', { published: true }).then(rows => rows.filter(item => Number(item.year) === Number(selected.year)))
+      : [];
+    renderPublic(res, 'infografis', { pageTitle: `${selected.category} Desa Panyingkiran`, infographic: selected, infographicTabs, chartData: makeChartData(selected), populationData: makePopulationData(selected), budget: apbItems });
   } catch (error) { next(error); }
 }
 app.get('/infografis', (_req, res, next) => showInfographic(null, res, next));

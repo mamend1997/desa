@@ -1,4 +1,19 @@
 const initInfographicCharts = () => {
+  const apbCanvas = document.getElementById('apbdes-chart');
+  const apbDataElement = document.getElementById('apbdes-chart-data');
+  if (apbCanvas && apbDataElement && typeof Chart !== 'undefined') {
+    let apbData;
+    try { apbData = JSON.parse(apbDataElement.textContent); } catch { apbData = null; }
+    if (apbData) {
+      if (Chart.getChart(apbCanvas)) Chart.getChart(apbCanvas).destroy();
+      new Chart(apbCanvas, {
+        type: 'doughnut',
+        data: { labels: apbData.labels, datasets: [{ label: 'Anggaran', data: apbData.budget, backgroundColor: ['#075b45','#4b947d','#f1bd5b'], borderColor: '#ffffff', borderWidth: 2 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: true, position: 'bottom' }, tooltip: { callbacks: { label: context => `${context.label}: Rp ${Number(context.parsed).toLocaleString('id-ID')}` } } } }
+      });
+    }
+  }
+
   const dusunCanvas = document.getElementById('dusun-chart');
   const dusunDataElement = document.getElementById('dusun-chart-data');
   if (dusunCanvas && dusunDataElement && typeof Chart !== 'undefined') {
@@ -443,7 +458,24 @@ const initChartViewToggles = () => {
         const target = toggle.dataset.chartToggle;
         const view = button.dataset.chartView;
 
-        if (target === 'dusun') {
+        if (target === 'apbdes') {
+          const canvas = document.getElementById('apbdes-chart');
+          const dataNode = document.getElementById('apbdes-chart-data');
+          if (!canvas || !dataNode) return;
+          let data;
+          try { data = JSON.parse(dataNode.textContent); } catch { return; }
+          if (Chart.getChart(canvas)) Chart.getChart(canvas).destroy();
+          new Chart(canvas, {
+            type: view === 'bar' ? 'bar' : 'doughnut',
+            data: { labels: data.labels, datasets: view === 'doughnut' ? [
+              { label: 'Anggaran', data: data.budget, backgroundColor: ['#075b45','#4b947d','#f1bd5b'], borderColor: '#ffffff', borderWidth: 2 }
+            ] : [
+              { label: 'Anggaran', data: data.budget, backgroundColor: ['#075b45','#4b947d','#79bdaa'], borderWidth: 1, borderRadius: 5 },
+              { label: 'Realisasi', data: data.realization, backgroundColor: ['#ef6f73','#f1bd5b','#5d73d8'], borderWidth: 1, borderRadius: 5 }
+            ] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: view === 'doughnut', position: 'bottom' }, tooltip: { callbacks: { label: context => `${context.dataset.label}: Rp ${Number(context.parsed.y ?? context.parsed).toLocaleString('id-ID')}` } } }, scales: view === 'bar' ? { y: { beginAtZero: true, grid: { color: '#e8eeeb' }, ticks: { callback: value => `Rp ${Number(value).toLocaleString('id-ID')}` } }, x: { grid: { display: false } } } : {} }
+          });
+        } else if (target === 'dusun') {
           const canvas = document.getElementById('dusun-chart');
           if (!canvas) return;
           if (Chart.getChart(canvas)) Chart.getChart(canvas).destroy();
