@@ -212,10 +212,36 @@ const syncAgeTableWithPyramid = () => {
   const femaleTotal = female.reduce((sum, value) => sum + value, 0);
   const total = maleTotal + femaleTotal;
 
+  const sortedRows = [...rows].sort((a, b) => {
+    const getStart = row => {
+      const text = row.cells[1]?.textContent.trim() || '';
+      if (text.startsWith('85')) return 85;
+      const match = text.match(/^(\d+)/);
+      return match ? Number(match[1]) : -1;
+    };
+    return getStart(a) - getStart(b);
+  });
+  const tbody = table.querySelector('tbody');
+  sortedRows.forEach((row, index) => {
+    tbody.appendChild(row);
+    if (row.cells[0]) row.cells[0].textContent = String(index + 1);
+  });
+
+  const summaryCards = document.querySelectorAll('article.infographic-card');
+  summaryCards.forEach(card => {
+    const label = card.querySelector('span.text-xs')?.textContent.trim().toLowerCase();
+    const value = card.querySelector('strong');
+    if (!value) return;
+    if (label === 'total penduduk') value.textContent = `${total.toLocaleString('id-ID')} jiwa`;
+    if (label === 'laki-laki') value.textContent = `${maleTotal.toLocaleString('id-ID')} jiwa`;
+    if (label === 'perempuan') value.textContent = `${femaleTotal.toLocaleString('id-ID')} jiwa`;
+  });
+
   rows.forEach(row => {
     const groupCell = row.cells[1];
     if (!groupCell) return;
-    const label = groupCell.textContent.trim().replace(/\s*Tahun\s*$/, '').replace(/^(\d+)-(\d+)$/, '$1-$2');
+    let label = groupCell.textContent.trim().replace(/\s*Tahun\s*$/, '').replace(/^(\d+)-(\d+)$/, '$1-$2');
+    if (label === '85+') label = '85+';
     const chartIndex = chartData.labels.findIndex(value => value === label);
     if (chartIndex < 0) return;
 
