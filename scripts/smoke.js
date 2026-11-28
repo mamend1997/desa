@@ -20,7 +20,26 @@ async function run() {
   assert.match(html, /Desa Panyingkiran/);
   assert.doesNotMatch(html, /Barowa|Kecamatan Bua|Kabupaten Luwu/);
   assert.match(html, /Wisata Alam Wai Tiddo/);
+  assert.match(html, /SISTEM INFORMASI DESA/);
+  assert.match(html, /name="q"/);
+  assert.equal((html.match(/portal-action-card/g) || []).length, 9);
+  assert.match(html, /class="site-footer/);
+  assert.match(html, /Nomor telepon belum tersedia/);
   console.log('PASS public homepage and seeded content');
+
+  response = await fetch(`${base}/profil`);
+  html = await response.text();
+  assert.equal(response.status, 200);
+  assert.match(html, /href="\/">Beranda/);
+  assert.doesNotMatch(html, /Kehidupan masyarakat tumbuh dari tradisi gotong royong/);
+  assert.doesNotMatch(html, /Batas administratif terperinci dapat diperbarui/);
+  console.log('PASS profile migration text normalized');
+
+  response = await fetch(`${base}/cari?q=penduduk`);
+  html = await response.text();
+  assert.equal(response.status, 200);
+  assert.match(html, /Jumlah Penduduk dan Kepala Keluarga/);
+  console.log('PASS homepage search returns published infographic content');
 
   response = await fetch(`${base}/berita`);
   html = await response.text();

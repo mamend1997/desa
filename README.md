@@ -38,3 +38,5 @@ politaro/assets/    Aset visual template yang sudah tersedia
 ```
 
 Seed Wai Tiddo, Pakalolo, aparatur, berita, serta angka APB adalah contoh awal untuk diedit melalui admin, bukan pengganti verifikasi data resmi. Sesuaikan contoh kontak WhatsApp dan data geografis dengan data pemerintah desa sebelum dipublikasikan.
+
+Foto latar beranda dibundel lokal di `public/panyingkiran-fields.jpg` dari Unsplash (`photo-1500382017468-9049fed747ef`) dan digunakan sesuai [Unsplash License](https://unsplash.com/license). Grafik memakai animasi naik dari baseline; angka ringkasan menghitung dari nol.

@@ -234,8 +234,9 @@ function flash(req, message) { req.session.notice = message; }
 function renderPublic(res, page, locals = {}) {
   return res.render('public', {
     page, pageTitle: 'Desa Panyingkiran', navPages: [], banners: [], greeting: null, news: [], potentials: [],
-    tourism: [], products: [], budget: [], profile: null, people: [], collection: null, items: [],
+    tourism: [], products: [], budget: [], profile: null, people: [], population: null, collection: null, items: [],
     selectedCategory: '', item: null, related: [], infographicTabs: [], infographic: null, chartData: null,
+    searchTerm: '', searchResults: [],
     submittedReference: null, formError: null,
     formValues: null, checkedReference: '', checkedComplaint: null, checkError: null, errorMessage: '', ...locals
   });
@@ -244,16 +245,33 @@ function viewData(row) { return row ? { ...row, ...safeData(row) } : null; }
 
 app.get('/', async (_req, res, next) => {
   try {
-    const [banners, greeting, news, potentials, tourism, products, budget, pages] = await Promise.all([
+    const [banners, greeting, news, potentials, tourism, products, budget, pages, people, infographics] = await Promise.all([
       getItems('banners', { published: true }), getItems('sambutan', { limit: 1 }),
-      getItems('berita', { published: true, limit: 3 }), getItems('potensi', { published: true, limit: 3 }),
+      getItems('berita', { published: true, limit: 4 }), getItems('potensi', { published: true, limit: 3 }),
       getItems('wisata', { published: true, limit: 2 }), getItems('umkm', { published: true, limit: 4 }),
-      getItems('apb', { published: true }), getItems('halaman', { published: true })
+      getItems('apb', { published: true }), getItems('halaman', { published: true }),
+      getItems('pemerintah', { published: true }), getItems('infografis', { published: true })
     ]);
     const currentYear = new Date().getFullYear();
     const yearBudget = budget.filter(item => Number(item.year) === currentYear);
-    renderPublic(res, 'home', { banners, greeting: greeting[0], news, potentials, tourism, products, budget: yearBudget,
+    renderPublic(res, 'home', { banners, greeting: greeting[0], news, potentials, tourism, products, budget: yearBudget, people,
+      population: infographics.find(item => item.category === 'Penduduk') || null,
       navPages: pages.filter(item => item.nav_visible === 'yes').sort((a, b) => Number(a.sort_order || 0) - Number(b.sort_order || 0)) });
+  } catch (error) { next(error); }
+});
+app.get('/cari', async (req, res, next) => {
+  try {
+    const searchTerm = String(req.query.q || '').trim().slice(0, 100);
+    const publicKinds = ['berita', 'wisata', 'umkm', 'galeri', 'potensi', 'halaman', 'infografis', 'listing'];
+    let query = db('content_items').whereIn('status', ['published', 'active', '']).whereIn('kind', publicKinds);
+    if (searchTerm) {
+      const pattern = `%${searchTerm}%`;
+      query = query.andWhere(builder => builder.where('title', 'like', pattern).orWhere('payload', 'like', pattern));
+    } else {
+      query = query.whereRaw('1 = 0');
+    }
+    const searchResults = (await query.orderBy('updated_at', 'desc').limit(30)).map(viewData);
+    renderPublic(res, 'search-results', { pageTitle: 'Hasil Pencarian', searchTerm, searchResults });
   } catch (error) { next(error); }
 });
 

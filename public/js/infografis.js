@@ -26,7 +26,10 @@ document.addEventListener('DOMContentLoaded', () => {
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      animation: { duration: 850, easing: 'easeOutCubic' },
+      animation: { duration: 1250, easing: 'easeOutCubic' },
+      animations: data.type === 'doughnut'
+        ? { circumference: { from: 0, duration: 1250, easing: 'easeOutCubic' } }
+        : { y: { from: context => context.chart.scales.y.getPixelForValue(0), duration: 1250, easing: 'easeOutCubic' } },
       plugins: { legend: { display: data.type === 'doughnut' || datasets.length > 1, position: 'bottom' } },
       scales: data.type === 'doughnut' ? {} : { y: { beginAtZero: true, grid: { color: '#e8eeeb' }, ticks: { color: '#68756f' } }, x: { grid: { display: false }, ticks: { color: '#68756f' } } }
     }

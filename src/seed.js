@@ -77,7 +77,9 @@ function replaceVillageName(value) {
       .replace(/Wilayah Desa Panyingkiran berbatasan dengan desa-desa di Kecamatan Bua\./gi, 'Batas administratif dan desa yang berbatasan dapat diperbarui melalui panel admin.')
       .replace(/Berada di Kecamatan Bua, Kabupaten Luwu, Provinsi Sulawesi Selatan\./gi, 'Lengkapi informasi wilayah administratif melalui panel admin.')
       .replace(/Kecamatan Bua, Kabupaten Luwu, Sulawesi Selatan/gi, 'Informasi dan layanan masyarakat desa')
-      .replace(/Desa Panyingkiran, Kecamatan Bua(?:, Kabupaten Luwu)?/gi, 'Desa Panyingkiran');
+      .replace(/Desa Panyingkiran, Kecamatan Bua(?:, Kabupaten Luwu)?/gi, 'Desa Panyingkiran')
+      .replace(/Desa Panyingkiran tumbuh dari tradisi gotong royong, pertanian, dan kedekatan masyarakat dengan alam\. Kehidupan masyarakat tumbuh dari tradisi gotong royong, pertanian, dan kedekatan dengan alam\./gi, 'Desa Panyingkiran tumbuh dari tradisi gotong royong, pertanian, dan kedekatan masyarakat dengan alam.')
+      .replace(/Batas administratif dan desa yang berbatasan dapat diperbarui melalui panel admin\. Batas administratif terperinci dapat diperbarui melalui pemerintah desa\./gi, 'Batas administratif dan desa yang berbatasan dapat diperbarui melalui panel admin.');
   }
   if (Array.isArray(value)) return value.map(replaceVillageName);
   if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, replaceVillageName(entry)]));

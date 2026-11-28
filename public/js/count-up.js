@@ -19,14 +19,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const hasPeriod = raw.includes('.');
     let normalized = raw;
     let fractionDigits = 0;
+    let useGrouping = false;
 
     if (hasComma && hasPeriod) {
       const decimalSeparator = raw.lastIndexOf(',') > raw.lastIndexOf('.') ? ',' : '.';
       const groupingSeparator = decimalSeparator === ',' ? '.' : ',';
       fractionDigits = Math.min(2, raw.length - raw.lastIndexOf(decimalSeparator) - 1);
       normalized = raw.split(groupingSeparator).join('').replace(decimalSeparator, '.');
+      useGrouping = true;
     } else if ((hasComma || hasPeriod) && groupedPattern.test(raw)) {
       normalized = raw.replace(/[.,]/g, '');
+      useGrouping = true;
     } else if (hasComma || hasPeriod) {
       const separator = hasComma ? ',' : '.';
       fractionDigits = Math.min(2, raw.length - raw.lastIndexOf(separator) - 1);
@@ -35,15 +38,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const amount = Number(normalized);
     return Number.isFinite(amount)
-      ? { amount, prefix: match[1] || '', suffix: match[3] || '', fractionDigits }
+      ? { amount, prefix: match[1] || '', suffix: match[3] || '', fractionDigits, useGrouping }
       : null;
   }
 
   function animateCounter(counter, delay = 0) {
-    const { node, amount, prefix, suffix, fractionDigits } = counter;
+    const { node, amount, prefix, suffix, fractionDigits, useGrouping } = counter;
     const formatter = new Intl.NumberFormat('id-ID', {
       minimumFractionDigits: fractionDigits,
-      maximumFractionDigits: fractionDigits
+      maximumFractionDigits: fractionDigits,
+      useGrouping
     });
     const duration = 1400;
     const start = performance.now() + delay;
