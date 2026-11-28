@@ -44,19 +44,19 @@ const infographicContent = [
     chart_values: '392\n516\n524\n493\n341', chart_values_secondary: '378\n502\n501\n478\n329'
   }],
   ['APBDes Panyingkiran Tahun 2026', 'apbdes', 'APBDes', 2026, 1, {
-    excerpt: 'Ringkasan pendapatan, belanja, serta pembiayaan desa. Nilai ini merupakan data ilustrasi dan dapat diganti melalui panel admin.',
+    excerpt: 'Ringkasan pendapatan, belanja, serta pembiayaan desa.'
     summary: 'Pendapatan|Rp 850.000.000\nBelanja|Rp 620.000.000\nPembiayaan|Rp 50.000.000',
     chart_type: 'bar', chart_labels: 'Pendapatan\nBelanja\nPembiayaan',
     chart_values: '850000000\n620000000\n50000000', chart_values_secondary: '425000000\n298000000\n25000000'
   }],
   ['Data Stunting Desa Tahun 2026', 'stunting', 'Stunting', 2026, 2, {
-    excerpt: 'Pemantauan indikator keluarga dan layanan kesehatan masyarakat. Data contoh, bukan data kesehatan resmi.',
+    excerpt: 'Pemantauan indikator keluarga dan layanan kesehatan masyarakat.'
     summary: 'Balita dipantau|318 anak\nKeluarga sasaran|294 keluarga\nPosyandu aktif|6 unit',
     chart_type: 'bar', chart_labels: 'Keluarga sasaran\nBerisiko\nBaduta\nBalita\nPasangan usia subur\nPUS hamil',
     chart_values: '294\n12\n23\n48\n37\n7', chart_values_secondary: ''
   }],
   ['Jumlah Penerima Bantuan Sosial', 'bansos', 'Bansos', 2026, 3, {
-    excerpt: 'Gambaran penerima program bantuan sosial. Perbarui data berdasarkan sumber dan periode pelaporan resmi.',
+    excerpt: 'Gambaran penerima program bantuan sosial.',
     summary: 'Bantuan pangan|231 keluarga\nPKH|42 keluarga\nBLT|30 keluarga\nBPNT|0 keluarga',
     chart_type: 'bar', chart_labels: 'Bantuan pangan\nPKH\nBLT\nBPNT',
     chart_values: '231\n42\n30\n0', chart_values_secondary: ''
@@ -68,7 +68,7 @@ const infographicContent = [
     chart_values: '86\n85\n74\n67\n96\n91', chart_values_secondary: ''
   }],
   ['Capaian SDGs Desa', 'sdgs', 'SDGs', 2026, 5, {
-    excerpt: 'Capaian tujuan pembangunan berkelanjutan di tingkat desa. Nilai contoh ini harus disesuaikan dengan hasil pendataan resmi.',
+    excerpt: 'Capaian tujuan pembangunan berkelanjutan di tingkat desa.'
     summary: 'Skor SDGs|34,43\nTujuan SDGs|18\nData terakhir|2026',
     chart_type: 'doughnut', chart_labels: 'Tanpa kemiskinan\nTanpa kelaparan\nSehat dan sejahtera\nPendidikan berkualitas\nAir bersih dan sanitasi\nLingkungan',
     chart_values: '69\n50\n75\n19\n74\n48', chart_values_secondary: ''

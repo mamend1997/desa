@@ -458,7 +458,29 @@ const initChartViewToggles = () => {
         const target = toggle.dataset.chartToggle;
         const view = button.dataset.chartView;
 
-        if (target === 'apbdes') {
+        if (target === 'stunting' || target === 'bansos') {
+          const canvas = document.querySelector('[data-infographic-chart]');
+          if (!canvas) return;
+          let data;
+          try { data = JSON.parse(canvas.dataset.chart); } catch { return; }
+          if (Chart.getChart(canvas)) Chart.getChart(canvas).destroy();
+          const colors = ['#075b45','#4b947d','#79bdaa','#ef6f73','#f1bd5b','#9ac68a'];
+          if (view === 'doughnut') {
+            new Chart(canvas, {
+              type: 'doughnut',
+              data: { labels: data.labels, datasets: [{ label: 'Jumlah', data: data.values, backgroundColor: colors, borderColor: '#ffffff', borderWidth: 2 }] },
+              options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: true, position: 'bottom' }, tooltip: { callbacks: { label: context => `${context.label}: ${Number(context.parsed).toLocaleString('id-ID')}` } } } }
+            });
+          } else {
+            const datasets = [{ label: canvas.dataset.label || 'Jumlah', data: data.values, backgroundColor: '#4b947d', borderRadius: 5, borderSkipped: false }];
+            if (data.secondary?.length) datasets.push({ label: canvas.dataset.secondaryLabel || 'Perbandingan', data: data.secondary, backgroundColor: '#075b45', borderRadius: 5, borderSkipped: false });
+            new Chart(canvas, {
+              type: 'bar',
+              data: { labels: data.labels, datasets },
+              options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: datasets.length > 1, position: 'bottom' } }, scales: { y: { beginAtZero: true, grid: { color: '#e8eeeb' } }, x: { grid: { display: false } } } }
+            });
+          }
+        } else if (target === 'apbdes') {
           const canvas = document.getElementById('apbdes-chart');
           const dataNode = document.getElementById('apbdes-chart-data');
           if (!canvas || !dataNode) return;
