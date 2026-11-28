@@ -7,8 +7,9 @@ module.exports = {
         desa: { red: '#075b45', green: '#176d53', blue: '#4b947d', ink: '#073b2c', mist: '#f3f5f4' }
       },
       fontFamily: {
-        sans: ['Arimo', 'sans-serif'],
-        display: ['Merriweather', 'Georgia', 'serif']
+        sans: ['Arimo', 'Segoe UI', 'sans-serif'],
+        serif: ['Arimo', 'Segoe UI', 'sans-serif'],
+        display: ['Arimo', 'Segoe UI', 'sans-serif']
       }
     }
   },

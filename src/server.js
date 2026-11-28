@@ -267,6 +267,33 @@ app.get('/', async (_req, res, next) => {
       navPages: pages.filter(item => item.nav_visible === 'yes').sort((a, b) => Number(a.sort_order || 0) - Number(b.sort_order || 0)) });
   } catch (error) { next(error); }
 });
+app.get('/api/search', async (req, res, next) => {
+  try {
+    const searchTerm = String(req.query.q || '').trim().slice(0, 100);
+    if (!searchTerm) return res.json({ results: [] });
+
+    const publicKinds = ['berita', 'wisata', 'umkm', 'galeri', 'potensi', 'halaman', 'infografis', 'listing'];
+    const pattern = `%${searchTerm}%`;
+    const rows = await db('content_items')
+      .whereIn('status', ['published', 'active', ''])
+      .whereIn('kind', publicKinds)
+      .andWhere(builder => builder.where('title', 'like', pattern).orWhere('payload', 'like', pattern))
+      .orderBy('updated_at', 'desc')
+      .limit(8);
+
+    const results = rows.map(row => {
+      const item = viewData(row);
+      let href = `/${item.kind === 'umkm' ? 'belanja' : item.kind}`;
+      if (item.kind === 'halaman') href = `/halaman/${item.slug}`;
+      if (item.kind === 'berita' || item.kind === 'wisata') href = `/${item.kind}/${item.slug}`;
+      if (item.kind === 'infografis') href = `/infografis/${item.slug}`;
+      return { title: item.title, kind: item.kind, href };
+    });
+
+    res.json({ results });
+  } catch (error) { next(error); }
+});
+
 app.get('/cari', async (req, res, next) => {
   try {
     const searchTerm = String(req.query.q || '').trim().slice(0, 100);

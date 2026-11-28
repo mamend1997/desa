@@ -1,4 +1,104 @@
 document.addEventListener('DOMContentLoaded', () => {
+  const searchForm = document.getElementById('portal-search-form');
+  const searchInput = document.getElementById('portal-search');
+  const searchResults = document.getElementById('portal-search-results');
+  if (searchForm && searchInput && searchResults) {
+    let searchTimer;
+    let activeIndex = -1;
+
+    const closeResults = () => {
+      searchResults.classList.add('hidden');
+      searchResults.innerHTML = '';
+      searchInput.setAttribute('aria-expanded', 'false');
+      searchInput.removeAttribute('aria-activedescendant');
+      activeIndex = -1;
+    };
+
+    const renderResults = results => {
+      activeIndex = -1;
+      searchResults.innerHTML = '';
+      if (!results.length) {
+        closeResults();
+        return;
+      }
+      results.forEach((result, index) => {
+        const link = document.createElement('a');
+        link.id = `portal-search-option-${index}`;
+        link.href = result.href;
+        link.className = 'portal-search-option flex items-start gap-3 px-4 py-3 text-left text-slate-700 hover:bg-emerald-50';
+        link.setAttribute('role', 'option');
+
+        const icon = document.createElement('span');
+        icon.className = 'mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded bg-emerald-50 text-desa-green';
+        icon.innerHTML = '<i class="fas fa-search text-xs" aria-hidden="true"></i>';
+
+        const text = document.createElement('span');
+        text.className = 'min-w-0';
+        const title = document.createElement('strong');
+        title.className = 'block truncate text-sm text-desa-ink';
+        title.textContent = result.title;
+        const kind = document.createElement('small');
+        kind.className = 'mt-0.5 block text-[11px] font-bold uppercase text-slate-400';
+        kind.textContent = result.kind;
+        text.append(title, kind);
+
+        link.append(icon, text);
+        searchResults.appendChild(link);
+      });
+      searchResults.classList.remove('hidden');
+      searchInput.setAttribute('aria-expanded', 'true');
+    };
+
+    searchInput.addEventListener('input', () => {
+      window.clearTimeout(searchTimer);
+      const term = searchInput.value.trim();
+      if (!term) {
+        closeResults();
+        return;
+      }
+      searchTimer = window.setTimeout(async () => {
+        try {
+          const response = await fetch(`/api/search?q=${encodeURIComponent(term)}`);
+          if (!response.ok) throw new Error('Search request failed');
+          const data = await response.json();
+          renderResults(data.results || []);
+        } catch (_error) {
+          closeResults();
+        }
+      }, 180);
+    });
+
+    searchInput.addEventListener('keydown', event => {
+      const options = Array.from(searchResults.querySelectorAll('[role="option"]'));
+      if (!options.length) return;
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        activeIndex = event.key === 'ArrowDown'
+          ? (activeIndex + 1) % options.length
+          : (activeIndex - 1 + options.length) % options.length;
+        options.forEach((option, index) => option.classList.toggle('bg-emerald-50', index === activeIndex));
+        searchInput.setAttribute('aria-activedescendant', options[activeIndex].id);
+      } else if (event.key === 'Enter' && activeIndex >= 0) {
+        event.preventDefault();
+        window.location.assign(options[activeIndex].href);
+      } else if (event.key === 'Escape') {
+        closeResults();
+      }
+    });
+
+    searchForm.addEventListener('submit', event => {
+      if (!searchInput.value.trim()) {
+        event.preventDefault();
+        closeResults();
+        searchInput.focus();
+      }
+    });
+
+    document.addEventListener('click', event => {
+      if (!searchForm.contains(event.target)) closeResults();
+    });
+  }
+
   const revealTargets = document.querySelectorAll('main > section, main article:not([data-carousel-item]), .infographic-card');
   if ('IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     document.documentElement.classList.add('motion-ready');
@@ -19,6 +119,59 @@ document.addEventListener('DOMContentLoaded', () => {
   const button = document.getElementById('menu-toggle');
   const nav = document.getElementById('public-nav');
   if (!button || !nav) return;
+
+  const dropdowns = Array.from(nav.querySelectorAll('details.nav-dropdown'));
+  const closeOtherDropdowns = activeDropdown => {
+    dropdowns.forEach(dropdown => {
+      if (dropdown !== activeDropdown) dropdown.open = false;
+    });
+  };
+
+  let closeDropdownTimer;
+
+  dropdowns.forEach(dropdown => {
+    const summary = dropdown.querySelector('summary');
+    const menu = dropdown.querySelector('.nav-dropdown-menu');
+
+    summary.addEventListener('click', () => {
+      window.setTimeout(() => {
+        if (dropdown.open) closeOtherDropdowns(dropdown);
+      }, 0);
+    });
+
+    dropdown.addEventListener('mouseenter', () => {
+      if (window.matchMedia('(min-width: 768px)').matches) {
+        window.clearTimeout(closeDropdownTimer);
+        closeOtherDropdowns(dropdown);
+        dropdown.open = true;
+      }
+    });
+
+    dropdown.addEventListener('mouseleave', event => {
+      if (window.matchMedia('(min-width: 768px)').matches) {
+        const nextTarget = event.relatedTarget;
+        if (nextTarget && (dropdown.contains(nextTarget) || menu?.contains(nextTarget))) return;
+        window.clearTimeout(closeDropdownTimer);
+        closeDropdownTimer = window.setTimeout(() => {
+          dropdown.open = false;
+        }, 120);
+      }
+    });
+
+    menu?.addEventListener('mouseenter', () => {
+      window.clearTimeout(closeDropdownTimer);
+    });
+
+    dropdown.addEventListener('toggle', () => {
+      if (dropdown.open) closeOtherDropdowns(dropdown);
+    });
+  });
+
+  document.addEventListener('click', event => {
+    if (nav.contains(event.target)) return;
+    dropdowns.forEach(dropdown => { dropdown.open = false; });
+  });
+
   button.addEventListener('click', () => {
     const expanded = button.getAttribute('aria-expanded') === 'true';
     button.setAttribute('aria-expanded', String(!expanded));
