@@ -5,7 +5,7 @@
   "description": "Website resmi Desa Panyingkiran dan panel admin CMS",
   "main": "src/server.js",
   "scripts": {
-    "dev": "concurrently -k \"nodemon src/server.js\" \"tailwindcss -i ./src/styles/input.css -o ./public/css/app.css --watch\"",
+    "dev": "concurrently -k \"nodemon src/server.js\" \"tailwindcss -i ./src/styles/input.css -o ./public/css/app.css --watch --minify\"",
     "start": "node src/server.js",
     "build:css": "tailwindcss -i ./src/styles/input.css -o ./public/css/app.css --minify",
     "test:smoke": "node scripts/smoke.js"

@@ -21,21 +21,30 @@ async function run() {
   assert.doesNotMatch(html, /Barowa|Kecamatan Bua|Kabupaten Luwu/);
   assert.match(html, /Wisata Alam Wai Tiddo/);
   assert.match(html, /SISTEM INFORMASI DESA/);
-  assert.match(html, /class="site-header sticky/);
+  assert.match(html, /class="site-header .*sticky/);
   assert.match(html, /Sekilas Info/);
   assert.match(html, /announcement-track/);
+  assert.match(html, /rel="icon" type="image\/png" href="\/panyingkiran-logo.png"/);
+  assert.match(html, /src="\/panyingkiran-logo.png"/);
+  assert.doesNotMatch(html, /Masuk Admin|href="\/admin\/login"/);
   assert.match(html, /Profil Desa/);
   assert.match(html, /Data Desa/);
   assert.match(html, /name="q"/);
   assert.equal((html.match(/portal-action-card/g) || []).length, 9);
   assert.match(html, /class="site-footer/);
   assert.match(html, /Nomor telepon belum tersedia/);
+  assert.ok(html.indexOf('class="portal-home') < html.indexOf('class="announcement-bar'));
+  assert.ok(html.indexOf('class="announcement-bar') < html.indexOf('Data Statistik Kependudukan'));
+  response = await fetch(`${base}/panyingkiran-logo.png`);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /image\/png/);
   console.log('PASS public homepage and seeded content');
 
   response = await fetch(`${base}/profil`);
   html = await response.text();
   assert.equal(response.status, 200);
   assert.match(html, /href="\/">Beranda/);
+  assert.doesNotMatch(html, /Sekilas Info|announcement-bar/);
   assert.doesNotMatch(html, /Kehidupan masyarakat tumbuh dari tradisi gotong royong/);
   assert.doesNotMatch(html, /Batas administratif terperinci dapat diperbarui/);
   console.log('PASS profile migration text normalized');
@@ -62,6 +71,7 @@ async function run() {
   html = await response.text();
   let cookie = sessionCookie(response);
   assert.equal(response.status, 200);
+  assert.match(html, /rel="icon" type="image\/png" href="\/panyingkiran-logo.png"/);
   response = await fetch(`${base}/admin/login`, {
     method: 'POST', redirect: 'manual', headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ _csrf: csrfToken(html), username: 'admin', password: 'barowa123' })

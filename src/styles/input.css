@@ -8,6 +8,7 @@ body { font-family: 'Arimo', sans-serif; color: #173a30; background: var(--paper
 .public-title { font-family: 'Merriweather', Georgia, serif; }
 .nav-link { @apply text-sm font-bold text-slate-600 transition hover:text-desa-red; }
 .site-header-inner { background: rgba(7, 59, 44, .96); backdrop-filter: blur(14px); }
+.site-header-home { position: fixed; top: .5rem; left: 0; right: 0; }
 .announcement-bar { min-height: 46px; }
 .announcement-label { background: #0b765a; }
 .announcement-window { overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 2%, #000 98%, transparent); }

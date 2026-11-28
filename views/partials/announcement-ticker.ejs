@@ -1,0 +1,6 @@
+<% const tickerItems = announcementItems && announcementItems.length ? announcementItems : [{ title: 'Selamat datang di Website Resmi Desa Panyingkiran', slug: null }]; %>
+<div class="announcement-bar mx-auto mt-3 flex max-w-[1480px] items-stretch overflow-hidden rounded border border-slate-200 bg-white shadow-sm" role="region" aria-label="Sekilas info desa">
+  <div class="announcement-label flex shrink-0 items-center gap-2 px-4 py-2.5 text-sm font-bold text-white"><i class="fas fa-bullhorn" aria-hidden="true"></i><span>Sekilas Info</span></div>
+  <div class="announcement-window flex min-w-0 flex-1 items-center px-4"><div class="announcement-track"><% [false, true].forEach(duplicate => { %><div class="announcement-sequence" <%= duplicate ? 'aria-hidden="true"' : '' %>><% tickerItems.forEach(item => { %><span class="announcement-item"><% if (item.slug) { %><a href="/berita/<%= item.slug %>" <% if (duplicate) { %>tabindex="-1"<% } %>><%= item.title %></a><% } else { %><span><%= item.title %></span><% } %><i class="fas fa-circle text-[5px] text-desa-green" aria-hidden="true"></i></span><% }) %></div><% }) %></div></div>
+  <a class="announcement-more grid w-11 shrink-0 place-items-center border-l border-slate-200 text-desa-green hover:bg-emerald-50" href="/berita" aria-label="Lihat semua berita"><i class="fas fa-link" aria-hidden="true"></i></a>
+</div>
