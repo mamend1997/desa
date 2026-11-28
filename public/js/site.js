@@ -1,4 +1,14 @@
 document.addEventListener('DOMContentLoaded', () => {
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    document.documentElement.classList.add('page-enter-ready');
+    document.querySelectorAll('main').forEach(main => {
+      Array.from(main.children).forEach((element, index) => {
+        element.classList.add('page-enter-item');
+        element.style.setProperty('--page-enter-delay', `${Math.min(index * 70, 280)}ms`);
+      });
+    });
+  }
+
   const searchForm = document.getElementById('portal-search-form');
   const searchInput = document.getElementById('portal-search');
   const searchResults = document.getElementById('portal-search-results');
