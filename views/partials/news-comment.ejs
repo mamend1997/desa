@@ -1,0 +1,31 @@
+<article id="komentar-<%= comment.id %>" class="rounded-md border border-slate-100 bg-white p-4 shadow-sm sm:p-5">
+  <div class="flex flex-wrap items-start justify-between gap-2">
+    <div>
+      <h3 class="font-bold text-desa-ink"><%= comment.name %><% if (comment.is_admin) { %><span class="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase text-desa-green">Admin</span><% } %></h3>
+      <time class="mt-1 block text-xs text-slate-500"><%= new Date(comment.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) %></time>
+    </div>
+  </div>
+  <p class="prose-content mt-3 text-sm text-slate-600"><%= comment.message %></p>
+  <div class="mt-3 flex flex-wrap items-center gap-2">
+    <form method="post" action="/berita/<%= encodeURIComponent(articleSlug) %>/komentar/<%= comment.id %>/like">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <button class="inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-bold transition <%= comment.liked ? 'bg-rose-50 text-rose-700' : 'text-slate-500 hover:bg-slate-100 hover:text-rose-700' %>" type="submit" aria-pressed="<%= comment.liked ? 'true' : 'false' %>"><i class="<%= comment.liked ? 'fas' : 'far' %> fa-heart" aria-hidden="true"></i><%= comment.liked ? 'Disukai' : 'Suka' %><span><%= comment.likes %></span></button>
+    </form>
+    <details>
+      <summary class="cursor-pointer list-none rounded px-2.5 py-1.5 text-xs font-bold text-desa-green hover:bg-emerald-50">Balas</summary>
+      <form class="mt-3 grid gap-3 rounded border border-slate-200 bg-slate-50 p-3 sm:grid-cols-[1fr_2fr_auto] sm:items-end" method="post" action="/berita/<%= encodeURIComponent(articleSlug) %>/komentar">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <input type="hidden" name="parent_id" value="<%= comment.id %>">
+        <label class="text-xs font-bold text-slate-700">Nama<input class="form-control mt-1 text-sm font-normal" name="name" maxlength="120" required></label>
+        <label class="text-xs font-bold text-slate-700">Balasan<textarea class="form-control mt-1 text-sm font-normal" name="message" rows="2" minlength="5" maxlength="2000" required></textarea></label>
+        <div class="absolute -left-[10000px] h-px w-px overflow-hidden" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
+        <button class="inline-flex items-center justify-center gap-2 rounded-md bg-desa-green px-3 py-2 text-xs font-bold text-white hover:bg-desa-ink" type="submit">Kirim Balasan</button>
+      </form>
+    </details>
+  </div>
+  <% if (comment.replies && comment.replies.length) { %>
+    <div class="mt-4 space-y-3 border-l-2 border-emerald-100 pl-3 sm:ml-3 sm:pl-5">
+      <% comment.replies.forEach(reply => { %><%- include('news-comment', { comment: reply, articleSlug, csrfToken }) %><% }) %>
+    </div>
+  <% } %>
+</article>

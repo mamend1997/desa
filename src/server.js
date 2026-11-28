@@ -74,9 +74,9 @@ const resources = {
     { key: 'title', label: 'Nama', required: true }, { key: 'position', label: 'Jabatan', required: true },
     { key: 'image', label: 'Foto', type: 'image' }, { key: 'sort_order', label: 'Urutan tampil', type: 'number' }
   ] },
-  berita: { label: 'Berita Desa', singular: 'Berita', fields: [
+  berita: { label: 'Berita dan Artikel', singular: 'Berita', fields: [
     { key: 'title', label: 'Judul', required: true },
-    { key: 'category', label: 'Kategori', type: 'category' }, { key: 'excerpt', label: 'Ringkasan', type: 'textarea' },
+    { key: 'category', label: 'Kategori', type: 'category' },
     { key: 'content', label: 'Isi berita', type: 'richtext', required: true }, { key: 'image', label: 'Gambar utama', type: 'image' },
     { key: 'author', label: 'Penulis / PPID' }, { key: 'published_at', label: 'Tanggal terbit', type: 'date' },
     { key: 'status', label: 'Status', type: 'select', options: ['draft', 'published'] }
@@ -178,6 +178,44 @@ async function getItems(kind, { published = false, limit } = {}) {
   if (limit) query = query.limit(limit);
   return (await query).map(row => ({ ...row, ...safeData(row) }));
 }
+async function buildNewsArchive(items) {
+  const articleIds = items.map(item => Number(item.id));
+  const statsRows = articleIds.length
+    ? await db('news_article_stats').whereIn('article_id', articleIds).select('article_id', 'view_count')
+    : [];
+  const viewCounts = new Map(statsRows.map(row => [Number(row.article_id), Number(row.view_count || 0)]));
+  const archiveItems = items.map(item => ({ ...item, view_count: viewCounts.get(Number(item.id)) || 0 }));
+  const byRecent = (first, second) => (Date.parse(second.published_at) || 0) - (Date.parse(first.published_at) || 0);
+  return {
+    archiveRecent: [...archiveItems].sort(byRecent).slice(0, 20),
+    archivePopular: [...archiveItems].sort((first, second) => second.view_count - first.view_count || byRecent(first, second)).slice(0, 20),
+    archiveRandom: [...archiveItems].sort(() => Math.random() - 0.5).slice(0, 20),
+    newsCategories: [...new Set(archiveItems.map(item => String(item.category || 'Berita Desa').trim()).filter(Boolean))].sort((first, second) => first.localeCompare(second, 'id')),
+    viewCounts
+  };
+}
+async function getArticleComments(articleId, visitorKey) {
+  const comments = await db('news_comments').where({ article_id: articleId }).orderBy('created_at', 'desc').limit(100);
+  comments.reverse();
+  const commentIds = comments.map(comment => Number(comment.id));
+  const [likeCounts, likedIds] = commentIds.length ? await Promise.all([
+    db('news_comment_likes').whereIn('comment_id', commentIds).select('comment_id').count({ total: '*' }).groupBy('comment_id'),
+    db('news_comment_likes').whereIn('comment_id', commentIds).where({ visitor_key: visitorKey }).pluck('comment_id')
+  ]) : [[], []];
+  const likeCountById = new Map(likeCounts.map(row => [Number(row.comment_id), Number(row.total || 0)]));
+  const likedCommentIds = new Set(likedIds.map(Number));
+  const commentById = new Map(comments.map(comment => [Number(comment.id), {
+    ...comment, likes: likeCountById.get(Number(comment.id)) || 0,
+    liked: likedCommentIds.has(Number(comment.id)), replies: []
+  }]));
+  const rootComments = [];
+  commentById.forEach(comment => {
+    const parent = comment.parent_id ? commentById.get(Number(comment.parent_id)) : null;
+    if (parent) parent.replies.push(comment);
+    else rootComments.push(comment);
+  });
+  return rootComments;
+}
 
 async function initDb() {
   if (!await db.schema.hasTable('admins')) {
@@ -198,6 +236,34 @@ async function initDb() {
   if (!await db.schema.hasTable('news_categories')) {
     await db.schema.createTable('news_categories', table => {
       table.increments('id').primary(); table.string('name', 100).notNullable().unique();
+      table.timestamp('created_at').defaultTo(db.fn.now());
+    });
+  }
+  if (!await db.schema.hasTable('news_article_stats')) {
+    await db.schema.createTable('news_article_stats', table => {
+      table.integer('article_id').primary(); table.integer('view_count').notNullable().defaultTo(0);
+      table.timestamp('updated_at').defaultTo(db.fn.now());
+    });
+  }
+  if (!await db.schema.hasTable('news_comments')) {
+    await db.schema.createTable('news_comments', table => {
+      table.increments('id').primary(); table.integer('article_id').notNullable().index();
+      table.integer('parent_id').nullable().index(); table.boolean('is_admin').notNullable().defaultTo(false);
+      table.string('name', 120).notNullable(); table.string('email', 254).nullable();
+      table.string('phone', 40).notNullable(); table.text('message').notNullable();
+      table.timestamp('created_at').defaultTo(db.fn.now());
+    });
+  }
+  if (!await db.schema.hasColumn('news_comments', 'parent_id')) {
+    await db.schema.alterTable('news_comments', table => table.integer('parent_id').nullable().index());
+  }
+  if (!await db.schema.hasColumn('news_comments', 'is_admin')) {
+    await db.schema.alterTable('news_comments', table => table.boolean('is_admin').notNullable().defaultTo(false));
+  }
+  if (!await db.schema.hasTable('news_comment_likes')) {
+    await db.schema.createTable('news_comment_likes', table => {
+      table.increments('id').primary(); table.integer('comment_id').notNullable().index();
+      table.string('visitor_key', 64).notNullable(); table.unique(['comment_id', 'visitor_key']);
       table.timestamp('created_at').defaultTo(db.fn.now());
     });
   }
@@ -234,7 +300,7 @@ app.set('trust proxy', 1);
 app.use(helmet({
   contentSecurityPolicy: { directives: {
     defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
-    fontSrc: ["'self'", 'https://fonts.gstatic.com'], imgSrc: ["'self'", 'data:'], objectSrc: ["'none'"], upgradeInsecureRequests: null
+    fontSrc: ["'self'", 'https://fonts.gstatic.com'], imgSrc: ["'self'", 'data:', 'blob:'], objectSrc: ["'none'"], upgradeInsecureRequests: null
   } }
 }));
 app.use(express.urlencoded({ extended: false, limit: '1mb' }));
@@ -307,15 +373,17 @@ function requireAdmin(req, res, next) {
   next();
 }
 function flash(req, message) { req.session.notice = message; }
-function renderPublic(res, page, locals = {}) {
-  return res.render('public', {
-    page, pageTitle: 'Desa Panyingkiran', navPages: [], banners: [], greeting: null, news: [], potentials: [],
+function publicPageLocals(res, page, locals = {}) {
+  return {
+    page, pageTitle: 'Desa Panyingkiran', profile: res.locals.profile || null, navPages: [], banners: [], greeting: null, news: [], potentials: [],
     tourism: [], products: [], budget: [], people: [], population: null, collection: null, items: [],
     selectedCategory: '', item: null, related: [], infographicTabs: [], infographic: null, chartData: null,
-    searchTerm: '', searchResults: [],
-    submittedReference: null, formError: null,
+    searchTerm: '', searchResults: [], submittedReference: null, formError: null,
     formValues: null, checkedReference: '', checkedComplaint: null, checkError: null, errorMessage: '', ...locals
-  });
+  };
+}
+function renderPublic(res, page, locals = {}) {
+  return res.render('public', publicPageLocals(res, page, locals));
 }
 function viewData(row) { return row ? { ...row, ...safeData(row) } : null; }
 function bannerVideoInfo(value) {
@@ -497,11 +565,80 @@ app.get('/umkm/:slug', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+const newsCommentLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false });
+const newsCommentLikeLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 40, standardHeaders: true, legacyHeaders: false });
+app.post('/berita/:slug/komentar', newsCommentLimiter, verifyCsrf, async (req, res, next) => {
+  try {
+    const item = (await getItems('berita', { published: true })).find(entry => entry.slug === req.params.slug);
+    if (!item) return res.status(404).send('Berita tidak ditemukan.');
+
+    const parentIdRaw = String(req.body.parent_id || '').trim();
+    const parentId = parentIdRaw ? Number(parentIdRaw) : null;
+    const name = String(req.body.name || '').trim().slice(0, 120);
+    const email = String(req.body.email || '').trim().slice(0, 254);
+    const phone = String(req.body.phone || '').trim().slice(0, 40);
+    const rawMessage = String(req.body.message || '').trim().slice(0, 5000);
+    const message = sanitizeHtml(rawMessage, { allowedTags: [], allowedAttributes: {} }).trim().slice(0, 2000);
+    const invalidEmail = email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    const target = `/berita/${encodeURIComponent(item.slug)}#komentar${parentId ? `-${parentId}` : ''}`;
+
+    if (String(req.body.website || '').trim()) {
+      req.session.newsCommentNotice = 'Komentar berhasil dikirim.';
+      return res.redirect(target);
+    }
+    const parent = parentId ? await db('news_comments').where({ id: parentId, article_id: item.id }).first() : null;
+    if ((parentIdRaw && (!Number.isInteger(parentId) || parentId < 1 || !parent)) || !name || message.length < 5
+      || (!parentId && phone.replace(/\D/g, '').length < 8) || invalidEmail) {
+      req.session.newsCommentError = parentIdRaw
+        ? 'Mohon isi nama dan balasan komentar dengan benar.'
+        : 'Mohon isi komentar, nama, dan nomor HP dengan benar.';
+      return res.redirect(target);
+    }
+
+    await db('news_comments').insert({ article_id: item.id, parent_id: parentId, is_admin: false, name, email: email || null, phone, message });
+    req.session.newsCommentNotice = 'Komentar berhasil dikirim.';
+    res.redirect(target);
+  } catch (error) { next(error); }
+});
+app.post('/berita/:slug/komentar/:id/like', newsCommentLikeLimiter, verifyCsrf, async (req, res, next) => {
+  try {
+    const item = (await getItems('berita', { published: true })).find(entry => entry.slug === req.params.slug);
+    const commentId = Number(req.params.id);
+    if (!item || !Number.isInteger(commentId) || commentId < 1) return res.status(404).send('Komentar tidak ditemukan.');
+    const comment = await db('news_comments').where({ id: commentId, article_id: item.id }).first();
+    if (!comment) return res.status(404).send('Komentar tidak ditemukan.');
+    const visitorKey = crypto.createHash('sha256').update(req.sessionID).digest('hex');
+    const existingLike = await db('news_comment_likes').where({ comment_id: commentId, visitor_key: visitorKey }).first();
+    if (existingLike) await db('news_comment_likes').where({ id: existingLike.id }).del();
+    else await db('news_comment_likes').insert({ comment_id: commentId, visitor_key: visitorKey }).onConflict(['comment_id', 'visitor_key']).ignore();
+    res.redirect(`/berita/${encodeURIComponent(item.slug)}#komentar-${commentId}`);
+  } catch (error) { next(error); }
+});
+
 for (const type of ['berita', 'wisata']) {
   app.get(`/${type}/:slug`, async (req, res, next) => {
     try {
-      const item = (await getItems(type, { published: true })).find(entry => entry.slug === req.params.slug);
+      const items = await getItems(type, { published: true });
+      const item = items.find(entry => entry.slug === req.params.slug);
       if (!item) return res.status(404).render('public', { page: 'not-found', pageTitle: 'Tidak ditemukan', navPages: [] });
+
+      if (type === 'berita') {
+        await db('news_article_stats').insert({ article_id: item.id, view_count: 1 })
+          .onConflict('article_id').merge({ view_count: db.raw('?? + 1', ['view_count']), updated_at: db.fn.now() });
+        const visitorKey = crypto.createHash('sha256').update(req.sessionID).digest('hex');
+        const { archiveRecent, archivePopular, archiveRandom, newsCategories, viewCounts } = await buildNewsArchive(items);
+        const articleComments = await getArticleComments(item.id, visitorKey);
+        const commentNotice = req.session.newsCommentNotice || '';
+        const commentError = req.session.newsCommentError || '';
+        delete req.session.newsCommentNotice;
+        delete req.session.newsCommentError;
+        const shareUrl = `${req.protocol}://${req.get('host')}/berita/${encodeURIComponent(item.slug)}`;
+        return renderPublic(res, 'detail', {
+          item, archiveRecent, archivePopular, archiveRandom, newsCategories, articleComments,
+          articleViews: viewCounts.get(Number(item.id)) || 0, commentNotice, commentError, shareUrl, pageTitle: item.title
+        });
+      }
+
       renderPublic(res, 'detail', { item, related: (await getItems(type, { published: true })).filter(entry => entry.id !== item.id).slice(0, 3), pageTitle: item.title });
     } catch (error) { next(error); }
   });
@@ -580,6 +717,74 @@ app.get('/admin/pengaduan', requireAdmin, async (req, res, next) => {
   try {
     const complaints = await db('complaints').orderBy('created_at', 'desc');
     res.render('admin', { page: 'complaints', pageTitle: 'Pengaduan Warga', complaints, resources });
+  } catch (error) { next(error); }
+});
+app.post('/admin/pengaduan/bulk-delete', requireAdmin, verifyCsrf, async (req, res, next) => {
+  try {
+    const ids = Array.isArray(req.body.ids) ? req.body.ids : (req.body.ids ? [req.body.ids] : []);
+    const numericIds = ids.map(Number).filter(Number.isInteger);
+    if (!numericIds.length) return res.status(400).send('Pilih minimal satu pengaduan.');
+    await db('complaints').whereIn('id', numericIds).del();
+    flash(req, `${numericIds.length} pengaduan berhasil dihapus.`);
+    res.redirect('/admin/pengaduan');
+  } catch (error) { next(error); }
+});
+app.get('/admin/komentar', requireAdmin, async (req, res, next) => {
+  try {
+    const comments = await db('news_comments')
+      .leftJoin('content_items', 'news_comments.article_id', 'content_items.id')
+      .select('news_comments.*', 'content_items.title as article_title')
+      .orderBy('news_comments.created_at', 'desc');
+    res.render('admin', { page: 'news-comments', pageTitle: 'Komentar Berita', comments, resources });
+  } catch (error) { next(error); }
+});
+app.post('/admin/komentar/:id/reply', requireAdmin, verifyCsrf, async (req, res, next) => {
+  try {
+    const parentId = Number(req.params.id);
+    const parent = Number.isInteger(parentId) && parentId > 0 ? await db('news_comments').where({ id: parentId }).first() : null;
+    if (!parent) return res.status(404).send('Komentar tidak ditemukan.');
+    const message = sanitizeHtml(String(req.body.message || '').trim().slice(0, 5000), { allowedTags: [], allowedAttributes: {} }).trim().slice(0, 2000);
+    if (message.length < 5) {
+      flash(req, 'Balasan admin minimal 5 karakter.');
+      return res.redirect('/admin/komentar');
+    }
+    await db('news_comments').insert({
+      article_id: parent.article_id, parent_id: parent.id, is_admin: true,
+      name: 'Admin Desa Panyingkiran', email: null, phone: '', message
+    });
+    flash(req, 'Balasan admin berhasil dikirim.');
+    res.redirect('/admin/komentar');
+  } catch (error) { next(error); }
+});
+async function deleteNewsCommentThreads(rootIds) {
+  const allIds = new Set(rootIds);
+  let frontier = [...allIds];
+  while (frontier.length) {
+    const children = await db('news_comments').whereIn('parent_id', frontier).pluck('id');
+    frontier = children.map(Number).filter(id => !allIds.has(id));
+    frontier.forEach(id => allIds.add(id));
+  }
+  const commentIds = [...allIds];
+  await db('news_comment_likes').whereIn('comment_id', commentIds).del();
+  return db('news_comments').whereIn('id', commentIds).del();
+}
+app.post('/admin/komentar/bulk-delete', requireAdmin, verifyCsrf, async (req, res, next) => {
+  try {
+    const ids = Array.isArray(req.body.ids) ? req.body.ids : (req.body.ids ? [req.body.ids] : []);
+    const numericIds = [...new Set(ids.map(Number).filter(id => Number.isInteger(id) && id > 0))];
+    if (!numericIds.length) return res.status(400).send('Pilih minimal satu komentar.');
+    const deleted = await deleteNewsCommentThreads(numericIds);
+    flash(req, `${deleted} komentar berhasil dihapus.`);
+    res.redirect('/admin/komentar');
+  } catch (error) { next(error); }
+});
+app.post('/admin/komentar/:id/delete', requireAdmin, verifyCsrf, async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id < 1) return res.status(400).send('ID komentar tidak valid.');
+    const deleted = await deleteNewsCommentThreads([id]);
+    flash(req, deleted ? 'Komentar dan seluruh balasannya berhasil dihapus.' : 'Komentar tidak ditemukan.');
+    res.redirect('/admin/komentar');
   } catch (error) { next(error); }
 });
 app.post('/admin/pengaduan/:id', requireAdmin, verifyCsrf, async (req, res, next) => {
@@ -686,14 +891,21 @@ app.post('/admin/ai/generate-news', requireAdmin, verifyCsrf, async (req, res) =
   const title = String(req.body.title || '').trim();
   const category = String(req.body.category || '').trim();
   const publishedAt = String(req.body.published_at || '').trim();
-  const notes = String(req.body.notes || '').trim().slice(0, 4000);
+  const style = String(req.body.style || 'Informatif').trim();
+  const topic = String(req.body.topic || '').trim();
+  const details = req.body.details && typeof req.body.details === 'object' ? req.body.details : {};
+  const notes = [
+    String(req.body.notes || '').trim(),
+    topic ? `Topik: ${topic}` : '',
+    ...Object.entries(details).filter(([, value]) => String(value || '').trim()).map(([key, value]) => `${key}: ${String(value).trim()}`)
+  ].filter(Boolean).join('\n').slice(0, 4000);
   if (!title && !notes) return res.status(422).json({ error: 'Isi Judul atau catatan poin penting terlebih dahulu.' });
   const apiKey = process.env.AI_API_KEY;
   const apiUrl = process.env.AI_API_URL || 'https://api.openai.com/v1/chat/completions';
   const model = process.env.AI_MODEL || 'gpt-4o-mini';
   if (!apiKey) return res.status(503).json({ error: 'Fitur AI belum dikonfigurasi. Set AI_API_KEY pada environment server.' });
-  const systemPrompt = 'Anda adalah penulis berita desa berbahasa Indonesia yang informatif dan sopan. Susun hanya dari fakta yang diberikan operator. Jangan menambah lokasi, waktu, angka, kutipan, pihak, atau hasil yang tidak disebutkan. Jika detail penting hilang, gunakan placeholder seperti [isi lokasi], [isi waktu], atau [isi nama narasumber]. Kembalikan JSON valid dengan dua properti: content berisi HTML dengan tag p, h2, strong, ul, li, dan excerpt berisi ringkasan teks polos maksimal 160 karakter.';
-  const userPrompt = JSON.stringify({ title, category, published_at: publishedAt, catatan_poin_penting: notes });
+  const systemPrompt = `Anda adalah penulis berita desa berbahasa Indonesia. Gunakan gaya ${style}. Susun hanya dari fakta yang diberikan operator. Jangan menambah lokasi, waktu, angka, kutipan, pihak, atau hasil yang tidak disebutkan. Jika detail penting hilang, gunakan placeholder seperti [isi lokasi], [isi waktu], atau [isi nama narasumber]. Hindari claim sensasional. Gunakan HTML dengan tag p, h2, strong, ul, dan li. Kembalikan JSON valid dengan satu properti: content.`;
+  const userPrompt = JSON.stringify({ title, category, published_at: publishedAt, topik: topic, gaya_bahasa: style, catatan_poin_penting: notes });
   try {
     const response = await fetch(apiUrl, {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
@@ -711,8 +923,7 @@ app.post('/admin/ai/generate-news', requireAdmin, verifyCsrf, async (req, res) =
     try { generated = JSON.parse(raw.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '')); }
     catch (_error) { return res.status(502).json({ error: 'Respons AI tidak valid. Coba lagi.' }); }
     const content = sanitizeHtml(String(generated.content || ''), { allowedTags: ['p', 'br', 'strong', 'b', 'em', 'i', 'u', 'h2', 'h3', 'ul', 'ol', 'li', 'blockquote', 'a', 'img'], allowedAttributes: { a: ['href', 'title', 'target', 'rel'], img: ['src', 'alt', 'title'] } });
-    const excerpt = String(generated.excerpt || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().slice(0, 160);
-    res.json({ content, excerpt });
+    res.json({ content });
   } catch (_error) {
     res.status(502).json({ error: 'Tidak dapat terhubung ke API AI. Periksa koneksi dan konfigurasi server.' });
   }
@@ -722,9 +933,11 @@ async function compressUploadedImages(files) {
   for (const fileList of Object.values(files || {})) {
     for (const file of fileList) {
       if (!file?.path) continue;
-      const outputPath = file.path.replace(/\.[^.]+$/, '.webp');
-      await sharp(file.path).rotate().resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toFile(outputPath);
-      if (outputPath !== file.path) fs.unlinkSync(file.path);
+      const outputPath = file.path.replace(/\.[^.]+$/, '.compressed.webp');
+      const sourceImage = await fs.promises.readFile(file.path);
+      const compressedImage = await sharp(sourceImage).rotate().resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
+      await fs.promises.writeFile(outputPath, compressedImage);
+      await fs.promises.unlink(file.path);
       file.filename = path.basename(outputPath);
       file.path = outputPath;
     }
@@ -740,6 +953,61 @@ async function saveNewsCategory(category) {
   await db('news_categories').insert({ name }).onConflict('name').ignore();
 }
 
+app.post('/admin/berita/preview', requireAdmin, upload.single('image'), verifyCsrf, async (req, res, next) => {
+  const tempImagePath = req.file?.path;
+  const removeTempImage = async () => {
+    if (tempImagePath) await fs.promises.unlink(tempImagePath).catch(() => {});
+  };
+  try {
+    const title = String(req.body.title || '').trim().slice(0, 255) || 'Pratinjau Berita';
+    const category = String(req.body.category || '').trim().slice(0, 100) || 'Berita Desa';
+    const author = String(req.body.author || '').trim().slice(0, 120);
+    const publishedAt = String(req.body.published_at || '').trim().slice(0, 20);
+    const content = sanitizeHtml(String(req.body.content || '').slice(0, 20000), {
+      allowedTags: ['p', 'br', 'strong', 'b', 'em', 'i', 'u', 'h2', 'h3', 'ul', 'ol', 'li', 'blockquote', 'a', 'img'],
+      allowedAttributes: { a: ['href', 'title', 'target', 'rel'], img: ['src', 'alt', 'title'] }
+    });
+    const itemId = Number(req.body.item_id || 0);
+    const existingRow = Number.isInteger(itemId) && itemId > 0
+      ? await db('content_items').where({ id: itemId, kind: 'berita' }).first()
+      : null;
+    const existingItem = viewData(existingRow);
+    let image = String(req.body.image_url || '').trim();
+    if (!/^\/(uploads|theme)\//.test(image)) image = '';
+    if (req.file) {
+      const sourceImage = await fs.promises.readFile(req.file.path);
+      const previewImage = await sharp(sourceImage).rotate().resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
+      image = `data:image/webp;base64,${previewImage.toString('base64')}`;
+    }
+    const item = {
+      ...(existingItem || {}), id: existingItem?.id || -1, kind: 'berita',
+      slug: slugify(title) || 'pratinjau', title, category, author, published_at: publishedAt, image, content
+    };
+    const articles = await getItems('berita', { published: true });
+    const archiveArticles = existingItem && articles.some(entry => Number(entry.id) === Number(existingItem.id))
+      ? articles.map(entry => Number(entry.id) === Number(existingItem.id) ? item : entry)
+      : [item, ...articles];
+    const archive = await buildNewsArchive(archiveArticles);
+    const visitorKey = crypto.createHash('sha256').update(req.sessionID).digest('hex');
+    const articleComments = existingItem ? await getArticleComments(existingItem.id, visitorKey) : [];
+    const articleViews = existingItem ? archive.viewCounts.get(Number(existingItem.id)) || 0 : 0;
+    const profile = (await getItems('profil'))[0] || null;
+    const shareUrl = `${req.protocol}://${req.get('host')}/berita/${encodeURIComponent(item.slug)}`;
+    const locals = publicPageLocals(res, 'detail', {
+      item, related: [], ...archive, articleComments, articleViews, commentNotice: '', commentError: '', shareUrl, profile,
+      pageTitle: title, csrfToken: res.locals.csrfToken
+    });
+    res.render('public', locals, async (renderError, html) => {
+      await removeTempImage();
+      if (renderError) return next(renderError);
+      res.type('html').send(html);
+    });
+  } catch (error) {
+    await removeTempImage();
+    next(error);
+  }
+});
+
 app.get('/admin/:type', requireAdmin, resourceOr404, async (req, res, next) => {
   try {
     if (req.resource.singleton) {
@@ -747,7 +1015,9 @@ app.get('/admin/:type', requireAdmin, resourceOr404, async (req, res, next) => {
       if (item) return res.redirect(`/admin/${req.params.type}/${item.id}/edit`);
       return res.redirect(`/admin/${req.params.type}/new`);
     }
-    const items = await getItems(req.params.type);
+    const items = req.params.type === 'berita'
+      ? (await db('content_items').where({ kind: 'berita' }).orderBy('created_at', 'desc').orderBy('id', 'desc')).map(viewData)
+      : await getItems(req.params.type);
     const newsCategories = req.params.type === 'berita' ? await getNewsCategories() : [];
     res.render('admin', { page: 'resource-list', pageTitle: req.resource.label, resourceType: req.params.type, resource: req.resource, items, newsCategories });
   } catch (error) { next(error); }
@@ -770,6 +1040,10 @@ app.post('/admin/:type', requireAdmin, resourceOr404, upload.fields([{ name: 'im
     }
     await compressUploadedImages(req.files);
     const payload = collectPayload(req, req.resource.fields, {}, req.params.type);
+    if (req.params.type === 'berita') {
+      const requestedStatus = req.body.submit_status || (Array.isArray(req.body.status) ? req.body.status[req.body.status.length - 1] : '');
+      if (['published', 'draft'].includes(requestedStatus)) payload.status = requestedStatus;
+    }
     if (req.params.type === 'berita') await saveNewsCategory(payload.category);
     const error = validatePayload(payload, req.resource.fields);
     if (error) {
@@ -795,6 +1069,10 @@ app.post('/admin/:type/:id', requireAdmin, resourceOr404, upload.fields([{ name:
     if (!row) return res.status(404).send('Konten tidak ditemukan.');
     await compressUploadedImages(req.files);
     const payload = collectPayload(req, req.resource.fields, safeData(row), req.params.type);
+    if (req.params.type === 'berita') {
+      const requestedStatus = req.body.submit_status || (Array.isArray(req.body.status) ? req.body.status[req.body.status.length - 1] : '');
+      if (['published', 'draft'].includes(requestedStatus)) payload.status = requestedStatus;
+    }
     if (req.params.type === 'berita') await saveNewsCategory(payload.category);
     const error = validatePayload(payload, req.resource.fields);
     if (error) {
@@ -820,7 +1098,7 @@ app.use((error, _req, res, _next) => {
   console.error(error);
   const tooLarge = error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE';
   const message = tooLarge ? 'Ukuran gambar maksimal 2 MB.' : (error.message || 'Terjadi kesalahan pada server.');
-  res.status(tooLarge ? 413 : (error.status || 500)).render('public', { page: 'error', pageTitle: 'Terjadi kesalahan', errorMessage: message, navPages: [] });
+  res.status(tooLarge ? 413 : (error.status || 500)).render('public', { page: 'error', pageTitle: 'Terjadi kesalahan', errorMessage: message, navPages: [], profile: null });
 });
 
 const port = Number(process.env.PORT || 3000);

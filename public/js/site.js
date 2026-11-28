@@ -33,6 +33,37 @@ document.addEventListener('DOMContentLoaded', () => {
     document.addEventListener('keydown', event => { if (event.key === 'Escape') closeLightbox(); });
   }
 
+  document.querySelectorAll('main article').forEach(article => {
+    const titleLink = article.querySelector('h2 a[href^="/berita/"]');
+    const image = article.querySelector('img');
+    if (!titleLink || !image || image.closest('a')) return;
+
+    const imageLink = document.createElement('a');
+    imageLink.href = titleLink.getAttribute('href');
+    imageLink.className = 'block';
+    imageLink.setAttribute('aria-label', `Buka berita: ${titleLink.textContent.trim()}`);
+    image.parentNode.insertBefore(imageLink, image);
+    imageLink.appendChild(image);
+  });
+
+  const archiveTabs = document.querySelectorAll('[data-archive-tab]');
+  archiveTabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      const selected = tab.dataset.archiveTab;
+      archiveTabs.forEach(item => {
+        const active = item === tab;
+        item.setAttribute('aria-selected', String(active));
+        item.classList.toggle('border-cyan-600', active);
+        item.classList.toggle('border-transparent', !active);
+        item.classList.toggle('text-cyan-700', active);
+        item.classList.toggle('text-slate-500', !active);
+      });
+      document.querySelectorAll('[data-archive-panel]').forEach(panel => {
+        panel.hidden = panel.dataset.archivePanel !== selected;
+      });
+    });
+  });
+
   const newsFilters = document.querySelectorAll('.news-filter');
   const newsCards = document.querySelectorAll('.news-card');
   if (newsFilters.length && newsCards.length) {
