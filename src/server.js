@@ -198,8 +198,16 @@ app.use((req, res, next) => {
   res.locals.resourceType = '';
   res.locals.resources = resources;
   res.locals.notice = req.session.notice || null;
+  res.locals.announcementItems = [];
   delete req.session.notice;
   next();
+});
+app.use(async (req, res, next) => {
+  if (req.path.startsWith('/admin')) return next();
+  try {
+    res.locals.announcementItems = await getItems('berita', { published: true, limit: 4 });
+    next();
+  } catch (error) { next(error); }
 });
 
 const upload = multer({

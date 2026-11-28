@@ -21,6 +21,11 @@ async function run() {
   assert.doesNotMatch(html, /Barowa|Kecamatan Bua|Kabupaten Luwu/);
   assert.match(html, /Wisata Alam Wai Tiddo/);
   assert.match(html, /SISTEM INFORMASI DESA/);
+  assert.match(html, /class="site-header sticky/);
+  assert.match(html, /Sekilas Info/);
+  assert.match(html, /announcement-track/);
+  assert.match(html, /Profil Desa/);
+  assert.match(html, /Data Desa/);
   assert.match(html, /name="q"/);
   assert.equal((html.match(/portal-action-card/g) || []).length, 9);
   assert.match(html, /class="site-footer/);
