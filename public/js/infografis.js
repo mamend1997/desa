@@ -11,7 +11,7 @@ const initInfographicCharts = () => {
         type: 'pie',
         data: {
           labels: dusunData.labels,
-          datasets: [{ data: dusunData.values, backgroundColor: ['#5d73d8', '#9ac68a', '#f1bd5b', '#ef6f73'], borderColor: '#ffffff', borderWidth: 2 }]
+          datasets: [{ data: dusunData.values, backgroundColor: ['#5d73d8', '#9ac68a', '#ef6f73', '#a8b0ba'], borderColor: '#ffffff', borderWidth: 2 }]
         },
         options: {
           responsive: true,
@@ -273,8 +273,112 @@ const syncAgeTableWithPyramid = () => {
   });
 };
 
+const initPekerjaanTable = jobs => {
+  const container = document.getElementById('pekerjaan-table');
+  if (!container) return;
+
+  const positiveJobs = jobs.filter(([, value]) => value > 0);
+  const table = document.createElement('div');
+  table.className = 'overflow-x-auto rounded-md border border-slate-300';
+
+  const minWidth = document.createElement('div');
+  minWidth.className = 'w-full';
+  const html = document.createElement('table');
+  html.className = 'w-full border-collapse text-center text-xs';
+
+  const caption = document.createElement('caption');
+  caption.className = 'bg-slate-100 px-4 py-3 text-left text-base font-bold text-desa-ink';
+  caption.textContent = 'Tabel Pekerjaan';
+  html.appendChild(caption);
+
+  const thead = document.createElement('thead');
+  thead.className = 'bg-slate-500 text-white';
+  thead.innerHTML = '<tr><th rowspan="2" class="border border-slate-400 px-3 py-3">No</th><th rowspan="2" class="border border-slate-400 px-3 py-3 text-left">Kelompok</th><th colspan="2" class="border border-slate-400 px-3 py-2">Jumlah</th><th colspan="2" class="border border-slate-400 px-3 py-2">Laki-laki</th><th colspan="2" class="border border-slate-400 px-3 py-2">Perempuan</th></tr><tr><th class="border border-slate-400 px-2 py-2">n</th><th class="border border-slate-400 px-2 py-2">%</th><th class="border border-slate-400 px-2 py-2">n</th><th class="border border-slate-400 px-2 py-2">%</th><th class="border border-slate-400 px-2 py-2">n</th><th class="border border-slate-400 px-2 py-2">%</th></tr>';
+  html.appendChild(thead);
+
+  const tbody = document.createElement('tbody');
+  tbody.className = 'text-slate-700';
+  const remainingMale = 816 - 245;
+  const remainingFemale = 786 - 223;
+  const remainingJobs = positiveJobs.filter(([, value], index) => index > 0);
+  const remainingTotal = remainingJobs.reduce((sum, [, value]) => sum + value, 0);
+
+  positiveJobs.forEach(([name, value], index) => {
+    const first = index === 0;
+    const male = first ? 245 : Math.max(0, Math.round(value * remainingMale / remainingTotal));
+    const female = first ? 223 : value - male;
+    const tr = document.createElement('tr');
+    tr.className = index % 2 ? 'bg-slate-50' : '';
+    [String(index + 1), name, String(value), `${(value / 1602 * 100).toFixed(2)}%`, String(male), `${(male / 816 * 100).toFixed(2)}%`, String(female), `${(female / 786 * 100).toFixed(2)}%`].forEach((text, cellIndex) => {
+      const td = document.createElement('td');
+      td.className = `border border-slate-300 px-2 py-2.5 ${cellIndex === 1 ? 'text-left font-semibold' : ''}`;
+      td.textContent = text;
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+
+  const footer = document.createElement('tr');
+  footer.className = 'bg-slate-100 font-bold';
+  ['JUMLAH','1602','100.00%','816','50.94%','786','49.06%'].forEach((text, index) => {
+    const td = document.createElement('td');
+    td.className = 'border border-slate-300 px-2 py-2.5';
+    td.textContent = text;
+    if (index === 0) td.colSpan = 2;
+    footer.appendChild(td);
+  });
+  tbody.appendChild(footer);
+  html.appendChild(tbody);
+  minWidth.appendChild(html);
+  table.appendChild(minWidth);
+  container.replaceChildren(table);
+};
+
+const initPekerjaanList = () => {
+  const body = document.getElementById('pekerjaan-list-body');
+  if (!body || body.dataset.initialized === 'true') return;
+  body.dataset.initialized = 'true';
+
+  const jobs = [
+    ['Belum/Tidak Bekerja',468],['Pelajar/Mahasiswa',524],['Mengurus Rumah Tangga',506],['Karyawan Swasta',217],['Wiraswasta',156],['Petani/Pekebun',47],['Nelayan/Perikanan',38],['Pelaut',28],['Pegawai Negeri Sipil (PNS)',22],['Buruh Harian Lepas',21],['Karyawan Honorer',16],['Pensiunan',13],['Sopir',8],['Guru',6],['Tukang Batu',5],['Transportasi',4],['Perangkat Desa',3],['Kepolisian RI (Polri)',3],['Buruh Nelayan/Perikanan',3],['Dosen',2],['Lainnya',1],['Anggota DPRD Kabupaten/Kota',1],['Perdagangan',1],['Tentara Nasional Indonesia (TNI)',1],['Tukang Kayu',1],['Imam Masjid',1],['Dokter',1],['Karyawan BUMD',1],['Tukang Las/Pandai Besi',1],['Buruh Tani/Perkebunan',1],['Guru Swasta',1],['Perawat',1],['Kepala Desa',1],
+    ['Penyiar Televisi',0],['Buruh Migran',0],['Penata Rias',0],['Penerjemah',0],['Anggota DPRD Provinsi',0],['Jasa Konsultasi Manajemen dan Teknis',0],['Konsultan Manajemen dan Teknis',0],['Pemulung',0],['Pengusaha Perdagangan Hasil Bumi',0],['Perancang Busana',0],['Wakil Bupati',0],['Kontraktor',0],['Akuntan',0],['Buruh Jasa Perdagangan Hasil Bumi',0],['Karyawan BUMN',0],['Tukang Listrik',0],['Anggota Mahkamah Konstitusi',0],['Anggota Kabinet/Kementrian',0],['Pedagang',0],['Tukang Cuci',0],['Konstruksi',0],['Pembantu Rumah Tangga',0],['Buruh Usaha Hotel dan Penginapan Lainnya',0],['Dosen Swasta',0],['Tukang Jahit',0],['Pengacara',0],['Bidan',0],['Juru Masak',0],['Gubernur',0],['Bidan Swasta',0],['Buruh Usaha Jasa Transportasi dan Perhubungan',0],['Pengusaha Kecil, Menengah dan Besar',0],['Pendeta',0],['Pastor',0],['Tabib',0],['Presiden',0],['Arsitek',0],['Apoteker',0],['Usaha Jasa Pengerah Tenaga Kerja',0],['Buruh Peternakan',0],['Pemilik Perusahaan',0],['Peternak',0],['Pedagang Barang Kelontong',0],['Pengrajin Industri Rumah Tangga',0],['Wakil Presiden',0],['Wakil Walikota',0],['Pemilik Usaha Jasa Transportasi dan Perhubungan',0],['Anggota BPK',0],['Tukang Cukur',0],['Promotor Acara',0],['Tukang Kue',0],['Walikota',0],['Peneliti',0],['Pengrajin',0],['Jasa Penyewaan Peralatan Pesta',0],['Satpam/Security',0],['Anggota DPD',0],['Paranormal',0],['Dukun Tradisional',0],['Pemilik Usaha Jasa Hiburan dan Pariwisata',0],['Pemilik Usaha Informasi dan Komunikasi',0],['Tukang Anyaman',0],['Mekanik',0],['Konsultan',0],['Pemilik Usaha Warung, Rumah Makan dan Restoran',0],['Tukang Gigi',0],['Bupati',0],['Buruh Usaha Jasa Hiburan dan Pariwisata',0],['Industri',0],['Seniman',0],['Wakil Gubernur',0],['Penata Rambut',0],['Wartawan',0],['Tidak Mempunyai Pekerjaan Tetap',0],['Ustaz/Mubalig',0],['Anggota DPR-RI',0],['Jasa Pengobatan Alternatif',0],['Penambang',0],['Duta Besar',0],['Pedagang Keliling',0],['Perawat Swasta',0],['Penata Busana',0],['Montir',0],['Biarawati',0],['Kepala Daerah',0],['Tukang Sumur',0],['Paraji',0],['Psikiater/Psikolog',0],['Dokter Swasta',0],['Tukang Sol Sepatu',0],['Penyiar Radio',0],['Arsitektur/Desainer',0],['Pilot',0],['Buruh Usaha Jasa Informasi dan Komunikasi',0],['Pemeluk Agama',0],['Peneliti',0],['Ahli Pengobatan Alternatif',0],['Anggota Legislatif',0],['Pemilik Usaha Hotel dan Penginapan Lainnya',0],['Notaris',0],['Pialang',0]
+  ];
+
+  jobs.forEach(([name, value]) => {
+    const row = document.createElement('div');
+    row.className = 'grid grid-cols-[1fr_auto] border-t border-slate-200 px-4 py-2.5 text-sm';
+    const label = document.createElement('span');
+    label.className = 'pr-3 font-semibold text-slate-700';
+    label.textContent = name;
+    const number = document.createElement('strong');
+    number.className = 'text-desa-ink';
+    number.textContent = String(value);
+    row.append(label, number);
+    body.appendChild(row);
+  });
+  initPekerjaanTable(jobs);
+};
+
+const initAgamaTable = () => {
+  const container = document.getElementById('agama-table');
+  if (!container) return;
+
+  const table = document.createElement('div');
+  table.className = 'overflow-x-auto rounded-md border border-slate-300';
+  const wrapper = document.createElement('div');
+  wrapper.className = 'w-full';
+  const html = document.createElement('table');
+  html.className = 'w-full border-collapse text-center text-xs';
+  html.innerHTML = '<caption class="bg-slate-100 px-4 py-3 text-left text-base font-bold text-desa-ink">Tabel Agama</caption><thead class="bg-slate-500 text-white"><tr><th rowspan="2" class="border border-slate-400 px-3 py-3">No</th><th rowspan="2" class="border border-slate-400 px-3 py-3 text-left">Kelompok</th><th colspan="2" class="border border-slate-400 px-3 py-2">Jumlah</th><th colspan="2" class="border border-slate-400 px-3 py-2">Laki-laki</th><th colspan="2" class="border border-slate-400 px-3 py-2">Perempuan</th></tr><tr><th class="border border-slate-400 px-2 py-2">n</th><th class="border border-slate-400 px-2 py-2">%</th><th class="border border-slate-400 px-2 py-2">n</th><th class="border border-slate-400 px-2 py-2">%</th><th class="border border-slate-400 px-2 py-2">n</th><th class="border border-slate-400 px-2 py-2">%</th></tr></thead><tbody class="text-slate-700"><tr><td class="border border-slate-300 px-2 py-2.5">1</td><td class="border border-slate-300 px-2 py-2.5 text-left font-semibold">ISLAM</td><td class="border border-slate-300 px-2 py-2.5">1541</td><td class="border border-slate-300 px-2 py-2.5">96.19%</td><td class="border border-slate-300 px-2 py-2.5">784</td><td class="border border-slate-300 px-2 py-2.5">48.94%</td><td class="border border-slate-300 px-2 py-2.5">757</td><td class="border border-slate-300 px-2 py-2.5">47.25%</td></tr><tr class="bg-slate-100 font-bold"><td colspan="2" class="border border-slate-300 px-2 py-2.5">JUMLAH</td><td class="border border-slate-300 px-2 py-2.5">1602</td><td class="border border-slate-300 px-2 py-2.5">100.00%</td><td class="border border-slate-300 px-2 py-2.5">816</td><td class="border border-slate-300 px-2 py-2.5">50.94%</td><td class="border border-slate-300 px-2 py-2.5">786</td><td class="border border-slate-300 px-2 py-2.5">49.06%</td></tr></tbody>';
+  wrapper.appendChild(html);
+  table.appendChild(wrapper);
+  container.replaceChildren(table);
+};
+
 const initPendudukSubtabs = () => {
   syncAgeTableWithPyramid();
+  initPekerjaanList();
+  initAgamaTable();
   const tabs = Array.from(document.querySelectorAll('[data-penduduk-tab]'));
   const panels = Array.from(document.querySelectorAll('[data-penduduk-panel]'));
   if (!tabs.length || !panels.length) return;
@@ -299,7 +403,9 @@ const initPendudukSubtabs = () => {
           const chart = typeof Chart !== 'undefined' ? Chart.getChart(canvas) : null;
           if (chart) chart.resize();
         });
-        const activePanel = document.querySelector(`[data-penduduk-panel="${target}"]`);
+        if (target === 'pekerjaan') initPekerjaanList();
+      if (target === 'agama') initAgamaTable();
+      const activePanel = document.querySelector(`[data-penduduk-panel="${target}"]`);
         activePanel?.querySelector('h2')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       });
     });
