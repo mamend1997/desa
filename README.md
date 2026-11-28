@@ -1,0 +1,40 @@
+# Website Resmi Desa Panyingkiran + Admin CMS
+
+Aplikasi server-rendered menggunakan Node.js, Express, EJS, Tailwind CSS, dan SQLite. Database dapat dipindah ke MySQL melalui konfigurasi Knex tanpa mengubah modul konten. Gaya warna dan aset statis memakai template yang tersedia di `politaro/assets`.
+
+## Menjalankan lokal
+
+1. Gunakan Node.js 18 atau lebih baru.
+2. Jalankan `npm install`.
+3. Salin `.env.example` menjadi `.env`; ubah `SESSION_SECRET` dan `ADMIN_PASSWORD`.
+4. Jalankan `npm run dev`, lalu buka `http://localhost:3000`.
+5. Panel admin: `http://localhost:3000/admin/login`. Akun awal dari `.env` adalah `admin` / `barowa123`.
+
+Database SQLite dan tabel akan dibuat otomatis saat aplikasi pertama kali berjalan. Tailwind dibangun lokal, jadi tampilan aplikasi tidak bergantung pada CDN.
+
+## MySQL
+
+Buat database kosong lebih dulu. Di `.env`, isi `DB_CLIENT=mysql2`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, dan `DB_PASSWORD`. Schema dibuat saat startup melalui Knex. Untuk deploy, jalankan `npm install`, `npm run build:css`, lalu `npm start`; pasang HTTPS dan gunakan `NODE_ENV=production` serta rahasia sesi yang kuat.
+
+## Modul CMS
+
+Admin mengelola Sambutan, Spanduk, Profil, SOTK, Berita, Halaman dan navigasi, Potensi, Wisata, Galeri, UMKM, APB Desa, Listing lokasi, serta enam kategori Infografis melalui CMS. Data infografis dapat diedit lewat kartu ringkasan, label, nilai grafik, dan jenis visualisasi. Pengaduan memiliki alur status Menunggu, Diproses, Selesai, balasan admin, dan pencarian nomor tiket publik. Konten publik hanya menampilkan data berstatus terbit/aktif.
+
+Upload dibatasi ke JPG, PNG, atau WebP, maksimal 4 MB, dengan kecocokan tipe MIME dan ekstensi; file dinamai ulang secara acak. Form POST dilindungi token CSRF, password disimpan dengan bcrypt, dan percobaan login dibatasi. Konten rich text disanitasi sebelum disimpan. Animasi slide-in menghormati pengaturan reduced motion perangkat.
+
+Jalankan `npm run test:smoke` saat server lokal aktif untuk memeriksa route publik/admin, CRUD, pengaduan, sanitasi rich text, dan upload.
+
+## Struktur
+
+```text
+src/server.js       Express routes, schema bootstrap, validasi, dan middleware
+src/seed.js         Contoh data Desa Panyingkiran
+src/styles/input.css Tailwind dan gaya tambahan
+views/              Template EJS publik dan admin
+public/css/         Hasil build Tailwind
+public/uploads/     Gambar yang diunggah admin
+storage/            Database SQLite dan berkas sesi lokal
+politaro/assets/    Aset visual template yang sudah tersedia
+```
+
+Seed Wai Tiddo, Pakalolo, aparatur, berita, serta angka APB adalah contoh awal untuk diedit melalui admin, bukan pengganti verifikasi data resmi. Sesuaikan contoh kontak WhatsApp dan data geografis dengan data pemerintah desa sebelum dipublikasikan.

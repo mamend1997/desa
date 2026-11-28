@@ -1,0 +1,9 @@
+node_modules/
+.env
+.env.*
+!.env.example
+storage/*.sqlite
+storage/*.sqlite-*
+public/uploads/*
+!public/uploads/.gitkeep
+npm-debug.log*

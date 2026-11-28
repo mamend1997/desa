@@ -1,0 +1,483 @@
+require('dotenv').config();
+
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const bcrypt = require('bcryptjs');
+const express = require('express');
+const session = require('express-session');
+const { ConnectSessionKnexStore } = require('connect-session-knex');
+const helmet = require('helmet');
+const multer = require('multer');
+const rateLimit = require('express-rate-limit');
+const sanitizeHtml = require('sanitize-html');
+const knexFactory = require('knex');
+
+const root = path.resolve(__dirname, '..');
+const storageDir = path.resolve(root, 'storage');
+const uploadDir = path.resolve(root, 'public', 'uploads');
+fs.mkdirSync(storageDir, { recursive: true });
+fs.mkdirSync(uploadDir, { recursive: true });
+
+const client = process.env.DB_CLIENT || 'better-sqlite3';
+const knexConfig = client === 'mysql2'
+  ? {
+      client,
+      connection: {
+        host: process.env.DB_HOST || '127.0.0.1',
+        port: Number(process.env.DB_PORT || 3306),
+        database: process.env.DB_NAME || 'panyingkiran',
+        user: process.env.DB_USER || 'root',
+        password: process.env.DB_PASSWORD || ''
+      },
+      pool: { min: 0, max: 10 }
+    }
+  : {
+      client: 'better-sqlite3',
+      connection: { filename: path.resolve(root, process.env.DB_FILE || './storage/barowa.sqlite') },
+      useNullAsDefault: true
+    };
+const db = knexFactory(knexConfig);
+
+const resources = {
+  sambutan: { label: 'Sambutan Kades', singular: 'Sambutan', fields: [
+    { key: 'title', label: 'Judul', required: true }, { key: 'nama', label: 'Nama Kepala Desa', required: true },
+    { key: 'jabatan', label: 'Jabatan' }, { key: 'content', label: 'Teks sambutan', type: 'textarea', required: true },
+    { key: 'image', label: 'Foto kepala desa', type: 'image' }
+  ] },
+  banners: { label: 'Spanduk Desa', singular: 'Spanduk', fields: [
+    { key: 'title', label: 'Judul', required: true }, { key: 'subtitle', label: 'Subjudul', type: 'textarea' },
+    { key: 'image', label: 'Gambar', type: 'image' }, { key: 'status', label: 'Status', type: 'select', options: ['active', 'inactive'] },
+    { key: 'sort_order', label: 'Urutan', type: 'number' }
+  ] },
+  profil: { label: 'Profil Desa', singular: 'Bagian profil', fields: [
+    { key: 'title', label: 'Judul', required: true }, { key: 'history', label: 'Sejarah desa', type: 'textarea' },
+    { key: 'vision', label: 'Visi', type: 'textarea' }, { key: 'mission', label: 'Misi', type: 'textarea' },
+    { key: 'borders', label: 'Batas wilayah', type: 'textarea' }, { key: 'geography', label: 'Geografis', type: 'textarea' }
+  ] },
+  pemerintah: { label: 'Pemerintah Desa / SOTK', singular: 'Aparatur', fields: [
+    { key: 'title', label: 'Nama', required: true }, { key: 'position', label: 'Jabatan', required: true },
+    { key: 'image', label: 'Foto', type: 'image' }, { key: 'sort_order', label: 'Urutan tampil', type: 'number' }
+  ] },
+  berita: { label: 'Berita Desa', singular: 'Berita', fields: [
+    { key: 'title', label: 'Judul', required: true }, { key: 'slug', label: 'Slug URL' },
+    { key: 'category', label: 'Kategori' }, { key: 'excerpt', label: 'Ringkasan', type: 'textarea' },
+    { key: 'content', label: 'Isi berita', type: 'richtext', required: true }, { key: 'image', label: 'Gambar utama', type: 'image' },
+    { key: 'author', label: 'Penulis / PPID' }, { key: 'published_at', label: 'Tanggal terbit', type: 'date' },
+    { key: 'status', label: 'Status', type: 'select', options: ['draft', 'published'] }
+  ] },
+  halaman: { label: 'Halaman & Navigasi', singular: 'Halaman', fields: [
+    { key: 'title', label: 'Judul', required: true }, { key: 'slug', label: 'Slug URL' },
+    { key: 'content', label: 'Konten halaman', type: 'richtext', required: true },
+    { key: 'nav_visible', label: 'Tampilkan di menu', type: 'select', options: ['yes', 'no'] },
+    { key: 'sort_order', label: 'Urutan menu', type: 'number' },
+    { key: 'status', label: 'Status', type: 'select', options: ['draft', 'published'] }
+  ] },
+  potensi: { label: 'Potensi Desa', singular: 'Potensi', fields: [
+    { key: 'title', label: 'Nama potensi', required: true }, { key: 'category', label: 'Kategori' },
+    { key: 'excerpt', label: 'Ringkasan', type: 'textarea' }, { key: 'content', label: 'Deskripsi', type: 'textarea' },
+    { key: 'image', label: 'Foto', type: 'image' }, { key: 'status', label: 'Status', type: 'select', options: ['published', 'draft'] }
+  ] },
+  wisata: { label: 'Wisata Desa', singular: 'Destinasi', fields: [
+    { key: 'title', label: 'Nama wisata', required: true }, { key: 'slug', label: 'Slug URL' }, { key: 'category', label: 'Kategori' },
+    { key: 'content', label: 'Deskripsi', type: 'textarea' }, { key: 'location', label: 'Lokasi' },
+    { key: 'coordinates', label: 'Koordinat' }, { key: 'facilities', label: 'Fasilitas', type: 'textarea' },
+    { key: 'gallery', label: 'Galeri foto (URL, satu per baris)', type: 'textarea' },
+    { key: 'image', label: 'Foto utama', type: 'image' }, { key: 'status', label: 'Status', type: 'select', options: ['published', 'draft'] }
+  ] },
+  galeri: { label: 'Galeri Desa', singular: 'Foto', fields: [
+    { key: 'title', label: 'Judul album / foto', required: true }, { key: 'category', label: 'Kategori' },
+    { key: 'caption', label: 'Keterangan', type: 'textarea' }, { key: 'image', label: 'Foto', type: 'image' }
+  ] },
+  umkm: { label: 'Beli dari Desa / UMKM', singular: 'Produk', fields: [
+    { key: 'title', label: 'Nama produk / usaha', required: true }, { key: 'slug', label: 'Slug URL' },
+    { key: 'category', label: 'Kategori' }, { key: 'price', label: 'Harga (Rp)', type: 'number' },
+    { key: 'content', label: 'Deskripsi', type: 'textarea' }, { key: 'image', label: 'Foto produk', type: 'image' },
+    { key: 'whatsapp', label: 'Nomor WhatsApp penjual' }, { key: 'status', label: 'Status', type: 'select', options: ['published', 'draft'] }
+  ] },
+  apb: { label: 'APB Desa', singular: 'Pos anggaran', fields: [
+    { key: 'title', label: 'Nama pos', required: true }, { key: 'year', label: 'Tahun anggaran', type: 'number', required: true },
+    { key: 'category', label: 'Kelompok', type: 'select', options: ['Pendapatan', 'Belanja', 'Pembiayaan'] },
+    { key: 'budget', label: 'Anggaran (Rp)', type: 'number' }, { key: 'realization', label: 'Realisasi (Rp)', type: 'number' },
+    { key: 'status', label: 'Status', type: 'select', options: ['published', 'draft'] }
+  ] },
+  listing: { label: 'Peta & Lokasi Penting', singular: 'Lokasi', fields: [
+    { key: 'title', label: 'Nama lokasi', required: true },
+    { key: 'category', label: 'Kategori', type: 'select', options: ['Pemerintahan', 'Pendidikan', 'Kesehatan', 'Tempat ibadah', 'Wisata', 'UMKM'] },
+    { key: 'address', label: 'Alamat', type: 'textarea' }, { key: 'coordinates', label: 'Koordinat (lintang, bujur)' },
+    { key: 'contact', label: 'Kontak' }, { key: 'status', label: 'Status', type: 'select', options: ['published', 'draft'] }
+  ] },
+  infografis: { label: 'Infografis Desa', singular: 'Infografis', fields: [
+    { key: 'title', label: 'Judul grafik', required: true }, { key: 'slug', label: 'Slug URL' },
+    { key: 'category', label: 'Kategori', type: 'select', options: ['Penduduk', 'APBDes', 'Stunting', 'Bansos', 'Indeks Desa', 'SDGs'] },
+    { key: 'year', label: 'Tahun data', type: 'number', required: true },
+    { key: 'excerpt', label: 'Pengantar', type: 'textarea' },
+    { key: 'summary', label: 'Kartu ringkasan (satu per baris: label|nilai)', type: 'textarea' },
+    { key: 'chart_type', label: 'Jenis grafik', type: 'select', options: ['bar', 'line', 'doughnut'] },
+    { key: 'chart_labels', label: 'Label sumbu (satu per baris)', type: 'textarea' },
+    { key: 'chart_values', label: 'Nilai grafik utama (satu angka per baris)', type: 'textarea' },
+    { key: 'chart_values_secondary', label: 'Nilai pembanding (opsional, satu angka per baris)', type: 'textarea' },
+    { key: 'status', label: 'Status', type: 'select', options: ['published', 'draft'] },
+    { key: 'sort_order', label: 'Urutan menu', type: 'number' }
+  ] }
+};
+
+function slugify(value) {
+  return String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 120);
+}
+
+function safeData(row) {
+  try { return JSON.parse(row.payload || '{}'); } catch { return {}; }
+}
+
+async function getItems(kind, { published = false, limit } = {}) {
+  let query = db('content_items').where({ kind }).orderBy('sort_order', 'asc').orderBy('id', 'desc');
+  if (published) query = query.whereIn('status', ['published', 'active', '']);
+  if (limit) query = query.limit(limit);
+  return (await query).map(row => ({ ...row, ...safeData(row) }));
+}
+
+async function initDb() {
+  if (!await db.schema.hasTable('admins')) {
+    await db.schema.createTable('admins', table => {
+      table.increments('id').primary(); table.string('username', 80).notNullable().unique();
+      table.string('password_hash', 255).notNullable(); table.timestamp('created_at').defaultTo(db.fn.now());
+    });
+  }
+  if (!await db.schema.hasTable('content_items')) {
+    await db.schema.createTable('content_items', table => {
+      table.increments('id').primary(); table.string('kind', 40).notNullable().index();
+      table.string('slug', 150).nullable().index(); table.string('title', 255).notNullable();
+      table.text('payload').notNullable(); table.string('status', 30).defaultTo('published');
+      table.integer('sort_order').defaultTo(0); table.timestamp('created_at').defaultTo(db.fn.now());
+      table.timestamp('updated_at').defaultTo(db.fn.now());
+    });
+  }
+  if (!await db.schema.hasTable('complaints')) {
+    await db.schema.createTable('complaints', table => {
+      table.increments('id').primary(); table.string('reference', 20).notNullable().unique();
+      table.string('name', 120).notNullable(); table.string('phone', 40).notNullable();
+      table.string('subject', 180).notNullable(); table.text('message').notNullable();
+      table.string('status', 30).notNullable().defaultTo('Menunggu'); table.text('reply').nullable();
+      table.timestamp('created_at').defaultTo(db.fn.now()); table.timestamp('updated_at').defaultTo(db.fn.now());
+    });
+  }
+  if (!await db('admins').first()) {
+    await db('admins').insert({ username: process.env.ADMIN_USERNAME || 'admin', password_hash: bcrypt.hashSync(process.env.ADMIN_PASSWORD || 'barowa123', 12) });
+  }
+  const { seed, migrateVillageName } = require('./seed');
+  await seed(db);
+  await migrateVillageName(db);
+}
+
+const app = express();
+app.disable('x-powered-by');
+app.set('view engine', 'ejs');
+app.set('views', path.join(root, 'views'));
+app.set('trust proxy', 1);
+app.use(helmet({
+  contentSecurityPolicy: { directives: {
+    defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+    fontSrc: ["'self'", 'https://fonts.gstatic.com'], imgSrc: ["'self'", 'data:'], objectSrc: ["'none'"], upgradeInsecureRequests: null
+  } }
+}));
+app.use(express.urlencoded({ extended: false, limit: '1mb' }));
+app.use(express.static(path.join(root, 'public')));
+app.use('/theme', express.static(path.join(root, 'politaro', 'assets')));
+app.use('/vendor/chart.js', express.static(path.join(root, 'node_modules', 'chart.js', 'dist')));
+app.use(session({
+  name: 'panyingkiran.sid', secret: process.env.SESSION_SECRET || 'development-secret-change-before-deploy',
+  resave: false, saveUninitialized: false, store: new ConnectSessionKnexStore({ knex: db, tableName: 'sessions', createTable: true }),
+  cookie: { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: 1000 * 60 * 60 * 8 }
+}));
+app.use((req, res, next) => {
+  if (!req.session.csrfToken) req.session.csrfToken = crypto.randomBytes(32).toString('hex');
+  res.locals.csrfToken = req.session.csrfToken;
+  res.locals.admin = req.session.admin || null;
+  res.locals.resourceType = '';
+  res.locals.resources = resources;
+  res.locals.notice = req.session.notice || null;
+  delete req.session.notice;
+  next();
+});
+
+const upload = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, uploadDir),
+    filename: (_req, file, cb) => cb(null, `${crypto.randomUUID()}${path.extname(file.originalname).toLowerCase()}`)
+  }),
+  limits: { fileSize: 4 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    const allowed = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
+    const ext = path.extname(file.originalname).toLowerCase();
+    if (allowed[ext] === file.mimetype) return cb(null, true);
+    const error = new Error('Gunakan gambar JPG, PNG, atau WebP yang valid.');
+    error.status = 400;
+    cb(error);
+  }
+});
+
+function verifyCsrf(req, res, next) {
+  const sent = String(req.body._csrf || '');
+  const expected = String(req.session.csrfToken || '');
+  if (!sent || sent.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sent), Buffer.from(expected))) {
+    return res.status(403).send('Sesi formulir tidak valid. Muat ulang halaman dan coba kembali.');
+  }
+  next();
+}
+function requireAdmin(req, res, next) {
+  if (!req.session.admin) return res.redirect('/admin/login');
+  next();
+}
+function flash(req, message) { req.session.notice = message; }
+function renderPublic(res, page, locals = {}) {
+  return res.render('public', {
+    page, pageTitle: 'Desa Panyingkiran', navPages: [], banners: [], greeting: null, news: [], potentials: [],
+    tourism: [], products: [], budget: [], profile: null, people: [], collection: null, items: [],
+    selectedCategory: '', item: null, related: [], infographicTabs: [], infographic: null, chartData: null,
+    submittedReference: null, formError: null,
+    formValues: null, checkedReference: '', checkedComplaint: null, checkError: null, errorMessage: '', ...locals
+  });
+}
+function viewData(row) { return row ? { ...row, ...safeData(row) } : null; }
+
+app.get('/', async (_req, res, next) => {
+  try {
+    const [banners, greeting, news, potentials, tourism, products, budget, pages] = await Promise.all([
+      getItems('banners', { published: true }), getItems('sambutan', { limit: 1 }),
+      getItems('berita', { published: true, limit: 3 }), getItems('potensi', { published: true, limit: 3 }),
+      getItems('wisata', { published: true, limit: 2 }), getItems('umkm', { published: true, limit: 4 }),
+      getItems('apb', { published: true }), getItems('halaman', { published: true })
+    ]);
+    const currentYear = new Date().getFullYear();
+    const yearBudget = budget.filter(item => Number(item.year) === currentYear);
+    renderPublic(res, 'home', { banners, greeting: greeting[0], news, potentials, tourism, products, budget: yearBudget,
+      navPages: pages.filter(item => item.nav_visible === 'yes').sort((a, b) => Number(a.sort_order || 0) - Number(b.sort_order || 0)) });
+  } catch (error) { next(error); }
+});
+
+app.get('/profil', async (_req, res, next) => {
+  try { renderPublic(res, 'profil', { profile: (await getItems('profil'))[0] }); } catch (error) { next(error); }
+});
+app.get('/pemerintah', async (_req, res, next) => {
+  try { renderPublic(res, 'pemerintah', { people: await getItems('pemerintah') }); } catch (error) { next(error); }
+});
+
+const publicCollections = {
+  berita: { kind: 'berita', title: 'Berita Desa', url: '/berita' },
+  wisata: { kind: 'wisata', title: 'Wisata Desa', url: '/wisata' },
+  belanja: { kind: 'umkm', title: 'Beli dari Desa', url: '/belanja' },
+  umkm: { kind: 'umkm', title: 'Beli dari Desa', url: '/umkm' },
+  listing: { kind: 'listing', title: 'Panduan Lokasi', url: '/listing' },
+  potensi: { kind: 'potensi', title: 'Potensi Desa', url: '/potensi' },
+  galeri: { kind: 'galeri', title: 'Galeri Desa', url: '/galeri' }
+};
+for (const [route, collection] of Object.entries(publicCollections)) {
+  app.get(`/${route}`, async (req, res, next) => {
+    try {
+      const items = await getItems(collection.kind, { published: true });
+      const filtered = req.query.kategori ? items.filter(item => item.category === req.query.kategori) : items;
+      renderPublic(res, 'collection', { pageTitle: collection.title, collection, items: filtered, selectedCategory: req.query.kategori || '' });
+    } catch (error) { next(error); }
+  });
+}
+const infographicIcons = { Penduduk: 'fa-users', APBDes: 'fa-money-bill-wave', Stunting: 'fa-chart-bar', Bansos: 'fa-box-open', 'Indeks Desa': 'fa-chart-line', SDGs: 'fa-list-ol' };
+function parseNumbers(value) {
+  return String(value || '').split(/\r?\n/).map(entry => Number(entry.trim())).filter(Number.isFinite);
+}
+function makeChartData(item) {
+  return {
+    labels: String(item.chart_labels || '').split(/\r?\n/).map(value => value.trim()).filter(Boolean),
+    values: parseNumbers(item.chart_values),
+    secondary: parseNumbers(item.chart_values_secondary),
+    type: ['bar', 'line', 'doughnut'].includes(item.chart_type) ? item.chart_type : 'bar'
+  };
+}
+async function showInfographic(slug, res, next) {
+  try {
+    const items = await getItems('infografis', { published: true });
+    const selected = items.find(item => item.slug === slug) || items[0];
+    if (!selected) return res.status(404).render('public', { page: 'not-found', pageTitle: 'Infografis tidak tersedia', navPages: [] });
+    const infographicTabs = items.map(item => ({ ...item, icon: infographicIcons[item.category] || 'fa-chart-pie' }));
+    renderPublic(res, 'infografis', { pageTitle: `${selected.category} Desa Panyingkiran`, infographic: selected, infographicTabs, chartData: makeChartData(selected) });
+  } catch (error) { next(error); }
+}
+app.get('/infografis', (_req, res, next) => showInfographic(null, res, next));
+app.get('/infografis/:slug', (req, res, next) => showInfographic(req.params.slug, res, next));
+
+for (const type of ['berita', 'wisata']) {
+  app.get(`/${type}/:slug`, async (req, res, next) => {
+    try {
+      const item = (await getItems(type, { published: true })).find(entry => entry.slug === req.params.slug);
+      if (!item) return res.status(404).render('public', { page: 'not-found', pageTitle: 'Tidak ditemukan', navPages: [] });
+      renderPublic(res, 'detail', { item, related: (await getItems(type, { published: true })).filter(entry => entry.id !== item.id).slice(0, 3), pageTitle: item.title });
+    } catch (error) { next(error); }
+  });
+}
+app.get('/halaman/:slug', async (req, res, next) => {
+  try {
+    const item = (await getItems('halaman', { published: true })).find(entry => entry.slug === req.params.slug);
+    if (!item) return res.status(404).render('public', { page: 'not-found', pageTitle: 'Tidak ditemukan', navPages: [] });
+    renderPublic(res, 'custom-page', { item, pageTitle: item.title });
+  } catch (error) { next(error); }
+});
+
+app.get('/pengaduan', async (_req, res, next) => {
+  try { renderPublic(res, 'complaint', {}); } catch (error) { next(error); }
+});
+app.post('/pengaduan', verifyCsrf, async (req, res, next) => {
+  try {
+    const name = String(req.body.name || '').trim().slice(0, 120);
+    const phone = String(req.body.phone || '').trim().slice(0, 40);
+    const subject = String(req.body.subject || '').trim().slice(0, 180);
+    const message = String(req.body.message || '').trim().slice(0, 5000);
+    if (!name || !phone || !subject || message.length < 10) {
+      return renderPublic(res.status(422), 'complaint', { formError: 'Lengkapi semua kolom. Isi pengaduan minimal 10 karakter.', formValues: req.body });
+    }
+    const reference = `BW-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+    await db('complaints').insert({ reference, name, phone, subject, message, status: 'Menunggu' });
+    renderPublic(res, 'complaint', { submittedReference: reference });
+  } catch (error) { next(error); }
+});
+app.post('/pengaduan/cek', verifyCsrf, async (req, res, next) => {
+  try {
+    const reference = String(req.body.reference || '').trim().toUpperCase().slice(0, 20);
+    const complaint = await db('complaints').where({ reference }).first();
+    renderPublic(res, 'complaint', { checkedReference: reference, checkedComplaint: complaint || null,
+      checkError: complaint ? null : 'Nomor tiket belum ditemukan. Periksa kembali nomor yang dimasukkan.' });
+  } catch (error) { next(error); }
+});
+
+const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false });
+app.get('/admin/login', (req, res) => {
+  if (req.session.admin) return res.redirect('/admin');
+  res.render('admin', { page: 'login', pageTitle: 'Masuk Admin', error: null });
+});
+app.post('/admin/login', loginLimiter, verifyCsrf, async (req, res, next) => {
+  try {
+    const username = String(req.body.username || '').trim();
+    const password = String(req.body.password || '');
+    const admin = await db('admins').where({ username }).first();
+    if (!admin || !bcrypt.compareSync(password, admin.password_hash)) {
+      return res.status(401).render('admin', { page: 'login', pageTitle: 'Masuk Admin', error: 'Username atau kata sandi tidak sesuai.' });
+    }
+    req.session.regenerate(error => {
+      if (error) return next(error);
+      req.session.admin = { id: admin.id, username: admin.username };
+      req.session.csrfToken = crypto.randomBytes(32).toString('hex');
+      res.redirect('/admin');
+    });
+  } catch (error) { next(error); }
+});
+app.post('/admin/logout', requireAdmin, verifyCsrf, (req, res, next) => req.session.destroy(error => error ? next(error) : res.redirect('/')));
+
+app.get('/admin', requireAdmin, async (req, res, next) => {
+  try {
+    const counts = {};
+    for (const [key, config] of Object.entries(resources)) counts[key] = await db('content_items').where({ kind: key }).count({ total: '*' }).first();
+    const complaintCounts = await db('complaints').select('status').count({ total: '*' }).groupBy('status');
+    const recentComplaints = await db('complaints').orderBy('created_at', 'desc').limit(5);
+    const articles = Number(counts.berita.total || 0), pages = Number(counts.halaman.total || 0);
+    res.render('admin', { page: 'dashboard', pageTitle: 'Dashboard', resources, counts, complaintCounts, recentComplaints,
+      completeness: Math.min(100, Math.round(([counts.sambutan, counts.profil, counts.pemerintah, counts.berita, counts.halaman].filter(row => Number(row.total) > 0).length / 5) * 100)),
+      articleCount: articles, pageCount: pages, ppidTotal: await db('content_items').whereIn('kind', ['halaman', 'berita']).count({ total: '*' }).first().then(row => row.total), csrfToken: res.locals.csrfToken });
+  } catch (error) { next(error); }
+});
+
+app.get('/admin/pengaduan', requireAdmin, async (req, res, next) => {
+  try {
+    const complaints = await db('complaints').orderBy('created_at', 'desc');
+    res.render('admin', { page: 'complaints', pageTitle: 'Pengaduan Warga', complaints, resources });
+  } catch (error) { next(error); }
+});
+app.post('/admin/pengaduan/:id', requireAdmin, verifyCsrf, async (req, res, next) => {
+  try {
+    const status = ['Menunggu', 'Diproses', 'Selesai'].includes(req.body.status) ? req.body.status : 'Menunggu';
+    await db('complaints').where({ id: req.params.id }).update({ status, reply: String(req.body.reply || '').trim().slice(0, 5000), updated_at: db.fn.now() });
+    flash(req, 'Tindak lanjut pengaduan disimpan.'); res.redirect('/admin/pengaduan');
+  } catch (error) { next(error); }
+});
+
+function resourceOr404(req, res, next) {
+  req.resource = resources[req.params.type];
+  if (!req.resource) return res.status(404).render('public', { page: 'not-found', pageTitle: 'Tidak ditemukan', navPages: [] });
+  next();
+}
+function collectPayload(req, fields, old = {}) {
+  const payload = {};
+  for (const field of fields) {
+    if (field.type === 'image') { payload[field.key] = req.file ? `/uploads/${req.file.filename}` : (old[field.key] || ''); continue; }
+    const value = String(req.body[field.key] || '').trim().slice(0, ['textarea', 'richtext'].includes(field.type) ? 20000 : 1000);
+    payload[field.key] = field.type === 'richtext'
+      ? sanitizeHtml(value, { allowedTags: ['p', 'br', 'strong', 'b', 'em', 'i', 'u', 'h2', 'h3', 'ul', 'ol', 'li', 'blockquote', 'a'], allowedAttributes: { a: ['href', 'title'] } })
+      : value;
+  }
+  const slugField = fields.some(field => field.key === 'slug');
+  if (slugField && !payload.slug) payload.slug = slugify(payload.title);
+  return payload;
+}
+function validatePayload(payload, fields) {
+  for (const field of fields) {
+    if (field.required && !String(payload[field.key] || '').trim()) return `${field.label} wajib diisi.`;
+    if (field.type === 'number' && payload[field.key] && !/^\d+(\.\d{1,2})?$/.test(payload[field.key])) return `${field.label} harus berupa angka yang valid.`;
+  }
+  return null;
+}
+function mainTitle(payload) { return payload.title || payload.nama || 'Tanpa judul'; }
+function sortValue(payload) { return Number(payload.sort_order || 0); }
+
+app.get('/admin/:type', requireAdmin, resourceOr404, async (req, res, next) => {
+  try {
+    const items = await getItems(req.params.type);
+    res.render('admin', { page: 'resource-list', pageTitle: req.resource.label, resourceType: req.params.type, resource: req.resource, items });
+  } catch (error) { next(error); }
+});
+app.get('/admin/:type/new', requireAdmin, resourceOr404, (req, res) => {
+  res.render('admin', { page: 'resource-form', pageTitle: `Tambah ${req.resource.singular}`, resourceType: req.params.type, resource: req.resource, item: null, formError: null });
+});
+app.post('/admin/:type', requireAdmin, resourceOr404, upload.single('image'), verifyCsrf, async (req, res, next) => {
+  try {
+    const payload = collectPayload(req, req.resource.fields);
+    const error = validatePayload(payload, req.resource.fields);
+    if (error) return res.status(422).render('admin', { page: 'resource-form', pageTitle: `Tambah ${req.resource.singular}`, resourceType: req.params.type, resource: req.resource, item: payload, formError: error });
+    await db('content_items').insert({ kind: req.params.type, slug: payload.slug || null, title: mainTitle(payload), payload: JSON.stringify(payload),
+      status: payload.status || 'published', sort_order: sortValue(payload), updated_at: db.fn.now() });
+    flash(req, `${req.resource.singular} berhasil ditambahkan.`); res.redirect(`/admin/${req.params.type}`);
+  } catch (error) { next(error); }
+});
+app.get('/admin/:type/:id/edit', requireAdmin, resourceOr404, async (req, res, next) => {
+  try {
+    const row = await db('content_items').where({ id: req.params.id, kind: req.params.type }).first();
+    if (!row) return res.status(404).send('Konten tidak ditemukan.');
+    res.render('admin', { page: 'resource-form', pageTitle: `Edit ${req.resource.singular}`, resourceType: req.params.type, resource: req.resource, item: viewData(row), formError: null });
+  } catch (error) { next(error); }
+});
+app.post('/admin/:type/:id', requireAdmin, resourceOr404, upload.single('image'), verifyCsrf, async (req, res, next) => {
+  try {
+    const row = await db('content_items').where({ id: req.params.id, kind: req.params.type }).first();
+    if (!row) return res.status(404).send('Konten tidak ditemukan.');
+    const payload = collectPayload(req, req.resource.fields, safeData(row));
+    const error = validatePayload(payload, req.resource.fields);
+    if (error) return res.status(422).render('admin', { page: 'resource-form', pageTitle: `Edit ${req.resource.singular}`, resourceType: req.params.type, resource: req.resource, item: payload, formError: error });
+    await db('content_items').where({ id: row.id }).update({ slug: payload.slug || null, title: mainTitle(payload), payload: JSON.stringify(payload), status: payload.status || 'published', sort_order: sortValue(payload), updated_at: db.fn.now() });
+    flash(req, `${req.resource.singular} berhasil diperbarui.`); res.redirect(`/admin/${req.params.type}`);
+  } catch (error) { next(error); }
+});
+app.post('/admin/:type/:id/delete', requireAdmin, resourceOr404, verifyCsrf, async (req, res, next) => {
+  try {
+    await db('content_items').where({ id: req.params.id, kind: req.params.type }).del();
+    flash(req, `${req.resource.singular} dihapus.`); res.redirect(`/admin/${req.params.type}`);
+  } catch (error) { next(error); }
+});
+
+app.use((error, _req, res, _next) => {
+  console.error(error);
+  const tooLarge = error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE';
+  const message = tooLarge ? 'Ukuran gambar maksimal 4 MB.' : (error.message || 'Terjadi kesalahan pada server.');
+  res.status(tooLarge ? 413 : (error.status || 500)).render('public', { page: 'error', pageTitle: 'Terjadi kesalahan', errorMessage: message, navPages: [] });
+});
+
+const port = Number(process.env.PORT || 3000);
+initDb().then(() => app.listen(port, () => console.log(`Website Desa Panyingkiran berjalan di http://localhost:${port}`)))
+  .catch(error => { console.error('Gagal menyiapkan database:', error); process.exit(1); });
