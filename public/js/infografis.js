@@ -1,7 +1,8 @@
-document.addEventListener('DOMContentLoaded', () => {
+const initInfographicCharts = () => {
   const dusunCanvas = document.getElementById('dusun-chart');
   const dusunDataElement = document.getElementById('dusun-chart-data');
   if (dusunCanvas && dusunDataElement && typeof Chart !== 'undefined') {
+    if (Chart.getChart(dusunCanvas)) Chart.getChart(dusunCanvas).destroy();
     let dusunData;
     try { dusunData = JSON.parse(dusunDataElement.textContent); } catch { dusunData = null; }
     if (dusunData) {
@@ -58,6 +59,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const colors = ['#073b2c', '#4b947d', '#a8c9bc', '#90a79c', '#c1d9cf', '#39745f'];
 
   if (data.type === 'pyramid') {
+    if (Chart.getChart(canvas)) Chart.getChart(canvas).destroy();
     const valueLabels = {
       id: 'valueLabels',
       afterDatasetsDraw(chart) {
@@ -83,13 +85,14 @@ document.addEventListener('DOMContentLoaded', () => {
       data: {
         labels: data.labels,
         datasets: [
-          { label: 'Laki-Laki', data: data.values, backgroundColor: '#79bdaa', borderRadius: 5, borderSkipped: false },
-          { label: 'Perempuan', data: data.secondary, backgroundColor: '#f7aaaa', borderRadius: 5, borderSkipped: false }
+          { label: 'Laki-Laki', data: data.values, backgroundColor: '#79bdaa', borderRadius: 5, borderSkipped: false, barThickness: 14, maxBarThickness: 16, categoryPercentage: 1, barPercentage: 0.92 },
+          { label: 'Perempuan', data: data.secondary, backgroundColor: '#f7aaaa', borderRadius: 5, borderSkipped: false, barThickness: 14, maxBarThickness: 16, categoryPercentage: 1, barPercentage: 0.92 }
         ]
       },
       plugins: [valueLabels],
       options: {
         indexAxis: 'y',
+        grouped: false,
         responsive: true,
         maintainAspectRatio: false,
         animation: { duration: 1000, easing: 'easeOutCubic' },
@@ -99,7 +102,7 @@ document.addEventListener('DOMContentLoaded', () => {
         },
         scales: {
           x: { stacked: false, min: -120, max: 120, border: { display: false }, grid: { color: '#dfe7e3' }, ticks: { callback: value => Math.abs(value), color: '#64748b', font: { family: 'Arimo' } } },
-          y: { stacked: false, border: { display: false }, grid: { display: false }, ticks: { color: '#475569', font: { family: 'Arimo', size: 11 } } }
+          y: { stacked: false, border: { display: false }, grid: { display: false }, ticks: { color: '#475569', align: 'center', font: { family: 'Arimo', size: 11 } } }
         }
       }
     });
@@ -135,4 +138,16 @@ document.addEventListener('DOMContentLoaded', () => {
       scales: data.type === 'doughnut' ? {} : { y: { beginAtZero: true, grid: { color: '#e8eeeb' }, ticks: { color: '#68756f' } }, x: { grid: { display: false }, ticks: { color: '#68756f' } } }
     }
   });
-});
+};
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initInfographicCharts, { once: true });
+} else {
+  initInfographicCharts();
+}
+window.addEventListener('load', () => {
+  if (typeof Chart !== 'undefined') {
+    const dusunCanvas = document.getElementById('dusun-chart');
+    if (dusunCanvas && !Chart.getChart(dusunCanvas)) initInfographicCharts();
+  }
+}, { once: true });
