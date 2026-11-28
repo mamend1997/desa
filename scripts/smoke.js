@@ -21,11 +21,17 @@ async function run() {
   assert.doesNotMatch(html, /Barowa|Kecamatan Bua|Kabupaten Luwu/);
   assert.match(html, /Wisata Alam Wai Tiddo/);
   assert.match(html, /SISTEM INFORMASI DESA/);
+  assert.match(html, /Anggaran Desa/);
+  assert.match(html, /data-progress=/);
+  assert.match(html, /class="apb-category-panel/);
   assert.match(html, /class="site-header .*sticky/);
   assert.match(html, /Sekilas Info/);
   assert.match(html, /announcement-track/);
   assert.match(html, /rel="icon" type="image\/png" href="\/panyingkiran-logo.png"/);
   assert.match(html, /src="\/panyingkiran-logo.png"/);
+  assert.match(html, /class="aparatur-carousel owl-carousel owl-theme"/);
+  assert.match(html, /aparatur-carousel\.js/);
+  assert.match(html, /data-carousel-item/);
   assert.doesNotMatch(html, /Masuk Admin|href="\/admin\/login"/);
   assert.match(html, /Profil Desa/);
   assert.match(html, /Data Desa/);

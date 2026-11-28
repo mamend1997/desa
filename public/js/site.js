@@ -1,5 +1,5 @@
 document.addEventListener('DOMContentLoaded', () => {
-  const revealTargets = document.querySelectorAll('main > section, main article, .infographic-card');
+  const revealTargets = document.querySelectorAll('main > section, main article:not([data-carousel-item]), .infographic-card');
   if ('IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     document.documentElement.classList.add('motion-ready');
     const observer = new IntersectionObserver(entries => {
