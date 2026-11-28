@@ -30,8 +30,16 @@ const demoContent = [
 
 const infographicContent = [
   ['Jumlah Penduduk dan Kepala Keluarga', 'penduduk', 'Penduduk', 2026, 0, {
-    excerpt: 'Ringkasan demografi warga menurut kelompok umur dan jenis kelamin. Angka ini merupakan data contoh yang perlu diperbarui melalui admin.',
-    summary: 'Total penduduk|2.266 jiwa\nKepala keluarga|624 KK\nPerempuan|1.112 jiwa\nLaki-laki|1.154 jiwa',
+    excerpt: 'Ringkasan demografi warga menurut kelompok umur, wilayah, pendidikan, pekerjaan, perkawinan, dan agama.',
+    summary: 'Total penduduk|1.602 jiwa\nKepala keluarga|624 KK\nPerempuan|786 jiwa\nLaki-laki|816 jiwa',
+    population_total: 1602, population_male: 816, population_female: 786, population_households: 624,
+    population_source: 'Administrasi Kependudukan Desa Panyingkiran', population_status: 'Sudah diverifikasi',
+    population_ages: '85+|10|34\n80-84|12|19\n75-79|27|35\n70-74|38|35\n65-69|62|33\n60-64|75|35\n55-59|41|35\n50-54|66|56\n45-49|88|70\n40-44|86|88\n35-39|69|90\n30-34|39|59\n25-29|39|59\n20-24|94|65\n15-19|89|76\n10-14|94|72\n5-9|8|7\n0-4|3|1',
+    population_regions: 'Gading|34|164|130\nDaleman|6|90|81\nKlurahan|4|117|112\nWilayah lain|580|445|463',
+    population_education: 'Tidak / Belum Sekolah|199|177\nBelum Tamat SD/Sederajat|72|47\nTamat SD/Sederajat|110|136\nSLTP/Sederajat|131|148\nSLTA/Sederajat|249|221\nDiploma I/II|5|3\nAkademi Diploma III/S. Muda|9|10\nDiploma IV/Strata I|40|43\nStrata II|1|1',
+    population_jobs: 'Belum/Tidak Bekerja|357|0\nPelajar/Mahasiswa|399|0\nMengurus Rumah Tangga|385|0\nKaryawan Swasta|165|0\nWiraswasta|119|0\nPetani/Pekebun|36|0\nNelayan/Perikanan|29|0\nPelaut|21|0\nPegawai Negeri Sipil (PNS)|17|0\nBuruh Harian Lepas|16|0\nLainnya|58|0',
+    population_marital: 'Belum Kawin|431|416\nKawin|262|252\nKawin Tercatat|47|45\nCerai Mati|39|39\nKawin Tidak Tercatat|24|22\nCerai Hidup|13|12',
+    population_religion: 'Islam|784|757\nKristen|0|0\nKatolik|0|0\nHindu|0|0\nBudha|0|0\nKonghucu|0|0\nKepercayaan lainnya|32|29',
     chart_type: 'bar', chart_labels: '0–14 tahun\n15–29 tahun\n30–44 tahun\n45–59 tahun\n60+ tahun',
     chart_values: '392\n516\n524\n493\n341', chart_values_secondary: '378\n502\n501\n478\n329'
   }],

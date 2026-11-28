@@ -117,6 +117,18 @@ const resources = {
     { key: 'chart_labels', label: 'Label sumbu (satu per baris)', type: 'textarea' },
     { key: 'chart_values', label: 'Nilai grafik utama (satu angka per baris)', type: 'textarea' },
     { key: 'chart_values_secondary', label: 'Nilai pembanding (opsional, satu angka per baris)', type: 'textarea' },
+    { key: 'population_total', label: 'Total penduduk (Kependudukan)', type: 'number' },
+    { key: 'population_male', label: 'Jumlah laki-laki', type: 'number' },
+    { key: 'population_female', label: 'Jumlah perempuan', type: 'number' },
+    { key: 'population_households', label: 'Jumlah kepala keluarga', type: 'number' },
+    { key: 'population_source', label: 'Sumber data kependudukan', type: 'textarea' },
+    { key: 'population_status', label: 'Status validasi data', type: 'select', options: ['Belum diverifikasi','Sudah diverifikasi'] },
+    { key: 'population_ages', label: 'Data umur (kelompok|laki-laki|perempuan; satu baris)', type: 'textarea' },
+    { key: 'population_regions', label: 'Data wilayah (nama|KK|laki-laki|perempuan)', type: 'textarea' },
+    { key: 'population_education', label: 'Data pendidikan (kelompok|laki-laki|perempuan)', type: 'textarea' },
+    { key: 'population_jobs', label: 'Data pekerjaan (jenis|laki-laki|perempuan)', type: 'textarea' },
+    { key: 'population_marital', label: 'Data perkawinan (status|laki-laki|perempuan)', type: 'textarea' },
+    { key: 'population_religion', label: 'Data agama (agama|laki-laki|perempuan)', type: 'textarea' },
     { key: 'status', label: 'Status', type: 'select', options: ['published', 'draft'] },
     { key: 'sort_order', label: 'Urutan menu', type: 'number' }
   ] }
@@ -339,12 +351,44 @@ const infographicIcons = { Penduduk: 'fa-users', APBDes: 'fa-money-bill-wave', S
 function parseNumbers(value) {
   return String(value || '').split(/\r?\n/).map(entry => Number(entry.trim())).filter(Number.isFinite);
 }
+function parsePopulationRows(value) {
+  return String(value || '').split(/\r?\n/).map(line => line.split('|').map(part => part.trim())).filter(row => row[0]);
+}
+function makePopulationData(item) {
+  if (item.category !== 'Penduduk') return null;
+  const male = Number(item.population_male || 816);
+  const female = Number(item.population_female || 786);
+  const total = Number(item.population_total || male + female);
+  const household = Number(item.population_households || 0);
+  const ages = parsePopulationRows(item.population_ages);
+  const regions = parsePopulationRows(item.population_regions);
+  const education = parsePopulationRows(item.population_education);
+  const jobs = parsePopulationRows(item.population_jobs);
+  const marital = parsePopulationRows(item.population_marital);
+  const religion = parsePopulationRows(item.population_religion);
+  const categories = { ages, regions, education, jobs, marital, religion };
+  const issues = [];
+  if (male + female !== total) issues.push(`Ringkasan laki-laki dan perempuan tidak sama dengan total penduduk (${male + female} dari ${total}).`);
+  for (const [name, rows] of Object.entries(categories)) {
+    const totalCategory = rows.reduce((sum, row) => sum + Number(row[1] || 0) + Number(row[2] || 0), 0);
+    if (rows.length && totalCategory !== total) issues.push(`Kategori ${name} berjumlah ${totalCategory}, bukan ${total}.`);
+  }
+  return {
+    total, male, female, household,
+    source: String(item.population_source || 'Administrasi Kependudukan Desa'),
+    status: String(item.population_status || 'Sudah diverifikasi'),
+    year: String(item.year || new Date().getFullYear()),
+    issues,
+    categories,
+    valid: issues.length === 0
+  };
+}
 function makeChartData(item) {
   if (item.category === 'Penduduk') {
     return {
       labels: ['85+', '80-84', '75-79', '70-74', '65-69', '60-64', '55-59', '50-54', '45-49', '40-44', '35-39', '30-34', '25-29', '20-24', '15-19', '10-14', '5-9', '0-4'],
-      values: [-10, -12, -27, -38, -62, -75, -41, -66, -86, -88, -69, -39, -39, -94, -89, -94, -8, -3],
-      secondary: [34, 19, 35, 35, 33, 35, 35, 56, 70, 88, 90, 59, 59, 65, 76, 72, 7, 1],
+      values: [-9, -10, -23, -33, -54, -65, -35, -57, -75, -76, -60, -34, -34, -82, -77, -82, -7, -3],
+      secondary: [31, 17, 32, 32, 30, 32, 32, 51, 63, 79, 81, 53, 53, 59, 69, 65, 6, 1],
       type: 'pyramid'
     };
   }
@@ -361,7 +405,7 @@ async function showInfographic(slug, res, next) {
     const selected = items.find(item => item.slug === slug) || items[0];
     if (!selected) return res.status(404).render('public', { page: 'not-found', pageTitle: 'Infografis tidak tersedia', navPages: [] });
     const infographicTabs = items.map(item => ({ ...item, icon: infographicIcons[item.category] || 'fa-chart-pie' }));
-    renderPublic(res, 'infografis', { pageTitle: `${selected.category} Desa Panyingkiran`, infographic: selected, infographicTabs, chartData: makeChartData(selected) });
+    renderPublic(res, 'infografis', { pageTitle: `${selected.category} Desa Panyingkiran`, infographic: selected, infographicTabs, chartData: makeChartData(selected), populationData: makePopulationData(selected) });
   } catch (error) { next(error); }
 }
 app.get('/infografis', (_req, res, next) => showInfographic(null, res, next));

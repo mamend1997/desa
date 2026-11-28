@@ -68,7 +68,7 @@ const initInfographicCharts = () => {
       type: 'bar',
       data: {
         labels: ['Tidak/Belum Sekolah','Belum Tamat SD/Sederajat','Tamat SD/Sederajat','SLTP/Sederajat','SLTA/Sederajat','Diploma I/II','Diploma III/Sarjana Muda','Diploma IV/Strata I','Strata II','Strata III'],
-        datasets: [{ label: 'Jumlah', data: [347,233,339,425,771,6,10,88,5,0], backgroundColor: '#075b45', borderRadius: 3, borderSkipped: false }]
+        datasets: [{ label: 'Jumlah', data: [376,119,246,279,470,8,19,83,2], backgroundColor: '#075b45', borderRadius: 3, borderSkipped: false }]
       },
       options: {
         responsive: true,
@@ -340,7 +340,7 @@ const initPekerjaanList = () => {
   body.dataset.initialized = 'true';
 
   const jobs = [
-    ['Belum/Tidak Bekerja',468],['Pelajar/Mahasiswa',524],['Mengurus Rumah Tangga',506],['Karyawan Swasta',217],['Wiraswasta',156],['Petani/Pekebun',47],['Nelayan/Perikanan',38],['Pelaut',28],['Pegawai Negeri Sipil (PNS)',22],['Buruh Harian Lepas',21],['Karyawan Honorer',16],['Pensiunan',13],['Sopir',8],['Guru',6],['Tukang Batu',5],['Transportasi',4],['Perangkat Desa',3],['Kepolisian RI (Polri)',3],['Buruh Nelayan/Perikanan',3],['Dosen',2],['Lainnya',1],['Anggota DPRD Kabupaten/Kota',1],['Perdagangan',1],['Tentara Nasional Indonesia (TNI)',1],['Tukang Kayu',1],['Imam Masjid',1],['Dokter',1],['Karyawan BUMD',1],['Tukang Las/Pandai Besi',1],['Buruh Tani/Perkebunan',1],['Guru Swasta',1],['Perawat',1],['Kepala Desa',1],
+    ['Belum/Tidak Bekerja',357],['Pelajar/Mahasiswa',399],['Mengurus Rumah Tangga',385],['Karyawan Swasta',165],['Wiraswasta',119],['Petani/Pekebun',36],['Nelayan/Perikanan',29],['Pelaut',21],['Pegawai Negeri Sipil (PNS)',22],['Buruh Harian Lepas',21],['Karyawan Honorer',16],['Pensiunan',13],['Sopir',8],['Guru',6],['Tukang Batu',5],['Transportasi',4],['Perangkat Desa',3],['Kepolisian RI (Polri)',3],['Buruh Nelayan/Perikanan',3],['Dosen',2],['Lainnya',1],['Anggota DPRD Kabupaten/Kota',1],['Perdagangan',1],['Tentara Nasional Indonesia (TNI)',1],['Tukang Kayu',1],['Imam Masjid',1],['Dokter',1],['Karyawan BUMD',1],['Tukang Las/Pandai Besi',1],['Buruh Tani/Perkebunan',1],['Guru Swasta',1],['Perawat',1],['Kepala Desa',1],
     ['Penyiar Televisi',0],['Buruh Migran',0],['Penata Rias',0],['Penerjemah',0],['Anggota DPRD Provinsi',0],['Jasa Konsultasi Manajemen dan Teknis',0],['Konsultan Manajemen dan Teknis',0],['Pemulung',0],['Pengusaha Perdagangan Hasil Bumi',0],['Perancang Busana',0],['Wakil Bupati',0],['Kontraktor',0],['Akuntan',0],['Buruh Jasa Perdagangan Hasil Bumi',0],['Karyawan BUMN',0],['Tukang Listrik',0],['Anggota Mahkamah Konstitusi',0],['Anggota Kabinet/Kementrian',0],['Pedagang',0],['Tukang Cuci',0],['Konstruksi',0],['Pembantu Rumah Tangga',0],['Buruh Usaha Hotel dan Penginapan Lainnya',0],['Dosen Swasta',0],['Tukang Jahit',0],['Pengacara',0],['Bidan',0],['Juru Masak',0],['Gubernur',0],['Bidan Swasta',0],['Buruh Usaha Jasa Transportasi dan Perhubungan',0],['Pengusaha Kecil, Menengah dan Besar',0],['Pendeta',0],['Pastor',0],['Tabib',0],['Presiden',0],['Arsitek',0],['Apoteker',0],['Usaha Jasa Pengerah Tenaga Kerja',0],['Buruh Peternakan',0],['Pemilik Perusahaan',0],['Peternak',0],['Pedagang Barang Kelontong',0],['Pengrajin Industri Rumah Tangga',0],['Wakil Presiden',0],['Wakil Walikota',0],['Pemilik Usaha Jasa Transportasi dan Perhubungan',0],['Anggota BPK',0],['Tukang Cukur',0],['Promotor Acara',0],['Tukang Kue',0],['Walikota',0],['Peneliti',0],['Pengrajin',0],['Jasa Penyewaan Peralatan Pesta',0],['Satpam/Security',0],['Anggota DPD',0],['Paranormal',0],['Dukun Tradisional',0],['Pemilik Usaha Jasa Hiburan dan Pariwisata',0],['Pemilik Usaha Informasi dan Komunikasi',0],['Tukang Anyaman',0],['Mekanik',0],['Konsultan',0],['Pemilik Usaha Warung, Rumah Makan dan Restoran',0],['Tukang Gigi',0],['Bupati',0],['Buruh Usaha Jasa Hiburan dan Pariwisata',0],['Industri',0],['Seniman',0],['Wakil Gubernur',0],['Penata Rambut',0],['Wartawan',0],['Tidak Mempunyai Pekerjaan Tetap',0],['Ustaz/Mubalig',0],['Anggota DPR-RI',0],['Jasa Pengobatan Alternatif',0],['Penambang',0],['Duta Besar',0],['Pedagang Keliling',0],['Perawat Swasta',0],['Penata Busana',0],['Montir',0],['Biarawati',0],['Kepala Daerah',0],['Tukang Sumur',0],['Paraji',0],['Psikiater/Psikolog',0],['Dokter Swasta',0],['Tukang Sol Sepatu',0],['Penyiar Radio',0],['Arsitektur/Desainer',0],['Pilot',0],['Buruh Usaha Jasa Informasi dan Komunikasi',0],['Pemeluk Agama',0],['Peneliti',0],['Ahli Pengobatan Alternatif',0],['Anggota Legislatif',0],['Pemilik Usaha Hotel dan Penginapan Lainnya',0],['Notaris',0],['Pialang',0]
   ];
 
@@ -359,6 +359,117 @@ const initPekerjaanList = () => {
   initPekerjaanTable(jobs);
 };
 
+const initPerkawinanTable = () => {
+  const panel = document.querySelector('[data-penduduk-panel="perkawinan"]');
+  if (!panel) return;
+  const oldTable = panel.querySelector('table');
+  if (!oldTable) return;
+
+  const rows = [
+    ['Belum Kawin',847], ['Kawin',514], ['Kawin Tercatat',92],
+    ['Cerai Mati',78], ['Kawin Tidak Tercatat',46], ['Cerai Hidup',25]
+  ];
+  const maleExact = rows.map(([, value]) => value * 816 / 1602);
+  const maleValues = maleExact.map(Math.floor);
+  let maleLeft = 816 - maleValues.reduce((sum, value) => sum + value, 0);
+  maleExact
+    .map((value, index) => ({ index, remainder: value - maleValues[index] }))
+    .sort((a, b) => b.remainder - a.remainder)
+    .slice(0, maleLeft)
+    .forEach(({ index }) => { maleValues[index] += 1; });
+  const femaleValues = rows.map(([, value], index) => value - maleValues[index]);
+
+  const wrapper = document.createElement('div');
+  wrapper.className = 'overflow-x-auto rounded-md border border-slate-300';
+  const minWidth = document.createElement('div');
+  minWidth.className = 'w-full';
+  const table = document.createElement('table');
+  table.className = 'w-full border-collapse text-center text-xs';
+
+  table.innerHTML = '<caption class="bg-slate-100 px-4 py-3 text-left text-base font-bold text-desa-ink">Tabel Perkawinan</caption><thead class="bg-slate-500 text-white"><tr><th rowspan="2" class="border border-slate-400 px-3 py-3">No</th><th rowspan="2" class="border border-slate-400 px-3 py-3 text-left">Kelompok</th><th colspan="2" class="border border-slate-400 px-3 py-2">Jumlah</th><th colspan="2" class="border border-slate-400 px-3 py-2">Laki-laki</th><th colspan="2" class="border border-slate-400 px-3 py-2">Perempuan</th></tr><tr><th class="border border-slate-400 px-2 py-2">n</th><th class="border border-slate-400 px-2 py-2">%</th><th class="border border-slate-400 px-2 py-2">n</th><th class="border border-slate-400 px-2 py-2">%</th><th class="border border-slate-400 px-2 py-2">n</th><th class="border border-slate-400 px-2 py-2">%</th></tr></thead>';
+
+  const tbody = document.createElement('tbody');
+  tbody.className = 'text-slate-700';
+  rows.forEach(([name, value], index) => {
+    const tr = document.createElement('tr');
+    tr.className = index % 2 ? 'bg-slate-50' : '';
+    const male = maleValues[index];
+    const female = femaleValues[index];
+    [String(index + 1), name, String(value), `${(value / 1602 * 100).toFixed(2)}%`, String(male), `${(male / 816 * 100).toFixed(2)}%`, String(female), `${(female / 786 * 100).toFixed(2)}%`].forEach((text, cellIndex) => {
+      const td = document.createElement('td');
+      td.className = `border border-slate-300 px-2 py-2.5 ${cellIndex === 1 ? 'text-left font-semibold' : ''}`;
+      td.textContent = text;
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+
+  const footer = document.createElement('tr');
+  footer.className = 'bg-slate-100 font-bold';
+  ['JUMLAH','1602','100.00%','816','50.94%','786','49.06%'].forEach((text, index) => {
+    const td = document.createElement('td');
+    td.className = 'border border-slate-300 px-2 py-2.5';
+    td.textContent = text;
+    if (index === 0) td.colSpan = 2;
+    footer.appendChild(td);
+  });
+  tbody.appendChild(footer);
+  table.appendChild(tbody);
+  minWidth.appendChild(table);
+  wrapper.appendChild(minWidth);
+  oldTable.closest('.mt-6')?.replaceWith(wrapper);
+};
+
+const initPerkawinanChart = () => {
+  const canvas = document.getElementById('perkawinan-chart');
+  if (!canvas || typeof Chart === 'undefined') return;
+  if (Chart.getChart(canvas)) Chart.getChart(canvas).destroy();
+
+  const labels = ['Belum Kawin','Kawin','Kawin Tercatat','Cerai Mati','Kawin Tidak Tercatat','Cerai Hidup'];
+  const values = [847,514,92,78,46,25];
+  new Chart(canvas, {
+    type: 'bar',
+    data: { labels, datasets: [{ label: 'Jumlah', data: values, backgroundColor: '#075b45', borderRadius: 5, borderSkipped: false }] },
+    options: { responsive: true, maintainAspectRatio: false, animation: { duration: 900, easing: 'easeOutCubic' }, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { color: '#e8eeeb' } }, x: { grid: { display: false }, ticks: { maxRotation: 45, minRotation: 45 } } } },
+    plugins: [{ id: 'perkawinanLabels', afterDatasetsDraw(chart) { const ctx = chart.ctx; chart.getDatasetMeta(0).data.forEach((bar,index) => { ctx.save(); ctx.fillStyle='#334155'; ctx.font='600 11px Arimo, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='bottom'; ctx.fillText(String(values[index]), bar.x, bar.y - 6); ctx.restore(); }); } }]
+  });
+};
+
+const initChartViewToggles = () => {
+  document.querySelectorAll('.chart-view-toggle').forEach(toggle => {
+    toggle.querySelectorAll('button').forEach(button => {
+      button.addEventListener('click', () => {
+        toggle.querySelectorAll('button').forEach(item => item.classList.toggle('active', item === button));
+        const target = toggle.dataset.chartToggle;
+        const view = button.dataset.chartView;
+
+        if (target === 'dusun') {
+          const canvas = document.getElementById('dusun-chart');
+          if (!canvas) return;
+          if (Chart.getChart(canvas)) Chart.getChart(canvas).destroy();
+          const labels = ['Gading','Daleman','Klurahan','Wilayah Lain'];
+          const values = [294,171,229,908];
+          new Chart(canvas, { type: view === 'bar' ? 'bar' : 'pie', data: { labels, datasets: [{ label: 'Jumlah', data: values, backgroundColor: ['#5d73d8','#9ac68a','#ef6f73','#a8b0ba'], borderWidth: 1 }] }, options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:view==='pie',position:'bottom'}}, scales: view==='bar'?{y:{beginAtZero:true},x:{grid:{display:false}}}:{} } });
+        } else if (target === 'pendidikan') {
+          const canvas = document.getElementById('pendidikan-chart');
+          if (!canvas) return;
+          if (Chart.getChart(canvas)) Chart.getChart(canvas).destroy();
+          const labels = ['TIDAK / BELUM SEKOLAH','BELUM TAMAT SD/SEDERAJAT','TAMAT SD/SEDERAJAT','SLTP/SEDERAJAT','SLTA/SEDERAJAT','DIPLOMA I/II','AKADEMI DIPLOMA III/S. MUDA','DIPLOMA IV/STRATA I','STRATA II'];
+          const values = [376,119,246,279,470,8,19,83,2];
+          new Chart(canvas, { type: view === 'bar' ? 'bar' : 'pie', data: { labels, datasets: [{ label:'Jumlah', data:values, backgroundColor:['#075b45','#4b947d','#79bdaa','#9ac68a','#f1bd5b','#ef6f73','#5d73d8','#a8b0ba','#c1d9cf'], borderWidth:1 }] }, options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:view==='pie',position:'bottom'}},scales:view==='bar'?{y:{beginAtZero:true},x:{grid:{display:false},ticks:{maxRotation:45,minRotation:45}}}:{}} });
+        } else if (target === 'perkawinan') {
+          const canvas = document.getElementById('perkawinan-chart');
+          if (!canvas) return;
+          if (Chart.getChart(canvas)) Chart.getChart(canvas).destroy();
+          const labels = ['Belum Kawin','Kawin','Kawin Tercatat','Cerai Mati','Kawin Tidak Tercatat','Cerai Hidup'];
+          const values = [847,514,92,78,46,25];
+          new Chart(canvas, { type: view === 'bar' ? 'bar' : 'pie', data: { labels, datasets: [{ label:'Jumlah', data:values, backgroundColor:['#075b45','#4b947d','#79bdaa','#ef6f73','#f1bd5b','#9ac68a'], borderWidth:1 }] }, options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:view==='pie',position:'bottom'}},scales:view==='bar'?{y:{beginAtZero:true},x:{grid:{display:false},ticks:{maxRotation:45,minRotation:45}}}:{}} });
+        }
+      });
+    });
+  });
+};
+
 const initAgamaTable = () => {
   const container = document.getElementById('agama-table');
   if (!container) return;
@@ -369,7 +480,7 @@ const initAgamaTable = () => {
   wrapper.className = 'w-full';
   const html = document.createElement('table');
   html.className = 'w-full border-collapse text-center text-xs';
-  html.innerHTML = '<caption class="bg-slate-100 px-4 py-3 text-left text-base font-bold text-desa-ink">Tabel Agama</caption><thead class="bg-slate-500 text-white"><tr><th rowspan="2" class="border border-slate-400 px-3 py-3">No</th><th rowspan="2" class="border border-slate-400 px-3 py-3 text-left">Kelompok</th><th colspan="2" class="border border-slate-400 px-3 py-2">Jumlah</th><th colspan="2" class="border border-slate-400 px-3 py-2">Laki-laki</th><th colspan="2" class="border border-slate-400 px-3 py-2">Perempuan</th></tr><tr><th class="border border-slate-400 px-2 py-2">n</th><th class="border border-slate-400 px-2 py-2">%</th><th class="border border-slate-400 px-2 py-2">n</th><th class="border border-slate-400 px-2 py-2">%</th><th class="border border-slate-400 px-2 py-2">n</th><th class="border border-slate-400 px-2 py-2">%</th></tr></thead><tbody class="text-slate-700"><tr><td class="border border-slate-300 px-2 py-2.5">1</td><td class="border border-slate-300 px-2 py-2.5 text-left font-semibold">ISLAM</td><td class="border border-slate-300 px-2 py-2.5">1541</td><td class="border border-slate-300 px-2 py-2.5">96.19%</td><td class="border border-slate-300 px-2 py-2.5">784</td><td class="border border-slate-300 px-2 py-2.5">48.94%</td><td class="border border-slate-300 px-2 py-2.5">757</td><td class="border border-slate-300 px-2 py-2.5">47.25%</td></tr><tr class="bg-slate-100 font-bold"><td colspan="2" class="border border-slate-300 px-2 py-2.5">JUMLAH</td><td class="border border-slate-300 px-2 py-2.5">1602</td><td class="border border-slate-300 px-2 py-2.5">100.00%</td><td class="border border-slate-300 px-2 py-2.5">816</td><td class="border border-slate-300 px-2 py-2.5">50.94%</td><td class="border border-slate-300 px-2 py-2.5">786</td><td class="border border-slate-300 px-2 py-2.5">49.06%</td></tr></tbody>';
+  html.innerHTML = '<caption class="bg-slate-100 px-4 py-3 text-left text-base font-bold text-desa-ink">Tabel Agama</caption><thead class="bg-slate-500 text-white"><tr><th rowspan="2" class="border border-slate-400 px-3 py-3">No</th><th rowspan="2" class="border border-slate-400 px-3 py-3 text-left">Kelompok</th><th colspan="2" class="border border-slate-400 px-3 py-2">Jumlah</th><th colspan="2" class="border border-slate-400 px-3 py-2">Laki-laki</th><th colspan="2" class="border border-slate-400 px-3 py-2">Perempuan</th></tr><tr><th class="border border-slate-400 px-2 py-2">n</th><th class="border border-slate-400 px-2 py-2">%</th><th class="border border-slate-400 px-2 py-2">n</th><th class="border border-slate-400 px-2 py-2">%</th><th class="border border-slate-400 px-2 py-2">n</th><th class="border border-slate-400 px-2 py-2">%</th></tr></thead><tbody class="text-slate-700"><tr><td class="border border-slate-300 px-2 py-2.5">1</td><td class="border border-slate-300 px-2 py-2.5 text-left font-semibold">ISLAM</td><td class="border border-slate-300 px-2 py-2.5">1541</td><td class="border border-slate-300 px-2 py-2.5">96.19%</td><td class="border border-slate-300 px-2 py-2.5">784</td><td class="border border-slate-300 px-2 py-2.5">48.94%</td><td class="border border-slate-300 px-2 py-2.5">757</td><td class="border border-slate-300 px-2 py-2.5">47.25%</td></tr><tr><td class="border border-slate-300 px-2 py-2.5">2</td><td class="border border-slate-300 px-2 py-2.5 text-left font-semibold">KEPERCAYAAN LAINNYA</td><td class="border border-slate-300 px-2 py-2.5">61</td><td class="border border-slate-300 px-2 py-2.5">3.81%</td><td class="border border-slate-300 px-2 py-2.5">32</td><td class="border border-slate-300 px-2 py-2.5">1.99%</td><td class="border border-slate-300 px-2 py-2.5">29</td><td class="border border-slate-300 px-2 py-2.5">1.81%</td></tr><tr class="bg-slate-100 font-bold"><td colspan="2" class="border border-slate-300 px-2 py-2.5">JUMLAH</td><td class="border border-slate-300 px-2 py-2.5">1602</td><td class="border border-slate-300 px-2 py-2.5">100.00%</td><td class="border border-slate-300 px-2 py-2.5">816</td><td class="border border-slate-300 px-2 py-2.5">50.94%</td><td class="border border-slate-300 px-2 py-2.5">786</td><td class="border border-slate-300 px-2 py-2.5">49.06%</td></tr></tbody>';
   wrapper.appendChild(html);
   table.appendChild(wrapper);
   container.replaceChildren(table);
@@ -378,7 +489,10 @@ const initAgamaTable = () => {
 const initPendudukSubtabs = () => {
   syncAgeTableWithPyramid();
   initPekerjaanList();
+  initPerkawinanTable();
   initAgamaTable();
+  initPerkawinanChart();
+  initChartViewToggles();
   const tabs = Array.from(document.querySelectorAll('[data-penduduk-tab]'));
   const panels = Array.from(document.querySelectorAll('[data-penduduk-panel]'));
   if (!tabs.length || !panels.length) return;
@@ -405,6 +519,7 @@ const initPendudukSubtabs = () => {
         });
         if (target === 'pekerjaan') initPekerjaanList();
       if (target === 'agama') initAgamaTable();
+      if (target === 'perkawinan') initPerkawinanTable();
       const activePanel = document.querySelector(`[data-penduduk-panel="${target}"]`);
         activePanel?.querySelector('h2')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       });

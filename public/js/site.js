@@ -1,4 +1,25 @@
 document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('[data-infografis-action]').forEach(button => {
+    button.addEventListener('click', () => {
+      if (button.dataset.infografisAction === 'print') {
+        window.print();
+        return;
+      }
+      const activeTable = document.querySelector('[data-penduduk-panel]:not([hidden]) table')
+        || document.querySelector('main table');
+      if (!activeTable) return;
+      const rows = Array.from(activeTable.querySelectorAll('tr')).map(row =>
+        Array.from(row.cells).map(cell => `"${cell.textContent.trim().replace(/"/g, '""')}"`).join(',')
+      );
+      const blob = new Blob(['\ufeff' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `infografis-${window.location.pathname.split('/').filter(Boolean).pop() || 'desa'}.csv`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+    });
+  });
+
   if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     document.documentElement.classList.add('page-enter-ready');
     document.querySelectorAll('main').forEach(main => {
