@@ -1,0 +1,13 @@
+<section class="page-banner relative isolate flex min-h-[300px] items-center overflow-hidden bg-cover bg-center sm:min-h-[360px]" style="background-image:url('<%= bannerImage %>')">
+  <% if (bannerVideoType === 'youtube' && bannerVideoEmbed) { %>
+    <iframe class="absolute inset-0 h-full w-full border-0 object-cover" src="<%= bannerVideoEmbed %>" title="Video <%= bannerTitle %>" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+  <% } else if (bannerVideoType === 'vimeo' && bannerVideoEmbed) { %>
+    <iframe class="absolute inset-0 h-full w-full border-0 object-cover" src="<%= bannerVideoEmbed %>" title="Video <%= bannerTitle %>" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>
+  <% } else if (bannerVideoType === 'direct' && bannerVideoEmbed) { %>
+    <video class="absolute inset-0 h-full w-full object-cover" src="<%= bannerVideoEmbed %>" autoplay muted loop playsinline></video>
+  <% } %>
+  <span class="absolute inset-0 z-10 bg-desa-ink/65"></span>
+  <div class="relative z-20 mx-auto w-full max-w-7xl px-5 pb-16 pt-28 sm:px-8 sm:pt-32">
+    <h1 class="public-title text-4xl font-black text-white sm:text-5xl"><%= bannerTitle %></h1>
+  </div>
+</section>

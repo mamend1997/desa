@@ -1,4 +1,15 @@
 document.addEventListener('DOMContentLoaded', () => {
+  const lapakMainImage = document.getElementById('lapak-main-image');
+  if (lapakMainImage) {
+    document.querySelectorAll('.lapak-gallery-thumb').forEach(thumb => {
+      thumb.addEventListener('click', () => {
+        lapakMainImage.src = thumb.dataset.image;
+        document.querySelectorAll('.lapak-gallery-thumb').forEach(item => item.classList.remove('ring-2', 'ring-desa-green'));
+        thumb.classList.add('ring-2', 'ring-desa-green');
+      });
+    });
+  }
+
   const lightbox = document.getElementById('gallery-lightbox');
   const lightboxImage = document.getElementById('gallery-lightbox-image');
   const lightboxCaption = document.getElementById('gallery-lightbox-caption');
@@ -57,41 +68,6 @@ document.addEventListener('DOMContentLoaded', () => {
           emptyMessage?.remove();
         }
       });
-    });
-  }
-
-  const typewriters = document.querySelectorAll('.header-typewriter, .hero-typewriter');
-  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    typewriters.forEach(element => {
-      const text = element.dataset.typewriter || element.textContent.trim();
-      element.textContent = '';
-      let index = 0;
-      let deleting = false;
-
-      const runTypewriter = () => {
-        if (!deleting) {
-          index += 1;
-          element.textContent = text.slice(0, index);
-          if (index === text.length) {
-            deleting = true;
-            window.setTimeout(runTypewriter, 1800);
-            return;
-          }
-          window.setTimeout(runTypewriter, index < 8 ? 55 : 38);
-          return;
-        }
-
-        index -= 1;
-        element.textContent = text.slice(0, index);
-        if (index === 0) {
-          deleting = false;
-          window.setTimeout(runTypewriter, 900);
-          return;
-        }
-        window.setTimeout(runTypewriter, 24);
-      };
-
-      window.setTimeout(runTypewriter, 180);
     });
   }
 
@@ -234,6 +210,30 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  const typewriters = document.querySelectorAll('.header-typewriter, .hero-typewriter');
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    typewriters.forEach(element => {
+      const text = element.dataset.typewriter || element.textContent.trim();
+      element.textContent = '';
+      let index = 0;
+      let deleting = false;
+      const runTypewriter = () => {
+        if (!deleting) {
+          index += 1;
+          element.textContent = text.slice(0, index);
+          if (index === text.length) { deleting = true; window.setTimeout(runTypewriter, 1800); return; }
+          window.setTimeout(runTypewriter, index < 8 ? 55 : 38);
+        } else {
+          index -= 1;
+          element.textContent = text.slice(0, index);
+          if (index === 0) { deleting = false; window.setTimeout(runTypewriter, 900); return; }
+          window.setTimeout(runTypewriter, 24);
+        }
+      };
+      window.setTimeout(runTypewriter, 180);
+    });
+  }
+
   const revealTargets = document.querySelectorAll('main > section, main article:not([data-carousel-item]), .infographic-card');
   if ('IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     document.documentElement.classList.add('motion-ready');
@@ -301,6 +301,35 @@ document.addEventListener('DOMContentLoaded', () => {
       if (dropdown.open) closeOtherDropdowns(dropdown);
     });
   });
+
+  const yearFilter = document.getElementById('public-document-year');
+  const categoryFilter = document.getElementById('public-document-category');
+  const documentSearch = document.getElementById('public-document-search');
+  const documentPageSize = document.getElementById('public-document-page-size');
+  const documentRows = Array.from(document.querySelectorAll('.public-document-row'));
+  if (yearFilter && categoryFilter && documentSearch && documentRows.length) {
+    const emptyMessage = document.getElementById('public-document-empty');
+    const applyDocumentFilters = () => {
+      const year = yearFilter.value;
+      const category = categoryFilter.value;
+      const search = documentSearch.value.trim().toLowerCase();
+      const limit = Number(documentPageSize?.value || 10);
+      let visibleCount = 0;
+      documentRows.forEach(row => {
+        const matches = (!year || row.dataset.year === year)
+          && (!category || row.dataset.category === category)
+          && (!search || row.dataset.search.includes(search));
+        const visible = matches && visibleCount < limit;
+        row.hidden = !visible;
+        if (visible) visibleCount += 1;
+      });
+      emptyMessage?.classList.toggle('hidden', visibleCount > 0);
+    };
+    [yearFilter, categoryFilter, documentSearch, documentPageSize].forEach(control => {
+      control?.addEventListener(control === documentSearch ? 'input' : 'change', applyDocumentFilters);
+    });
+    applyDocumentFilters();
+  }
 
   document.addEventListener('click', event => {
     if (nav.contains(event.target)) return;

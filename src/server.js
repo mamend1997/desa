@@ -56,6 +56,8 @@ const resources = {
     { key: 'borders', label: 'Batas wilayah', type: 'textarea' }, { key: 'geography', label: 'Geografis', type: 'textarea' },
     { key: 'administration', label: 'Administrasi & wilayah (satu baris: label|isi)', type: 'textarea' },
     { key: 'map_image', label: 'Peta wilayah desa', type: 'image' },
+    { key: 'banner_images', label: 'Foto banner halaman (urutan: Wilayah, Sejarah, Visi-Misi, Galeri, Pemerintah)', type: 'image-multiple' },
+    { key: 'banner_video', label: 'Link video banner (YouTube, Vimeo, atau file MP4)', placeholder: 'https://...' },
     { key: 'history_image', label: 'Gambar sejarah desa', type: 'image' },
     { key: 'district', label: 'Kecamatan', placeholder: 'Contoh: Ciamis' },
     { key: 'regency', label: 'Kabupaten', placeholder: 'Contoh: Ciamis' },
@@ -81,6 +83,7 @@ const resources = {
   halaman: { label: 'Halaman & Navigasi', singular: 'Halaman', fields: [
     { key: 'title', label: 'Judul', required: true }, { key: 'slug', label: 'Slug URL' },
     { key: 'content', label: 'Konten halaman', type: 'richtext', required: true },
+    { key: 'public_documents', label: 'Dokumen publik (judul|jenis|tahun|tanggal|tautan lihat|tautan unduh|nama file, satu per baris)', type: 'textarea' },
     { key: 'nav_visible', label: 'Tampilkan di menu', type: 'select', options: ['yes', 'no'] },
     { key: 'sort_order', label: 'Urutan menu', type: 'number' },
     { key: 'status', label: 'Status', type: 'select', options: ['draft', 'published'] }
@@ -105,6 +108,9 @@ const resources = {
     { key: 'title', label: 'Nama produk / usaha', required: true }, { key: 'slug', label: 'Slug URL' },
     { key: 'category', label: 'Kategori' }, { key: 'price', label: 'Harga (Rp)', type: 'number' },
     { key: 'content', label: 'Deskripsi', type: 'textarea' }, { key: 'image', label: 'Foto produk', type: 'image' },
+    { key: 'gallery', label: 'Galeri foto produk (satu URL per baris)', type: 'textarea' },
+    { key: 'rating', label: 'Rating produk (0-5)', type: 'number' },
+    { key: 'reviews', label: 'Ulasan pembeli (nama|rating|teks|tanggal, satu per baris)', type: 'textarea' },
     { key: 'whatsapp', label: 'Nomor WhatsApp penjual' }, { key: 'status', label: 'Status', type: 'select', options: ['published', 'draft'] }
   ] },
   apb: { label: 'APB Desa', singular: 'Pos anggaran', fields: [
@@ -129,6 +135,16 @@ const resources = {
     { key: 'chart_labels', label: 'Label sumbu (satu per baris)', type: 'textarea' },
     { key: 'chart_values', label: 'Nilai grafik utama (satu angka per baris)', type: 'textarea' },
     { key: 'chart_values_secondary', label: 'Nilai pembanding (opsional, satu angka per baris)', type: 'textarea' },
+    { key: 'idm_score', label: 'Skor Indeks Desa (contoh: 81.73)', type: 'number' },
+    { key: 'idm_status', label: 'Status Indeks Desa', placeholder: 'Contoh: Desa Mandiri' },
+    { key: 'idm_level', label: 'Tingkat Kemitraan', placeholder: 'Contoh: Sangat Tinggi' },
+    { key: 'idm_total_points', label: 'Total skor riil', type: 'number' },
+    { key: 'idm_max_points', label: 'Skor maksimal', type: 'number' },
+    { key: 'idm_previous', label: 'Skor/label perubahan tahun sebelumnya', placeholder: 'Contoh: 79.50 atau -' },
+    { key: 'idm_dimensions', label: 'Enam dimensi (nama|skor|maksimal|bobot%; satu baris)', type: 'textarea' },
+    { key: 'idm_subdimensions', label: 'Sub-dimensi (nama|dimensi utama|skor|maksimal; satu baris)', type: 'textarea' },
+    { key: 'sdg_goals', label: 'Data tujuan SDGs (nomor|judul|nilai|warna hex|nama ikon, satu baris)', type: 'textarea' },
+    { key: 'sdg_icons', label: 'Upload ikon SDGs (18 gambar, urutan nomor tujuan 1-18)', type: 'image-multiple' },
     { key: 'population_total', label: 'Total penduduk (Kependudukan)', type: 'number' },
     { key: 'population_male', label: 'Jumlah laki-laki', type: 'number' },
     { key: 'population_female', label: 'Jumlah perempuan', type: 'number' },
@@ -216,6 +232,9 @@ app.use(async (req, res, next) => {
   } catch (_error) {
     res.locals.profile = null;
   }
+  const info = bannerVideoInfo(res.locals.profile && res.locals.profile.banner_video);
+  res.locals.bannerVideoType = info.type;
+  res.locals.bannerVideoEmbed = info.embed;
   next();
 });
 app.use('/theme', express.static(path.join(root, 'politaro', 'assets')));
@@ -249,7 +268,7 @@ const upload = multer({
     destination: (_req, _file, cb) => cb(null, uploadDir),
     filename: (_req, file, cb) => cb(null, `${crypto.randomUUID()}${path.extname(file.originalname).toLowerCase()}`)
   }),
-  limits: { fileSize: 4 * 1024 * 1024, files: 1 },
+  limits: { fileSize: 4 * 1024 * 1024, files: 18 },
   fileFilter: (_req, file, cb) => {
     const allowed = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
     const ext = path.extname(file.originalname).toLowerCase();
@@ -284,6 +303,16 @@ function renderPublic(res, page, locals = {}) {
   });
 }
 function viewData(row) { return row ? { ...row, ...safeData(row) } : null; }
+function bannerVideoInfo(value) {
+  const url = String(value || '').trim();
+  if (!url) return { type: '', embed: '' };
+  const youtubeMatch = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?.*v=|embed\/|shorts\/))([^?&/#]+)/i);
+  if (youtubeMatch) return { type: 'youtube', embed: `https://www.youtube-nocookie.com/embed/${youtubeMatch[1]}?autoplay=1&mute=1&controls=0&rel=0&playsinline=1&loop=1&playlist=${youtubeMatch[1]}` };
+  const vimeoMatch = url.match(/vimeo\.com\/(?:video\/)?(\d+)/i);
+  if (vimeoMatch) return { type: 'vimeo', embed: `https://player.vimeo.com/video/${vimeoMatch[1]}?autoplay=1&muted=1&loop=1&controls=0` };
+  if (/\.(mp4|webm|ogg)(?:$|[?])/i.test(url)) return { type: 'direct', embed: url };
+  return { type: '', embed: '' };
+}
 
 app.get('/', async (_req, res, next) => {
   try {
@@ -354,16 +383,16 @@ app.get('/profil/sejarah', async (_req, res, next) => {
   try { renderPublic(res, 'profil', { profile: (await getItems('profil'))[0], profilSection: 'sejarah', pageTitle: 'Sejarah Desa' }); } catch (error) { next(error); }
 });
 app.get('/profil/visi-misi', async (_req, res, next) => {
-  try { renderPublic(res, 'profil', { profile: (await getItems('profil'))[0], profilSection: 'visi-misi', pageTitle: 'Visi dan Misi' }); } catch (error) { next(error); }
+  try { renderPublic(res, 'profil', { profile: (await getItems('profil'))[0], profilSection: 'visi-misi', pageTitle: 'Visi dan Misi Desa Panyingkiran' }); } catch (error) { next(error); }
 });
 app.get('/pemerintah', async (_req, res, next) => {
   try { renderPublic(res, 'pemerintah', { people: await getItems('pemerintah') }); } catch (error) { next(error); }
 });
 
 const publicCollections = {
-  berita: { kind: 'berita', title: 'Berita Desa', url: '/berita' },
+  berita: { kind: 'berita', title: 'Berita dan Artikel', url: '/berita' },
   wisata: { kind: 'wisata', title: 'Wisata Desa', url: '/wisata' },
-  belanja: { kind: 'umkm', title: 'Beli dari Desa', url: '/belanja' },
+  belanja: { kind: 'umkm', title: 'Lapak Warga', url: '/belanja' },
   umkm: { kind: 'umkm', title: 'Beli dari Desa', url: '/umkm' },
   listing: { kind: 'listing', title: 'Panduan Lokasi', url: '/listing' },
   potensi: { kind: 'potensi', title: 'Potensi Desa', url: '/potensi' },
@@ -444,6 +473,14 @@ async function showInfographic(slug, res, next) {
 }
 app.get('/infografis', (_req, res, next) => showInfographic(null, res, next));
 app.get('/infografis/:slug', (req, res, next) => showInfographic(req.params.slug, res, next));
+
+app.get('/umkm/:slug', async (req, res, next) => {
+  try {
+    const item = (await getItems('umkm', { published: true })).find(entry => entry.slug === req.params.slug);
+    if (!item) return res.status(404).render('public', { page: 'not-found', pageTitle: 'Produk tidak ditemukan', navPages: [] });
+    renderPublic(res, 'detail', { item, related: (await getItems('umkm', { published: true })).filter(entry => entry.id !== item.id).slice(0, 3), pageTitle: item.title });
+  } catch (error) { next(error); }
+});
 
 for (const type of ['berita', 'wisata']) {
   app.get(`/${type}/:slug`, async (req, res, next) => {
@@ -546,7 +583,20 @@ function resourceOr404(req, res, next) {
 function collectPayload(req, fields, old = {}) {
   const payload = {};
   for (const field of fields) {
-    if (field.type === 'image') { payload[field.key] = req.file ? `/uploads/${req.file.filename}` : (old[field.key] || ''); continue; }
+    if (field.type === 'image-multiple') {
+      const files = req.files?.[field.key] || [];
+      if (files.length) {
+        payload[field.key] = files.map(file => `/uploads/${file.filename}`);
+      } else {
+        payload[field.key] = Array.isArray(old[field.key]) ? old[field.key] : [];
+      }
+      continue;
+    }
+    if (field.type === 'image') {
+      const file = req.files?.image?.[0] || req.file;
+      payload[field.key] = file ? `/uploads/${file.filename}` : (old[field.key] || '');
+      continue;
+    }
     const value = String(req.body[field.key] || '').trim().slice(0, ['textarea', 'richtext'].includes(field.type) ? 20000 : 1000);
     payload[field.key] = field.type === 'richtext'
       ? sanitizeHtml(value, { allowedTags: ['p', 'br', 'strong', 'b', 'em', 'i', 'u', 'h2', 'h3', 'ul', 'ol', 'li', 'blockquote', 'a'], allowedAttributes: { a: ['href', 'title'] } })
@@ -575,7 +625,7 @@ app.get('/admin/:type', requireAdmin, resourceOr404, async (req, res, next) => {
 app.get('/admin/:type/new', requireAdmin, resourceOr404, (req, res) => {
   res.render('admin', { page: 'resource-form', pageTitle: `Tambah ${req.resource.singular}`, resourceType: req.params.type, resource: req.resource, item: null, formError: null });
 });
-app.post('/admin/:type', requireAdmin, resourceOr404, upload.single('image'), verifyCsrf, async (req, res, next) => {
+app.post('/admin/:type', requireAdmin, resourceOr404, upload.fields([{ name: 'image', maxCount: 1 }, { name: 'sdg_icons', maxCount: 18 }, { name: 'banner_images', maxCount: 5 }]), verifyCsrf, async (req, res, next) => {
   try {
     const payload = collectPayload(req, req.resource.fields);
     const error = validatePayload(payload, req.resource.fields);
@@ -592,7 +642,7 @@ app.get('/admin/:type/:id/edit', requireAdmin, resourceOr404, async (req, res, n
     res.render('admin', { page: 'resource-form', pageTitle: `Edit ${req.resource.singular}`, resourceType: req.params.type, resource: req.resource, item: viewData(row), formError: null });
   } catch (error) { next(error); }
 });
-app.post('/admin/:type/:id', requireAdmin, resourceOr404, upload.single('image'), verifyCsrf, async (req, res, next) => {
+app.post('/admin/:type/:id', requireAdmin, resourceOr404, upload.fields([{ name: 'image', maxCount: 1 }, { name: 'sdg_icons', maxCount: 18 }, { name: 'banner_images', maxCount: 5 }]), verifyCsrf, async (req, res, next) => {
   try {
     const row = await db('content_items').where({ id: req.params.id, kind: req.params.type }).first();
     if (!row) return res.status(404).send('Konten tidak ditemukan.');

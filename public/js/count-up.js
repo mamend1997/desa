@@ -94,7 +94,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let node;
   while ((node = walker.nextNode())) {
     const parent = node.parentElement;
-    if (!parent || parent.closest('button, nav, time, script, style, textarea, [aria-hidden="true"]')) continue;
+    if (!parent || parent.closest('table, .lapak-price, button, nav, time, script, style, textarea, [aria-hidden="true"]')) continue;
     const parsed = parseNumber(node.nodeValue, parent.hasAttribute('data-count-up'));
     if (!parsed) continue;
     parent.classList.add('count-up-value');

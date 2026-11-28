@@ -1,4 +1,46 @@
 const initInfographicCharts = () => {
+  const subFilter = document.getElementById('idm-subdimension-filter');
+  if (subFilter) {
+    subFilter.addEventListener('change', () => {
+      const selected = subFilter.value;
+      document.querySelectorAll('.idm-subdimension-row, .idm-subdimension-summary').forEach(row => {
+        row.hidden = selected !== 'all' && row.dataset.subdimension !== selected;
+      });
+    });
+  }
+
+  const idmCanvas = document.getElementById('idm-chart');
+  const idmDataElement = document.getElementById('idm-chart-data');
+  if (idmCanvas && idmDataElement && typeof Chart !== 'undefined') {
+    let idmData;
+    try { idmData = JSON.parse(idmDataElement.textContent); } catch { idmData = null; }
+    if (idmData) {
+      if (Chart.getChart(idmCanvas)) Chart.getChart(idmCanvas).destroy();
+      const idmLabels = idmData.labels.map(label => label === 'Tata Kelola Pemerintahan Desa'
+        ? ['Tata Kelola', 'Pemerintahan Desa']
+        : label);
+      new Chart(idmCanvas, {
+        type: 'bar',
+        data: {
+          labels: idmLabels,
+          datasets: [
+            { label: 'Capaian Internal Dimensi (%)', data: idmData.scores, backgroundColor: '#6d85d8', borderRadius: 5, borderSkipped: false, maxBarThickness: 30 },
+            { label: 'Kontribusi terhadap Nilai Indeks (%)', data: idmData.contributions, backgroundColor: '#ef7a45', borderRadius: 5, borderSkipped: false, maxBarThickness: 30 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, max: 100, ticks: { callback: value => `${value}%` }, grid: { color: '#e8eeeb' } },
+            x: { grid: { display: false }, ticks: { maxRotation: 0, minRotation: 0, autoSkip: false, padding: 12, color: '#64748b', font: { family: 'Arimo', size: 11, weight: '600' } } }
+          }
+        }
+      });
+    }
+  }
+
   const apbCanvas = document.getElementById('apbdes-chart');
   const apbDataElement = document.getElementById('apbdes-chart-data');
   if (apbCanvas && apbDataElement && typeof Chart !== 'undefined') {
@@ -240,16 +282,6 @@ const syncAgeTableWithPyramid = () => {
   sortedRows.forEach((row, index) => {
     tbody.appendChild(row);
     if (row.cells[0]) row.cells[0].textContent = String(index + 1);
-  });
-
-  const summaryCards = document.querySelectorAll('article.infographic-card');
-  summaryCards.forEach(card => {
-    const label = card.querySelector('span.text-xs')?.textContent.trim().toLowerCase();
-    const value = card.querySelector('strong');
-    if (!value) return;
-    if (label === 'total penduduk') value.textContent = `${total.toLocaleString('id-ID')} jiwa`;
-    if (label === 'laki-laki') value.textContent = `${maleTotal.toLocaleString('id-ID')} jiwa`;
-    if (label === 'perempuan') value.textContent = `${femaleTotal.toLocaleString('id-ID')} jiwa`;
   });
 
   rows.forEach(row => {

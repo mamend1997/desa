@@ -7,7 +7,7 @@ html { scroll-behavior: smooth; }
 body { font-family: 'Arimo', 'Segoe UI', sans-serif; color: #173a30; background: var(--paper); }
 .public-title { font-family: 'Arimo', 'Segoe UI', sans-serif; }
 .nav-link { @apply text-sm font-bold text-slate-600 transition hover:text-desa-red; }
-.header-typewriter { min-height: 1.25em; white-space: nowrap; }
+.header-typewriter { display: inline-block; min-width: 310px; min-height: 1.25em; white-space: nowrap; }
 .hero-typewriter { min-height: 1.25em; }
 .hero-typewriter::after { content: '|'; margin-left: 3px; opacity: .8; animation: header-caret .75s step-end infinite; }
 .header-typewriter::after { content: '|'; margin-left: 2px; opacity: .75; animation: header-caret .75s step-end infinite; }
@@ -17,7 +17,14 @@ body { font-family: 'Arimo', 'Segoe UI', sans-serif; color: #173a30; background:
 .public-nav { height: auto; align-items: center; }
 .nav-trigger { min-height: 40px; align-items: center; line-height: 1.2; }
 .site-footer { background: linear-gradient(125deg, #073b2c 0%, #0a5942 58%, #176d53 100%); }
-.site-header-home { position: fixed; top: .5rem; left: 0; right: 0; }
+.page-banner { position: relative; z-index: 1; width: 100%; margin: -64px 0 0; }
+.portal-home { margin-top: -64px; }
+body:has(.page-banner) > .site-header { z-index: 100; }
+body:has(.page-banner) { background: #fff; }
+.site-header, .site-header-home { position: sticky; top: .5rem; left: 0; right: 0; z-index: 50; margin-bottom: 0; }
+body > .site-header + * { scroll-margin-top: 88px; }
+main, .page-banner { scroll-margin-top: 88px; }
+@media (max-width: 767px) { .site-header, .site-header-home { top: .5rem; } }
 .announcement-bar { min-height: 46px; }
 .announcement-label { background: #0b765a; }
 .announcement-window { overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 2%, #000 98%, transparent); }
@@ -50,7 +57,9 @@ body { font-family: 'Arimo', 'Segoe UI', sans-serif; color: #173a30; background:
 .nav-dropdown summary::-webkit-details-marker { display: none; }
 .nav-chevron { font-size: .65rem; transition: transform .18s ease; }
 .nav-dropdown[open] .nav-chevron { transform: rotate(180deg); }
-.nav-dropdown-menu { position: absolute; top: calc(100% + .45rem); right: 0; z-index: 20; display: none; min-width: 220px; padding: .35rem; border: 1px solid #e2e8f0; border-radius: .375rem; background: #fff; box-shadow: 0 12px 30px rgba(2, 27, 19, .18); }
+.site-header { overflow: visible; }
+.site-header-inner { overflow: visible; }
+.nav-dropdown-menu { position: absolute; top: calc(100% + .45rem); right: 0; z-index: 100; display: none; min-width: 220px; padding: .35rem; border: 1px solid #e2e8f0; border-radius: .375rem; background: #fff; box-shadow: 0 12px 30px rgba(2, 27, 19, .18); }
 .nav-dropdown-menu::before { content: ''; position: absolute; left: 0; right: 0; top: -.55rem; height: .55rem; }
 @keyframes nav-dropdown-slide {
   from { opacity: 0; transform: translateY(-8px) scale(.985); }
@@ -104,6 +113,18 @@ body { font-family: 'Arimo', 'Segoe UI', sans-serif; color: #173a30; background:
 #pekerjaan-scroll-list::-webkit-scrollbar { width: 8px; }
 #pekerjaan-scroll-list::-webkit-scrollbar-track { background: #eef2ef; }
 #pekerjaan-scroll-list::-webkit-scrollbar-thumb { border-radius: 999px; background: #9ab4a7; }
+ .idm-top-grid { display: grid; gap: 16px; }
+ .idm-summary-grid { display: grid; gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+ .idm-dimension-grid { display: grid; gap: 16px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+ .idm-composition-box { border-radius: .375rem; }
+ .idm-composition-grid { display: grid; gap: 16px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+ .idm-composition-grid > div { border: 0 !important; border-radius: 0 !important; background: transparent !important; }
+ #idm-chart { height: 360px !important; }
+ @media (min-width: 768px) { .idm-top-grid { grid-template-columns: minmax(300px, .9fr) minmax(0, 2.1fr); } }
+ @media (max-width: 1279px) { .idm-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+ @media (max-width: 1023px) { .idm-dimension-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+ @media (max-width: 1023px) { .idm-composition-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+ @media (max-width: 639px) { .idm-top-grid, .idm-summary-grid, .idm-dimension-grid { grid-template-columns: 1fr; } }
 @media print {
   body { background: #fff !important; }
   .site-header, .site-footer, .infografis-action, .penduduk-subtabs, .chart-view-toggle, .announcement-bar, [data-penduduk-panel][hidden] { display: none !important; }
