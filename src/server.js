@@ -345,7 +345,16 @@ app.get('/cari', async (req, res, next) => {
 });
 
 app.get('/profil', async (_req, res, next) => {
-  try { renderPublic(res, 'profil', { profile: (await getItems('profil'))[0] }); } catch (error) { next(error); }
+  try { renderPublic(res, 'profil', { profile: (await getItems('profil'))[0], profilSection: 'wilayah' }); } catch (error) { next(error); }
+});
+app.get('/profil/wilayah', async (_req, res, next) => {
+  try { renderPublic(res, 'profil', { profile: (await getItems('profil'))[0], profilSection: 'wilayah', pageTitle: 'Profil Wilayah Desa' }); } catch (error) { next(error); }
+});
+app.get('/profil/sejarah', async (_req, res, next) => {
+  try { renderPublic(res, 'profil', { profile: (await getItems('profil'))[0], profilSection: 'sejarah', pageTitle: 'Sejarah Desa' }); } catch (error) { next(error); }
+});
+app.get('/profil/visi-misi', async (_req, res, next) => {
+  try { renderPublic(res, 'profil', { profile: (await getItems('profil'))[0], profilSection: 'visi-misi', pageTitle: 'Visi dan Misi' }); } catch (error) { next(error); }
 });
 app.get('/pemerintah', async (_req, res, next) => {
   try { renderPublic(res, 'pemerintah', { people: await getItems('pemerintah') }); } catch (error) { next(error); }
