@@ -72,6 +72,23 @@ body { font-family: 'Arimo', 'Segoe UI', sans-serif; color: #173a30; background:
 .rich-editor ol { list-style: decimal; padding-left: 1.5rem; }
 .infographic-chart { min-height: 340px; }
 .infographic-chart[data-pyramid="true"] { min-height: 520px; }
+.penduduk-subtabs { scrollbar-width: none; }
+.penduduk-subtabs::-webkit-scrollbar { display: none; }
+.penduduk-subtab { flex: 0 0 auto; border-radius: .375rem; border: 1px solid #dbe4df; padding: .65rem .85rem; color: #64748b; font-size: .75rem; font-weight: 700; white-space: nowrap; transition: background-color .18s ease, color .18s ease, border-color .18s ease; }
+.penduduk-subtab:hover { border-color: #075b45; color: #075b45; }
+.penduduk-subtab.active { border-color: #075b45; background: #075b45; color: #fff; }
+[data-penduduk-panel] { width: 100%; max-width: 100%; min-width: 0; margin-inline: 0; }
+.penduduk-subtabs { width: 100%; max-width: 100%; margin-inline: 0; }
+[data-penduduk-panel] > * { max-width: 100%; }
+[data-penduduk-panel="dusun"], [data-penduduk-panel="pendidikan"], [data-penduduk-panel="pekerjaan"], [data-penduduk-panel="perkawinan"], [data-penduduk-panel="agama"] { width: 100%; max-width: 100%; margin-inline: 0; }
+[data-penduduk-panel="pekerjaan"] > div, [data-penduduk-panel="perkawinan"] > div, [data-penduduk-panel="agama"] > div { width: 100%; }
+[data-penduduk-panel][hidden] { display: none !important; }
+@media print {
+  body * { visibility: hidden !important; }
+  [data-penduduk-panel="umur"], [data-penduduk-panel="umur"] * { visibility: visible !important; }
+  [data-penduduk-panel="umur"] { position: absolute !important; left: 0; top: 0; width: 100%; }
+  #print-umur-table { display: none !important; }
+}
 #dusun-chart { width: 100% !important; height: 390px !important; max-height: 390px; }
 .infographic-card { box-shadow: 0 2px 6px rgba(7, 59, 44, .06); }
 @media (hover: hover) and (pointer: fine) {
