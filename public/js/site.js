@@ -1,4 +1,77 @@
 document.addEventListener('DOMContentLoaded', () => {
+  const newsFilters = document.querySelectorAll('.news-filter');
+  const newsCards = document.querySelectorAll('.news-card');
+  if (newsFilters.length && newsCards.length) {
+    newsFilters.forEach(filter => {
+      filter.addEventListener('click', () => {
+        const selected = filter.dataset.newsFilter;
+        newsFilters.forEach(item => {
+          const active = item === filter;
+          item.classList.toggle('active', active);
+          item.classList.toggle('border-desa-green', active);
+          item.classList.toggle('bg-desa-green', active);
+          item.classList.toggle('text-white', active);
+        });
+
+        let visibleCount = 0;
+        newsCards.forEach(card => {
+          const cardCategory = card.dataset.newsCategory;
+          const matches = selected === 'all' || cardCategory === selected;
+          card.classList.toggle('is-filter-hidden', !matches);
+          if (matches) visibleCount += 1;
+        });
+
+        let emptyMessage = document.getElementById('news-filter-empty');
+        if (!visibleCount) {
+          if (!emptyMessage) {
+            emptyMessage = document.createElement('p');
+            emptyMessage.id = 'news-filter-empty';
+            emptyMessage.className = 'col-span-full border border-slate-200 bg-white p-8 text-center text-slate-500';
+            emptyMessage.textContent = 'Belum ada berita atau artikel pada kategori ini.';
+            newsCards[0].parentElement.appendChild(emptyMessage);
+          }
+        } else {
+          emptyMessage?.remove();
+        }
+      });
+    });
+  }
+
+  const typewriters = document.querySelectorAll('.header-typewriter, .hero-typewriter');
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    typewriters.forEach(element => {
+      const text = element.dataset.typewriter || element.textContent.trim();
+      element.textContent = '';
+      let index = 0;
+      let deleting = false;
+
+      const runTypewriter = () => {
+        if (!deleting) {
+          index += 1;
+          element.textContent = text.slice(0, index);
+          if (index === text.length) {
+            deleting = true;
+            window.setTimeout(runTypewriter, 1800);
+            return;
+          }
+          window.setTimeout(runTypewriter, index < 8 ? 55 : 38);
+          return;
+        }
+
+        index -= 1;
+        element.textContent = text.slice(0, index);
+        if (index === 0) {
+          deleting = false;
+          window.setTimeout(runTypewriter, 900);
+          return;
+        }
+        window.setTimeout(runTypewriter, 24);
+      };
+
+      window.setTimeout(runTypewriter, 180);
+    });
+  }
+
   document.querySelectorAll('[data-infografis-action]').forEach(button => {
     button.addEventListener('click', () => {
       if (button.dataset.infografisAction === 'print') {

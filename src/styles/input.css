@@ -7,7 +7,14 @@ html { scroll-behavior: smooth; }
 body { font-family: 'Arimo', 'Segoe UI', sans-serif; color: #173a30; background: var(--paper); }
 .public-title { font-family: 'Arimo', 'Segoe UI', sans-serif; }
 .nav-link { @apply text-sm font-bold text-slate-600 transition hover:text-desa-red; }
-.site-header-inner { background: rgba(7, 59, 44, .96); backdrop-filter: blur(14px); }
+.header-typewriter { min-height: 1.25em; white-space: nowrap; }
+.hero-typewriter { min-height: 1.25em; }
+.hero-typewriter::after { content: '|'; margin-left: 3px; opacity: .8; animation: header-caret .75s step-end infinite; }
+.header-typewriter::after { content: '|'; margin-left: 2px; opacity: .75; animation: header-caret .75s step-end infinite; }
+@keyframes header-caret { 50% { opacity: 0; } }
+@media (max-width: 640px) { .header-typewriter { max-width: 210px; overflow: hidden; text-overflow: clip; font-size: .72rem; } }
+.site-header-inner { background: linear-gradient(110deg, rgba(4, 71, 50, .98), rgba(15, 107, 78, .94) 58%, rgba(7, 59, 44, .98)); backdrop-filter: blur(14px); box-shadow: 0 10px 26px rgba(4, 59, 42, .16); }
+.site-footer { background: linear-gradient(125deg, #073b2c 0%, #0a5942 58%, #176d53 100%); }
 .site-header-home { position: fixed; top: .5rem; left: 0; right: 0; }
 .announcement-bar { min-height: 46px; }
 .announcement-label { background: #0b765a; }
@@ -18,16 +25,16 @@ body { font-family: 'Arimo', 'Segoe UI', sans-serif; color: #173a30; background:
 .announcement-item a:hover { color: #075b45; text-decoration: underline; }
 .announcement-bar:hover .announcement-track, .announcement-bar:focus-within .announcement-track { animation-play-state: paused; }
 @keyframes announcement-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-.aparatur-carousel { padding: 1.5rem 3.5rem 2.25rem; }
-.aparatur-carousel .owl-stage-outer { overflow: visible; }
+.aparatur-carousel { width: calc(100% + 3rem); margin-inline: -1.5rem; padding: 1.75rem 1.5rem 2.5rem; }
+.aparatur-carousel .owl-stage-outer { overflow: visible; padding-inline: .75rem; }
 .aparatur-carousel .owl-stage { display: flex; align-items: center; }
-.aparatur-carousel .owl-item { display: flex; justify-content: center; }
+.aparatur-carousel .owl-item { display: flex; justify-content: center; overflow: visible; }
 .aparatur-card { display: flex; width: min(100%, 250px); height: auto; flex-direction: column; align-items: center; justify-content: flex-start; border: 1px solid rgba(255,255,255,.2); border-radius: .75rem; background: linear-gradient(155deg, #3c987c, #176b53); padding: 1.25rem 1rem 1rem; color: white; text-align: center; box-shadow: 0 8px 18px rgba(7,59,44,.12); transform: scale(.86); transition: transform .75s cubic-bezier(.2,.7,.2,1), background-color .4s ease, box-shadow .4s ease; }
-.aparatur-carousel .owl-item.center .aparatur-card { width: min(100%, 270px); height: auto; background: linear-gradient(155deg, #0b765a, #073b2c); box-shadow: 0 18px 34px rgba(7,59,44,.24); transform: scale(1.06); }
-.aparatur-carousel .owl-item.center .aparatur-photo { width: 112px !important; height: 112px; }
-.aparatur-photo { width: 104px !important; height: 104px; flex: 0 0 auto; border: 3px solid rgba(255,255,255,.9); border-radius: .75rem; background: #e7f1ed; object-fit: cover; object-position: center top; }
+.aparatur-carousel .owl-item.center .aparatur-card { width: min(100%, 270px); height: auto; background: linear-gradient(155deg, #0b765a, #073b2c); box-shadow: 0 18px 34px rgba(7,59,44,.24); transform: scale(1); }
+.aparatur-carousel .owl-item.center .aparatur-photo { width: 132px !important; height: 176px; }
+.aparatur-photo { width: 120px !important; height: 160px; flex: 0 0 auto; aspect-ratio: 3 / 4; border: 3px solid rgba(255,255,255,.9); border-radius: .75rem; background: #e7f1ed; object-fit: cover; object-position: center top; }
 .aparatur-meta { width: 100%; margin-top: .75rem; padding-top: 0; }
-.aparatur-meta h3 { display: -webkit-box; overflow: hidden; color: white; font-size: 1rem; font-weight: 700; line-height: 1.35; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.aparatur-meta h3 { max-width: 138px; margin-inline: auto; display: -webkit-box; overflow: hidden; color: white; font-size: 1rem; font-weight: 700; line-height: 1.35; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .aparatur-meta p { margin-top: .35rem; color: rgba(255,255,255,.76); font-size: .875rem; line-height: 1.4; }
 .aparatur-carousel .owl-nav button.owl-prev, .aparatur-carousel .owl-nav button.owl-next { position: absolute; top: 50%; display: grid; width: 2.75rem; height: 2.75rem; place-items: center; transform: translateY(-50%); border: 1px solid #dbe4df; border-radius: 9999px; background: white; color: #075b45; font-size: 1.75rem; line-height: 1; box-shadow: 0 4px 12px rgba(7,59,44,.1); transition: background-color .2s ease, color .2s ease; }
 .aparatur-carousel .owl-nav button.owl-prev { left: 0; }
@@ -56,6 +63,9 @@ body { font-family: 'Arimo', 'Segoe UI', sans-serif; color: #173a30; background:
 .portal-content { animation: portal-enter .8s cubic-bezier(.2,.7,.2,1) both; }
 .portal-action-card { backdrop-filter: blur(3px); }
 .portal-action-card i { transform-origin: center; }
+.news-card { transition: opacity .24s ease, transform .24s ease; }
+.news-card.is-filter-hidden { display: none; }
+.news-filter.active { border-color: #075b45; background: #075b45; color: #fff; }
 .portal-search-results { max-height: 320px; }
 .portal-search-option { border-bottom: 1px solid #e2e8f0; }
 .portal-search-option:last-child { border-bottom: 0; }
@@ -130,7 +140,7 @@ body { font-family: 'Arimo', 'Segoe UI', sans-serif; color: #173a30; background:
 .form-control { width: 100%; border: 1px solid #d9dee4; border-radius: .375rem; padding: .65rem .8rem; background: #fff; color: #252a31; }
 .form-control:focus { outline: 2px solid rgba(7, 91, 69, .22); border-color: #075b45; }
 @media (max-width: 767px) {
-  .aparatur-carousel { padding: 1.5rem 2.25rem 1.75rem; }
+  .aparatur-carousel { width: calc(100% + 1.5rem); margin-inline: -.75rem; padding: 1.5rem .75rem 1.75rem; }
   .aparatur-card { height: auto; }
   .aparatur-carousel .owl-item.center .aparatur-card { height: auto; }
   .announcement-bar { margin-inline: .75rem; }

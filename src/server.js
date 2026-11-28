@@ -53,7 +53,9 @@ const resources = {
   profil: { label: 'Profil Desa', singular: 'Bagian profil', fields: [
     { key: 'title', label: 'Judul', required: true }, { key: 'history', label: 'Sejarah desa', type: 'textarea' },
     { key: 'vision', label: 'Visi', type: 'textarea' }, { key: 'mission', label: 'Misi', type: 'textarea' },
-    { key: 'borders', label: 'Batas wilayah', type: 'textarea' }, { key: 'geography', label: 'Geografis', type: 'textarea' }
+    { key: 'borders', label: 'Batas wilayah', type: 'textarea' }, { key: 'geography', label: 'Geografis', type: 'textarea' },
+    { key: 'district', label: 'Kecamatan', placeholder: 'Contoh: Ciamis' },
+    { key: 'regency', label: 'Kabupaten', placeholder: 'Contoh: Ciamis' }
   ] },
   pemerintah: { label: 'Pemerintah Desa / SOTK', singular: 'Aparatur', fields: [
     { key: 'title', label: 'Nama', required: true }, { key: 'position', label: 'Jabatan', required: true },
@@ -196,6 +198,15 @@ app.use(helmet({
 }));
 app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 app.use(express.static(path.join(root, 'public')));
+app.use(async (req, res, next) => {
+  if (req.path.startsWith('/admin')) return next();
+  try {
+    res.locals.profile = (await getItems('profil'))[0] || null;
+  } catch (_error) {
+    res.locals.profile = null;
+  }
+  next();
+});
 app.use('/theme', express.static(path.join(root, 'politaro', 'assets')));
 app.use('/vendor/chart.js', express.static(path.join(root, 'node_modules', 'chart.js', 'dist')));
 app.use(session({
@@ -254,7 +265,7 @@ function flash(req, message) { req.session.notice = message; }
 function renderPublic(res, page, locals = {}) {
   return res.render('public', {
     page, pageTitle: 'Desa Panyingkiran', navPages: [], banners: [], greeting: null, news: [], potentials: [],
-    tourism: [], products: [], budget: [], profile: null, people: [], population: null, collection: null, items: [],
+    tourism: [], products: [], budget: [], people: [], population: null, collection: null, items: [],
     selectedCategory: '', item: null, related: [], infographicTabs: [], infographic: null, chartData: null,
     searchTerm: '', searchResults: [],
     submittedReference: null, formError: null,
