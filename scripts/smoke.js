@@ -24,7 +24,7 @@ async function run() {
   assert.match(html, /Anggaran Desa/);
   assert.match(html, /data-progress=/);
   assert.match(html, /class="apb-category-panel/);
-  assert.match(html, /class="site-header .*sticky/);
+  assert.match(html, /class="site-header site-header-home/);
   assert.match(html, /Sekilas Info/);
   assert.match(html, /announcement-track/);
   assert.match(html, /rel="icon" type="image\/png" href="\/panyingkiran-logo.png"/);
@@ -38,7 +38,7 @@ async function run() {
   assert.match(html, /name="q"/);
   assert.equal((html.match(/portal-action-card/g) || []).length, 9);
   assert.match(html, /class="site-footer/);
-  assert.match(html, /Nomor telepon belum tersedia/);
+  assert.match(html, /fa-phone-alt/);
   assert.ok(html.indexOf('class="portal-home') < html.indexOf('class="announcement-bar'));
   assert.ok(html.indexOf('class="announcement-bar') < html.indexOf('Data Statistik Kependudukan'));
   response = await fetch(`${base}/panyingkiran-logo.png`);
@@ -67,11 +67,30 @@ async function run() {
   assert.match(html, /Gotong Royong/);
   console.log('PASS public news collection');
 
+  response = await fetch(`${base}/`);
+  html = await response.text();
+  assert.match(html, /<a[^>]+href="\/umkm\/kopi-robusta-panyingkiran"[^>]*><img/);
+  response = await fetch(`${base}/umkm/kopi-robusta-panyingkiran`);
+  assert.equal(response.status, 200);
+  console.log('PASS homepage product photo opens product detail');
+
   for (const route of ['/profil', '/pemerintah', '/infografis', '/infografis/penduduk', '/infografis/apbdes', '/infografis/stunting', '/infografis/bansos', '/infografis/indeks-desa', '/infografis/sdgs', '/wisata', '/wisata/wisata-alam-wai-tiddo', '/belanja', '/umkm', '/listing', '/potensi', '/galeri', '/halaman/ppid', '/pengaduan']) {
     response = await fetch(`${base}${route}`);
     assert.equal(response.status, 200, `public route ${route} should render`);
   }
   console.log('PASS public profile, six infographic views, tourism, marketplace, and directory');
+
+  response = await fetch(`${base}/listing`);
+  html = await response.text();
+  assert.equal(response.status, 200);
+  assert.match(html, /Jelajahi Desa Panyingkiran/);
+  assert.match(html, /Kantor layanan, sekolah, fasilitas kesehatan/);
+  assert.match(html, /village-map-search/);
+  assert.match(html, /village-map-canvas/);
+  assert.match(html, /village-map\.js/);
+  response = await fetch(`${base}/vendor/leaflet/leaflet.js`);
+  assert.equal(response.status, 200);
+  console.log('PASS interactive village map page and Leaflet assets');
 
   response = await fetch(`${base}/admin/login`);
   html = await response.text();
@@ -93,12 +112,46 @@ async function run() {
   assert.match(html, /Akses cepat/);
   assert.match(html, /Informasi publik \/ PPID/);
   const token = csrfToken(html);
-  const adminRoutes = ['/admin/pengaduan', ...['sambutan', 'banners', 'profil', 'pemerintah', 'berita', 'halaman', 'potensi', 'wisata', 'galeri', 'umkm', 'apb', 'listing', 'infografis'].flatMap(type => [`/admin/${type}`, `/admin/${type}/new`])];
+  const adminRoutes = ['/admin/pengaduan', '/admin/sampah', ...['sambutan', 'banners', 'profil', 'pemerintah', 'berita', 'halaman', 'potensi', 'wisata', 'galeri', 'umkm', 'apb', 'listing', 'infografis'].flatMap(type => [`/admin/${type}`, `/admin/${type}/new`])];
   for (const route of adminRoutes) {
     response = await fetch(`${base}${route}`, { headers: { cookie } });
     assert.equal(response.status, 200, `admin route ${route} should render`);
   }
   console.log('PASS admin modules and create forms render');
+
+  const galleryImage = await (await fetch(`${base}/panyingkiran-logo.png`)).blob();
+  const saveGalleryAlbum = async (title, uploadDate, photoCount) => {
+    const galleryForm = new FormData();
+    galleryForm.set('_csrf', token);
+    galleryForm.set('title', title);
+    galleryForm.set('upload_date', uploadDate);
+    for (let index = 0; index < photoCount; index += 1) {
+      galleryForm.append('image', galleryImage, `photo-${index + 1}.png`);
+    }
+    const result = await fetch(`${base}/admin/galeri`, { method: 'POST', redirect: 'manual', headers: { cookie }, body: galleryForm });
+    const errorBody = result.status === 302 ? '' : await result.text();
+    assert.equal(result.status, 302, errorBody);
+  };
+  await saveGalleryAlbum('Smoke Galeri Terbaru', '2026-11-29', 2);
+  await saveGalleryAlbum('Smoke Galeri Lama', '2020-01-01', 1);
+  response = await fetch(`${base}/galeri`);
+  html = await response.text();
+  assert.equal(response.status, 200);
+  assert.equal((html.match(/data-gallery-caption="Smoke Galeri Terbaru"/g) || []).length, 2);
+  assert.ok(html.indexOf('data-gallery-caption="Smoke Galeri Terbaru"') < html.indexOf('data-gallery-caption="Smoke Galeri Lama"'));
+  response = await fetch(`${base}/admin/api/resources/galeri`, { headers: { cookie } });
+  const galleryApi = await response.json();
+  const testAlbums = galleryApi.items.filter(item => item.title.startsWith('Smoke Galeri '));
+  assert.equal(testAlbums.length, 2);
+  assert.ok(testAlbums.every(item => item.upload_date));
+  for (const album of testAlbums) {
+    response = await fetch(`${base}/admin/galeri/${album.id}/delete`, {
+      method: 'POST', redirect: 'manual', headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ _csrf: token })
+    });
+    assert.equal(response.status, 302);
+  }
+  console.log('PASS gallery album multi-upload, upload dates, and newest-first ordering');
 
   response = await fetch(`${base}/admin/infografis`, {
     method: 'POST', redirect: 'manual', headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' },
@@ -151,7 +204,26 @@ async function run() {
   assert.equal(response.status, 302);
   response = await fetch(`${base}/admin/berita`, { headers: { cookie } });
   assert.doesNotMatch(await response.text(), new RegExp(smokeTitle));
-  console.log('PASS admin news create, update, delete, and rich-text sanitization');
+  response = await fetch(`${base}/admin/sampah`, { headers: { cookie } });
+  html = await response.text();
+  assert.equal(response.status, 200);
+  assert.match(html, new RegExp(smokeTitle));
+  assert.match(html, new RegExp(`/admin/sampah/content/${articleId}/restore`));
+  response = await fetch(`${base}/admin/sampah/content/${articleId}/restore`, {
+    method: 'POST', redirect: 'manual', headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ _csrf: token })
+  });
+  assert.equal(response.status, 302);
+  response = await fetch(`${base}/berita/${smokeSlug}-updated`);
+  html = await response.text();
+  assert.equal(response.status, 200);
+  assert.match(html, /Berita diperbarui/);
+  response = await fetch(`${base}/admin/berita/${articleId}/delete`, {
+    method: 'POST', redirect: 'manual', headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ _csrf: token })
+  });
+  assert.equal(response.status, 302);
+  console.log('PASS admin news create, update, trash, restore, and rich-text sanitization');
 
   const form = new FormData();
   form.set('_csrf', token);
@@ -178,7 +250,34 @@ async function run() {
   html = await response.text();
   assert.equal(response.status, 200);
   assert.match(html, /Menunggu/);
-  console.log('PASS complaint intake and ticket tracking');
+  response = await fetch(`${base}/admin/pengaduan`, { headers: { cookie } });
+  html = await response.text();
+  const complaintMatch = html.match(new RegExp(`class="complaint-checkbox[^\"]*" type="checkbox" value="(\\d+)" aria-label="Pilih pengaduan ${reference}"`));
+  assert.ok(complaintMatch, 'submitted complaint should appear in admin');
+  const complaintId = complaintMatch[1];
+  response = await fetch(`${base}/admin/pengaduan/bulk-delete`, {
+    method: 'POST', redirect: 'manual', headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ _csrf: token, ids: complaintId })
+  });
+  assert.equal(response.status, 302);
+  response = await fetch(`${base}/pengaduan/cek`, {
+    method: 'POST', headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ _csrf: token, reference })
+  });
+  html = await response.text();
+  assert.match(html, /Nomor tiket belum ditemukan/);
+  response = await fetch(`${base}/admin/sampah/complaint/${complaintId}/restore`, {
+    method: 'POST', redirect: 'manual', headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ _csrf: token })
+  });
+  assert.equal(response.status, 302);
+  response = await fetch(`${base}/pengaduan/cek`, {
+    method: 'POST', headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ _csrf: token, reference })
+  });
+  html = await response.text();
+  assert.match(html, /Menunggu/);
+  console.log('PASS complaint intake, trash, restore, and ticket tracking');
 }
 
 run().catch(error => {

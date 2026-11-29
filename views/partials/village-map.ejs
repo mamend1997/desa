@@ -1,0 +1,38 @@
+<% const mapCategories = [...new Set((items || []).map(item => String(item.category || 'Umum').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id')); %>
+<section class="village-map-intro">
+  <div class="village-map-intro-inner">
+    <h1 class="public-title">Jelajahi Desa Panyingkiran</h1>
+    <p>Kantor layanan, sekolah, fasilitas kesehatan, tempat ibadah, usaha warga, hingga tempat wisata. Cari atau pilih kategori, lalu klik tempat untuk melihatnya di peta.</p>
+  </div>
+</section>
+<section class="village-map-workspace" aria-label="Peta dan daftar tempat Desa Panyingkiran">
+  <aside class="village-map-sidebar">
+    <label class="village-map-search">
+      <i class="fas fa-search" aria-hidden="true"></i>
+      <span class="sr-only">Cari tempat</span>
+      <input id="village-map-search" type="search" placeholder="Cari tempat..." autocomplete="off">
+      <button id="village-map-clear" type="button" aria-label="Bersihkan pencarian" title="Bersihkan pencarian"><i class="fas fa-times" aria-hidden="true"></i></button>
+    </label>
+    <div class="village-map-categories" role="group" aria-label="Filter kategori tempat">
+      <button class="village-map-category is-active" type="button" data-map-category="all">Semua <span><%= items.length %></span></button>
+      <% mapCategories.forEach(category => { const count = items.filter(item => String(item.category || 'Umum').trim() === category).length; %>
+        <button class="village-map-category" type="button" data-map-category="<%= category %>"><%= category %> <span><%= count %></span></button>
+      <% }) %>
+    </div>
+    <div class="village-map-list-heading"><strong id="village-map-count"><%= items.length %> tempat</strong><span>Desa Panyingkiran</span></div>
+    <div id="village-map-list" class="village-map-list">
+      <% items.forEach(item => { const category = String(item.category || 'Umum').trim(); %>
+        <button class="village-map-place" type="button" data-map-place data-map-id="<%= item.id %>" data-map-title="<%= item.title %>" data-map-category="<%= category %>" data-map-coordinates="<%= item.coordinates || '' %>" data-map-address="<%= item.address || '' %>" data-map-contact="<%= item.contact || '' %>" aria-label="Lihat <%= item.title %> di peta">
+          <span class="village-map-place-icon"><i class="fas <%= category.toLowerCase().includes('wisata') ? 'fa-camera' : category.toLowerCase().includes('sekolah') || category.toLowerCase().includes('pendidikan') ? 'fa-school' : category.toLowerCase().includes('kesehatan') ? 'fa-house-medical' : category.toLowerCase().includes('ibadah') ? 'fa-place-of-worship' : category.toLowerCase().includes('umkm') ? 'fa-store' : 'fa-location-dot' %>" aria-hidden="true"></i></span>
+          <span class="village-map-place-copy"><span class="village-map-place-category"><%= category %></span><strong><%= item.title %></strong><span class="village-map-place-address"><%= item.address || 'Alamat belum tersedia' %></span><span class="village-map-place-coordinate" data-coordinate-status><%= item.coordinates ? 'Klik untuk melihat di peta' : 'Koordinat belum diatur' %></span></span>
+          <i class="fas fa-chevron-right village-map-place-arrow" aria-hidden="true"></i>
+        </button>
+      <% }) %>
+      <% if (!items.length) { %><p class="village-map-empty-list">Belum ada tempat yang dipublikasikan.</p><% } %>
+    </div>
+  </aside>
+  <div class="village-map-stage">
+    <div id="village-map-canvas" class="village-map-canvas" role="application" aria-label="Peta interaktif Desa Panyingkiran"></div>
+    <div id="village-map-selection" class="village-map-selection" aria-live="polite"><i class="fas fa-hand-pointer" aria-hidden="true"></i><span>Pilih tempat dari daftar untuk melihat lokasinya di peta.</span></div>
+  </div>
+</section>

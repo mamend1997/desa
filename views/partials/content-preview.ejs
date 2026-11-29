@@ -1,0 +1,16 @@
+<main class="mx-auto max-w-7xl px-5 py-12 sm:px-8">
+  <a class="inline-flex items-center gap-2 text-sm font-bold text-desa-green hover:text-desa-ink" href="/"><i class="fas fa-arrow-left" aria-hidden="true"></i>Kembali</a>
+  <article class="mt-5 overflow-hidden rounded-md border border-slate-200 bg-white shadow-sm">
+    <header class="border-b border-slate-200 px-5 py-6 sm:px-8 sm:py-8">
+      <p class="text-xs font-bold uppercase tracking-wider text-desa-green"><%= previewResourceLabel %></p>
+      <h1 class="public-title mt-3 text-2xl font-bold leading-tight text-desa-ink sm:text-4xl"><%= item.title || item.nama || 'Konten publik' %></h1>
+      <% if (item.category || item.position || item.location) { %><p class="mt-2 text-sm text-slate-500"><%= [item.category, item.position, item.location].filter(Boolean).join(' · ') %></p><% } %>
+    </header>
+    <div class="space-y-7 px-5 py-7 sm:px-8 sm:py-9">
+      <% if (previewImages.length === 1) { %><img class="aspect-video w-full rounded-md bg-slate-100 object-cover" src="<%= previewImages[0] %>" alt="<%= item.title || item.nama || '' %>"><% } else if (previewImages.length > 1) { %><div class="grid grid-cols-2 gap-3 sm:grid-cols-3"><% previewImages.forEach((image, index) => { %><img class="aspect-video w-full rounded-md bg-slate-100 object-cover" src="<%= image %>" alt="Gambar <%= index + 1 %> <%= item.title || item.nama || '' %>"><% }) %></div><% } %>
+      <% if (item.excerpt) { %><p class="border-l-4 border-desa-green pl-4 text-base font-semibold leading-7 text-slate-700"><%= item.excerpt %></p><% } %>
+      <% if (previewContent) { %><div class="prose-content text-base leading-8 text-slate-700"><%- previewContent %></div><% } %>
+      <% if (previewFields.length) { %><dl class="grid gap-x-6 sm:grid-cols-2"><% previewFields.forEach(field => { %><div class="border-t border-slate-200 py-3"><dt class="text-xs font-bold uppercase tracking-wide text-slate-500"><%= field.label %></dt><dd class="mt-1 whitespace-pre-line text-sm text-slate-700"><%= field.value %></dd></div><% }) %></dl><% } %>
+    </div>
+  </article>
+</main>

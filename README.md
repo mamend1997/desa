@@ -18,9 +18,11 @@ Buat database kosong lebih dulu. Di `.env`, isi `DB_CLIENT=mysql2`, `DB_HOST`, `
 
 ## Modul CMS
 
-Admin mengelola Sambutan, Spanduk, Profil, SOTK, Berita, Halaman dan navigasi, Potensi, Wisata, Galeri, UMKM, APB Desa, Listing lokasi, serta enam kategori Infografis melalui CMS. Data infografis dapat diedit lewat kartu ringkasan, label, nilai grafik, dan jenis visualisasi. Pengaduan memiliki alur status Menunggu, Diproses, Selesai, balasan admin, dan pencarian nomor tiket publik. Konten publik hanya menampilkan data berstatus terbit/aktif.
+Admin mengelola Sambutan, Spanduk, Profil, SOTK, Berita, Halaman dan navigasi, Potensi, Wisata, Galeri, UMKM, APB Desa, Listing lokasi, serta enam kategori Infografis melalui CMS. Menu publik halaman CMS mengikuti label, grup, tautan, visibilitas, dan urutan yang diatur di admin. Bagian beranda dapat diaktif/nonaktifkan dan diurutkan melalui menu Bagian Beranda. Pratinjau form menggunakan layout publik tanpa menyimpan konten.
 
-Upload dibatasi ke JPG, PNG, atau WebP, maksimal 4 MB, dengan kecocokan tipe MIME dan ekstensi; file dinamai ulang secara acak. Form POST dilindungi token CSRF, password disimpan dengan bcrypt, dan percobaan login dibatasi. Konten rich text disanitasi sebelum disimpan. Animasi slide-in menghormati pengaturan reduced motion perangkat.
+Berita menyediakan urutan tampil, preview publik, arsip dan statistik baca. Komentar pembaca menunggu moderasi sebelum tampil; admin dapat menyetujui/menolak, membalas, menyukai, dan menghapus komentar atau thread. Pengaduan memiliki alur status Menunggu, Diproses, Selesai, balasan admin, dan pencarian nomor tiket publik. Konten publik hanya menampilkan data berstatus terbit/aktif.
+
+Upload dibatasi ke JPG, PNG, atau WebP, maksimal 2 MB, dengan kecocokan tipe MIME dan ekstensi; file dinamai ulang secara acak dan gambar dikompresi ke WebP. Form POST dilindungi token CSRF, password disimpan dengan bcrypt, dan percobaan login dibatasi. Konten rich text disanitasi sebelum disimpan. Animasi slide-in menghormati pengaturan reduced motion perangkat.
 
 Jalankan `npm run test:smoke` saat server lokal aktif untuk memeriksa route publik/admin, CRUD, pengaduan, sanitasi rich text, dan upload.
 

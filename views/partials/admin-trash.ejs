@@ -1,0 +1,27 @@
+<div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+  <div>
+    <p class="text-sm text-slate-600">Item yang dihapus disimpan di sini dan dapat dipulihkan.</p>
+    <p class="mt-1 text-xs text-slate-500"><%= trashItems.length %> item di Sampah</p>
+  </div>
+</div>
+<% if (trashItems.length) { %>
+  <div class="overflow-x-auto border border-slate-200 bg-white">
+    <table class="w-full min-w-[640px] text-left text-sm">
+      <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+        <tr><th class="px-4 py-3">Item</th><th class="px-4 py-3">Jenis</th><th class="px-4 py-3">Dihapus</th><th class="px-4 py-3 text-right">Aksi</th></tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        <% trashItems.forEach(item => { %>
+          <tr>
+            <td class="px-4 py-4"><p class="font-bold text-desa-ink"><%= item.title %></p><p class="mt-1 max-w-2xl truncate text-xs text-slate-500" title="<%= item.detail %>"><%= item.detail %></p></td>
+            <td class="px-4 py-4 text-slate-600"><%= item.type === 'content' ? 'Konten' : item.type === 'complaint' ? 'Pengaduan' : item.type === 'comment' ? 'Komentar' : 'Kategori berita' %></td>
+            <td class="px-4 py-4 text-slate-600"><%= item.deleted_at ? new Date(item.deleted_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '-' %></td>
+            <td class="px-4 py-4 text-right"><form class="inline" method="post" action="/admin/sampah/<%= item.type %>/<%= item.id %>/restore"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="inline-flex items-center gap-2 rounded border border-emerald-200 px-3 py-2 text-sm font-bold text-emerald-800 hover:bg-emerald-50" type="submit"><i class="fas fa-undo" aria-hidden="true"></i>Pulihkan</button></form></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+<% } else { %>
+  <div class="border border-slate-200 bg-white p-12 text-center text-slate-500">Sampah kosong.</div>
+<% } %>

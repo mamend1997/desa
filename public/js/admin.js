@@ -1,6 +1,70 @@
 document.addEventListener('DOMContentLoaded', () => {
   if (window.__adminJsInitialized) return;
   window.__adminJsInitialized = true;
+  const richTextInput = document.querySelector('[data-rich-editor]');
+  const richTextLabel = richTextInput?.closest('label');
+  if (richTextLabel) {
+    const richTextGroup = document.createElement('div');
+    richTextGroup.className = richTextLabel.className;
+    while (richTextLabel.firstChild) richTextGroup.appendChild(richTextLabel.firstChild);
+    richTextLabel.replaceWith(richTextGroup);
+  }
+  const deleteConfirmation = document.createElement('div');
+  deleteConfirmation.className = 'delete-confirmation';
+  deleteConfirmation.hidden = true;
+  deleteConfirmation.innerHTML = '<section class="delete-confirmation-panel" role="alertdialog" aria-modal="true" aria-labelledby="delete-confirmation-title" aria-describedby="delete-confirmation-message"><span class="delete-confirmation-icon"><i class="fas fa-trash" aria-hidden="true"></i></span><h2 id="delete-confirmation-title">Konfirmasi penghapusan</h2><p id="delete-confirmation-message"></p><div class="delete-confirmation-actions"><button type="button" class="delete-confirmation-cancel" data-delete-cancel>Batalkan</button><button type="button" class="delete-confirmation-submit" data-delete-confirm>Ya, hapus</button></div></section>';
+  document.body.appendChild(deleteConfirmation);
+  const deleteConfirmationMessage = deleteConfirmation.querySelector('#delete-confirmation-message');
+  const deleteConfirmationCancel = deleteConfirmation.querySelector('[data-delete-cancel]');
+  let resolveDeleteConfirmation = null;
+  let deleteConfirmationTrigger = null;
+  const finishDeleteConfirmation = confirmed => {
+    if (!resolveDeleteConfirmation) return;
+    const resolve = resolveDeleteConfirmation;
+    resolveDeleteConfirmation = null;
+    deleteConfirmation.hidden = true;
+    document.body.classList.remove('overflow-hidden');
+    if (deleteConfirmationTrigger?.isConnected) deleteConfirmationTrigger.focus();
+    resolve(confirmed);
+  };
+  const requestDeleteConfirmation = message => new Promise(resolve => {
+    deleteConfirmationTrigger = document.activeElement;
+    deleteConfirmationMessage.textContent = message;
+    resolveDeleteConfirmation = resolve;
+    deleteConfirmation.hidden = false;
+    document.body.classList.add('overflow-hidden');
+    deleteConfirmationCancel.focus();
+  });
+  deleteConfirmationCancel.addEventListener('click', () => finishDeleteConfirmation(false));
+  deleteConfirmation.querySelector('[data-delete-confirm]').addEventListener('click', () => finishDeleteConfirmation(true));
+  deleteConfirmation.addEventListener('click', event => {
+    if (event.target === deleteConfirmation) finishDeleteConfirmation(false);
+  });
+  document.addEventListener('keydown', event => {
+    if (deleteConfirmation.hidden || event.key !== 'Escape') return;
+    finishDeleteConfirmation(false);
+  });
+  document.querySelectorAll('form[method="post"]').forEach(form => {
+    const actionPath = new URL(form.action, window.location.origin).pathname;
+    if (!/\/(?:delete|bulk-delete)$/.test(actionPath)) return;
+    form.removeAttribute('onsubmit');
+  });
+  document.addEventListener('submit', event => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    const actionPath = new URL(form.action, window.location.origin).pathname;
+    if (!/\/(?:delete|bulk-delete)$/.test(actionPath)) return;
+    event.preventDefault();
+    requestDeleteConfirmation('Yakin ingin menghapus data ini? Item akan dipindahkan ke Sampah dan masih bisa dipulihkan.')
+      .then(confirmed => { if (confirmed) HTMLFormElement.prototype.submit.call(form); });
+  });
+  const successToast = document.querySelector('#admin-notice.admin-toast');
+  if (successToast) {
+    window.setTimeout(() => {
+      successToast.classList.add('is-leaving');
+      window.setTimeout(() => successToast.remove(), 250);
+    }, 3000);
+  }
   document.querySelectorAll('[data-password-toggle]').forEach(button => {
     button.addEventListener('click', event => {
       event.preventDefault();
@@ -37,6 +101,139 @@ document.addEventListener('DOMContentLoaded', () => {
     const complaintsLink = adminNav.querySelector('a[href="/admin/pengaduan"]');
     if (complaintsLink) complaintsLink.insertAdjacentElement('afterend', commentsLink);
     else adminNav.appendChild(commentsLink);
+  }
+  if (adminNav && !adminNav.querySelector('a[href="/admin/beranda"]')) {
+    const homeSectionsLink = document.createElement('a');
+    homeSectionsLink.href = '/admin/beranda';
+    homeSectionsLink.className = 'flex items-center gap-3 rounded px-3 py-2.5 text-sm text-slate-600 hover:bg-slate-50';
+    homeSectionsLink.innerHTML = '<i class="fas fa-home w-4" aria-hidden="true"></i>Bagian Beranda';
+    if (window.location.pathname === '/admin/beranda') homeSectionsLink.classList.add('active');
+    adminNav.appendChild(homeSectionsLink);
+  }
+  if (adminNav && !adminNav.querySelector('a[href="/admin/sampah"]')) {
+    const trashLink = document.createElement('a');
+    trashLink.href = '/admin/sampah';
+    trashLink.dataset.trashNav = '';
+    trashLink.className = 'flex items-center gap-3 rounded px-3 py-2.5 text-sm text-slate-600 hover:bg-slate-50';
+    trashLink.innerHTML = '<i class="fas fa-trash w-4" aria-hidden="true"></i>Sampah';
+    if (window.location.pathname === '/admin/sampah') trashLink.classList.add('active');
+    adminNav.appendChild(trashLink);
+  }
+  if (adminNav && !adminNav.dataset.grouped) {
+    const dashboardLink = adminNav.querySelector('a[href="/admin"]');
+    const remainingLinks = [...adminNav.querySelectorAll('a')].filter(link => link !== dashboardLink);
+    const groups = [
+      ['Konten & informasi', ['/admin/berita', '/admin/halaman']],
+      ['Profil & pemerintahan', ['/admin/profil', '/admin/sambutan', '/admin/pemerintah']],
+      ['Tampilan publik', ['/admin/beranda', '/admin/banners', '/admin/galeri']],
+      ['Data & potensi', ['/admin/infografis', '/admin/apb', '/admin/listing', '/admin/potensi', '/admin/wisata']],
+      ['Layanan warga', ['/admin/pengaduan', '/admin/komentar', '/admin/umkm']],
+      ['Pemulihan', ['/admin/sampah']]
+    ];
+    adminNav.replaceChildren();
+    if (dashboardLink) adminNav.appendChild(dashboardLink);
+    groups.forEach(([label, paths]) => {
+      const links = paths.map(path => remainingLinks.find(link => new URL(link.href).pathname === path)).filter(Boolean);
+      if (!links.length) return;
+      const heading = document.createElement('p');
+      heading.className = 'px-3 pb-1 pt-5 text-[10px] font-bold uppercase tracking-widest text-slate-400';
+      heading.textContent = label;
+      adminNav.appendChild(heading);
+      links.forEach(link => {
+        adminNav.appendChild(link);
+        remainingLinks.splice(remainingLinks.indexOf(link), 1);
+      });
+    });
+    remainingLinks.forEach(link => adminNav.appendChild(link));
+    adminNav.dataset.grouped = 'true';
+  }
+  const menuCountsElement = document.getElementById('admin-menu-counts');
+  if (adminNav && menuCountsElement) {
+    const menuCounts = JSON.parse(menuCountsElement.textContent || '{}');
+    [['/admin/berita', menuCounts.draftNews, 'berita draf'], ['/admin/pengaduan', menuCounts.pendingComplaints, 'pengaduan menunggu'], ['/admin/komentar', menuCounts.pendingComments, 'komentar menunggu moderasi']]
+      .forEach(([href, count, label]) => {
+        const link = adminNav.querySelector(`a[href="${href}"]`);
+        const value = Number(count || 0);
+        if (!link || value < 1) return;
+        const badge = document.createElement('span');
+        badge.className = 'ml-auto rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800';
+        badge.textContent = String(value);
+        badge.setAttribute('aria-label', `${value} ${label}`);
+        link.appendChild(badge);
+      });
+  }
+  const dashboardMain = document.querySelector('main');
+  const dashboardSummary = dashboardMain?.querySelector('div.grid.gap-4');
+  if (dashboardMain && dashboardSummary && document.querySelector('header h1')?.textContent.trim() === 'Dashboard') {
+    fetch('/admin/api/dashboard-readiness').then(response => response.ok ? response.json() : null).then(data => {
+      if (!data) return;
+      const readinessPanel = document.createElement('div');
+      readinessPanel.className = 'mt-6 grid gap-5 xl:grid-cols-[1fr_320px]';
+      const checksSection = document.createElement('section');
+      checksSection.className = 'border border-slate-200 bg-white p-5';
+      const checksHeader = document.createElement('div');
+      checksHeader.className = 'flex flex-wrap items-start justify-between gap-3';
+      const checksTitle = document.createElement('div');
+      const heading = document.createElement('h2');
+      heading.className = 'text-lg font-bold';
+      heading.textContent = 'Kesiapan publikasi';
+      const description = document.createElement('p');
+      description.className = 'mt-1 text-sm text-slate-500';
+      description.textContent = 'Lengkapi pemeriksaan penting sebelum informasi ditayangkan.';
+      checksTitle.append(heading, description);
+      const progress = document.createElement('span');
+      progress.className = 'rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800';
+      progress.textContent = `${data.readyCount} dari ${data.totalChecks} siap`;
+      checksHeader.append(checksTitle, progress);
+      const checksList = document.createElement('div');
+      checksList.className = 'mt-4 divide-y divide-slate-100';
+      data.checks.forEach(check => {
+        const link = document.createElement('a');
+        link.href = check.href;
+        link.className = 'flex items-start gap-3 py-3 hover:bg-slate-50';
+        const icon = document.createElement('i');
+        icon.className = `fas ${check.ready ? 'fa-check-circle text-emerald-600' : 'fa-exclamation-circle text-amber-600'} mt-0.5`;
+        icon.setAttribute('aria-hidden', 'true');
+        const text = document.createElement('span');
+        text.className = 'min-w-0';
+        const label = document.createElement('strong');
+        label.className = 'block text-sm text-desa-ink';
+        label.textContent = check.label;
+        const detail = document.createElement('span');
+        detail.className = 'mt-1 block text-xs text-slate-500';
+        detail.textContent = check.detail;
+        text.append(label, detail);
+        link.append(icon, text);
+        checksList.appendChild(link);
+      });
+      const sampleNotice = document.createElement('p');
+      sampleNotice.className = 'mt-4 border-l-4 border-amber-500 bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-900';
+      sampleNotice.textContent = data.sampleNotice;
+      checksSection.append(checksHeader, checksList, sampleNotice);
+
+      const workflowSection = document.createElement('aside');
+      workflowSection.className = 'border border-slate-200 bg-white p-5';
+      const workflowHeading = document.createElement('h2');
+      workflowHeading.className = 'text-lg font-bold';
+      workflowHeading.textContent = 'Perlu ditindaklanjuti';
+      const workflowList = document.createElement('div');
+      workflowList.className = 'mt-4 divide-y divide-slate-100';
+      [['/admin/berita', 'Berita draf', data.draftNews], ['/admin/komentar', 'Komentar menunggu', data.pendingComments]].forEach(([href, label, count]) => {
+        const link = document.createElement('a');
+        link.href = href;
+        link.className = 'flex items-center justify-between gap-3 py-3 text-sm hover:text-desa-green';
+        const name = document.createElement('span');
+        name.textContent = label;
+        const value = document.createElement('strong');
+        value.className = 'rounded-full bg-amber-50 px-3 py-1 text-xs text-amber-800';
+        value.textContent = String(count || 0);
+        link.append(name, value);
+        workflowList.appendChild(link);
+      });
+      workflowSection.append(workflowHeading, workflowList);
+      readinessPanel.append(checksSection, workflowSection);
+      dashboardSummary.insertAdjacentElement('afterend', readinessPanel);
+    }).catch(() => {});
   }
 
   const compressImage = async file => {
@@ -143,10 +340,10 @@ document.addEventListener('DOMContentLoaded', () => {
   if (selectAll) {
     selectAll.addEventListener('change', () => newsCheckboxes.forEach(box => { box.checked = selectAll.checked; }));
   }
-  document.getElementById('delete-selected-news')?.addEventListener('click', () => {
+  document.getElementById('delete-selected-news')?.addEventListener('click', async () => {
     const selected = newsCheckboxes.filter(box => box.checked);
     if (!selected.length) return window.alert('Pilih minimal satu berita.');
-    if (!window.confirm(`Hapus ${selected.length} berita terpilih?`)) return;
+    if (!await requestDeleteConfirmation(`Hapus ${selected.length} berita terpilih? Item bisa dipulihkan dari Sampah.`)) return;
     const form = document.createElement('form');
     form.method = 'post';
     form.action = '/admin/berita/bulk-delete';
@@ -168,10 +365,10 @@ document.addEventListener('DOMContentLoaded', () => {
       complaintCheckboxes.forEach(box => { box.checked = selectAllComplaints.checked; });
     });
   }
-  document.getElementById('delete-selected-complaints')?.addEventListener('click', () => {
+  document.getElementById('delete-selected-complaints')?.addEventListener('click', async () => {
     const selected = complaintCheckboxes.filter(box => box.checked);
     if (!selected.length) return window.alert('Pilih minimal satu pengaduan.');
-    if (!window.confirm(`Hapus ${selected.length} pengaduan terpilih?`)) return;
+    if (!await requestDeleteConfirmation(`Hapus ${selected.length} pengaduan terpilih? Item bisa dipulihkan dari Sampah.`)) return;
     const form = document.createElement('form');
     form.method = 'post';
     form.action = '/admin/pengaduan/bulk-delete';
@@ -193,10 +390,10 @@ document.addEventListener('DOMContentLoaded', () => {
   selectAllNewsComments?.addEventListener('change', () => {
     newsCommentCheckboxes.forEach(box => { box.checked = selectAllNewsComments.checked; });
   });
-  document.getElementById('delete-selected-news-comments')?.addEventListener('click', () => {
+  document.getElementById('delete-selected-news-comments')?.addEventListener('click', async () => {
     const selected = newsCommentCheckboxes.filter(box => box.checked);
     if (!selected.length) return window.alert('Pilih minimal satu komentar.');
-    if (!window.confirm(`Hapus ${selected.length} komentar terpilih?`)) return;
+    if (!await requestDeleteConfirmation(`Hapus ${selected.length} komentar terpilih? Item bisa dipulihkan dari Sampah.`)) return;
     const form = document.createElement('form');
     form.method = 'post';
     form.action = '/admin/komentar/bulk-delete';
@@ -212,6 +409,177 @@ document.addEventListener('DOMContentLoaded', () => {
     document.body.appendChild(form);
     form.submit();
   });
+
+  const resourceTable = document.querySelector('main table');
+  const activeResourceLink = document.querySelector('.admin-nav a.active[href^="/admin/"]');
+  if (resourceTable && activeResourceLink) {
+    const resourceType = new URL(activeResourceLink.href).pathname.split('/')[2];
+    const tableBody = resourceTable.tBodies[0];
+    const resourceRows = [...(tableBody?.rows || [])].filter(row => row.querySelector('a[href*="/edit"]'));
+    if (resourceType && tableBody) {
+      if (resourceType === 'galeri') {
+        const orderHeader = [...(resourceTable.tHead?.rows[0]?.cells || [])].find(cell => cell.textContent.trim() === 'Urutan');
+        if (orderHeader) orderHeader.textContent = 'Tanggal upload';
+      }
+      const filterBar = document.createElement('div');
+      filterBar.className = 'mb-4 flex flex-wrap items-end gap-3 border border-slate-200 bg-white p-4';
+      filterBar.innerHTML = '<label class="min-w-48 flex-1 text-xs font-bold text-slate-600">Cari konten<input class="form-control mt-1 text-sm font-normal" type="search" data-list-search placeholder="Judul atau isi baris"></label><label class="min-w-36 text-xs font-bold text-slate-600">Status<select class="form-control mt-1 text-sm font-normal" data-list-status><option value="">Semua status</option></select></label><label class="min-w-36 text-xs font-bold text-slate-600">Kategori<select class="form-control mt-1 text-sm font-normal" data-list-category><option value="">Semua kategori</option></select></label><label class="text-xs font-bold text-slate-600">Dari tanggal<input class="form-control mt-1 text-sm font-normal" type="date" data-list-from></label><label class="text-xs font-bold text-slate-600">Sampai tanggal<input class="form-control mt-1 text-sm font-normal" type="date" data-list-to></label><label class="min-w-36 text-xs font-bold text-slate-600">Urutkan<select class="form-control mt-1 text-sm font-normal" data-list-sort><option value="newest">Terbaru</option><option value="oldest">Terlama</option><option value="title">Judul A-Z</option><option value="display">Urutan tampil</option></select></label><button class="rounded border border-slate-300 px-3 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50" type="button" data-list-reset>Reset filter</button>';
+      const bulkButton = document.createElement('button');
+      bulkButton.type = 'button';
+      bulkButton.className = 'rounded border border-red-200 px-3 py-2 text-sm font-bold text-red-700 hover:bg-red-50';
+      bulkButton.innerHTML = '<i class="fas fa-trash mr-2" aria-hidden="true"></i>Hapus terpilih';
+      if (resourceType !== 'berita') filterBar.appendChild(bulkButton);
+      const tableShell = resourceTable.parentElement;
+      tableShell.parentElement.insertBefore(filterBar, tableShell);
+
+      const selectAllBox = resourceTable.querySelector('#select-all-news') || (() => {
+        const header = resourceTable.tHead?.rows[0];
+        if (!header) return null;
+        const cell = document.createElement('th');
+        cell.className = 'w-12 px-4 py-3';
+        cell.innerHTML = '<input type="checkbox" aria-label="Pilih semua konten">';
+        header.prepend(cell);
+        return cell.querySelector('input');
+      })();
+      resourceRows.forEach(row => {
+        row.dataset.listRow = 'true';
+        let checkbox = row.querySelector('.news-checkbox');
+        if (!checkbox) {
+          const cell = document.createElement('td');
+          cell.className = 'px-4 py-4';
+          checkbox = document.createElement('input');
+          checkbox.type = 'checkbox';
+          checkbox.className = 'resource-list-checkbox h-4 w-4';
+          checkbox.setAttribute('aria-label', `Pilih ${row.cells[0]?.innerText.trim() || 'konten'}`);
+          cell.appendChild(checkbox);
+          row.prepend(cell);
+        }
+        checkbox.classList.add('resource-list-checkbox');
+        const editLink = row.querySelector('a[href*="/edit"]');
+        checkbox.value = editLink?.href.match(/\/(\d+)\/edit$/)?.[1] || checkbox.value;
+      });
+
+      let emptyRow = null;
+      const applyFilters = () => {
+        const searchTerm = filterBar.querySelector('[data-list-search]').value.trim().toLocaleLowerCase('id');
+        const status = filterBar.querySelector('[data-list-status]').value;
+        const category = filterBar.querySelector('[data-list-category]').value;
+        const from = filterBar.querySelector('[data-list-from]').value ? Date.parse(`${filterBar.querySelector('[data-list-from]').value}T00:00:00`) : 0;
+        const to = filterBar.querySelector('[data-list-to]').value ? Date.parse(`${filterBar.querySelector('[data-list-to]').value}T23:59:59`) : Number.MAX_SAFE_INTEGER;
+        let visibleCount = 0;
+        resourceRows.forEach(row => {
+          const date = Number(row.dataset.listDate || 0);
+          const matches = (!searchTerm || row.innerText.toLocaleLowerCase('id').includes(searchTerm))
+            && (!status || row.dataset.listStatus === status)
+            && (!category || row.dataset.listCategory === category)
+            && (!from || !date || date >= from)
+            && (to === Number.MAX_SAFE_INTEGER || !date || date <= to);
+          row.hidden = !matches;
+          if (matches) visibleCount += 1;
+        });
+        const sort = filterBar.querySelector('[data-list-sort]').value;
+        const sortedRows = [...resourceRows].sort((first, second) => {
+          if (sort === 'title') return (first.dataset.listTitle || '').localeCompare(second.dataset.listTitle || '', 'id');
+          if (sort === 'display') return Number(first.dataset.listOrder || 0) - Number(second.dataset.listOrder || 0);
+          const delta = Number(first.dataset.listDate || 0) - Number(second.dataset.listDate || 0);
+          return sort === 'oldest' ? delta : -delta;
+        });
+        if (emptyRow) emptyRow.remove();
+        sortedRows.forEach(row => tableBody.appendChild(row));
+        if (!visibleCount) {
+          emptyRow = document.createElement('tr');
+          emptyRow.innerHTML = `<td class="px-4 py-10 text-center text-slate-500" colspan="${resourceTable.tHead?.rows[0]?.cells.length || 4}">Tidak ada konten yang cocok dengan filter.</td>`;
+          tableBody.appendChild(emptyRow);
+        }
+      };
+      ['input', 'change'].forEach(eventName => filterBar.addEventListener(eventName, event => {
+        if (event.target.matches('[data-list-search], [data-list-status], [data-list-category], [data-list-from], [data-list-to], [data-list-sort]')) applyFilters();
+      }));
+      filterBar.querySelector('[data-list-reset]').addEventListener('click', () => {
+        filterBar.querySelectorAll('input').forEach(input => { input.value = ''; });
+        filterBar.querySelectorAll('select').forEach(select => { select.value = select === filterBar.querySelector('[data-list-sort]') ? 'newest' : ''; });
+        applyFilters();
+      });
+      selectAllBox?.addEventListener('change', () => {
+        resourceRows.filter(row => !row.hidden).forEach(row => {
+          const checkbox = row.querySelector('.resource-list-checkbox');
+          if (checkbox) checkbox.checked = selectAllBox.checked;
+        });
+      });
+      if (resourceType !== 'berita') bulkButton.addEventListener('click', async () => {
+        const selected = resourceRows.map(row => row.querySelector('.resource-list-checkbox')).filter(box => box?.checked);
+        if (!selected.length) return window.alert('Pilih minimal satu konten.');
+        if (!await requestDeleteConfirmation(`Hapus ${selected.length} konten terpilih? Item bisa dipulihkan dari Sampah.`)) return;
+        const deleteForm = document.createElement('form');
+        deleteForm.method = 'post';
+        deleteForm.action = `/admin/${resourceType}/bulk-delete`;
+        const csrf = document.querySelector('input[name="_csrf"]')?.value || '';
+        deleteForm.innerHTML = `<input type="hidden" name="_csrf" value="${csrf}">`;
+        selected.forEach(box => {
+          const input = document.createElement('input');
+          input.type = 'hidden'; input.name = 'ids'; input.value = box.value;
+          deleteForm.appendChild(input);
+        });
+        document.body.appendChild(deleteForm);
+        deleteForm.submit();
+      });
+
+      fetch(`/admin/api/resources/${encodeURIComponent(resourceType)}`).then(response => response.ok ? response.json() : null).then(result => {
+        const itemsById = new Map((result?.items || []).map(item => [String(item.id), item]));
+        resourceRows.forEach(row => {
+          const id = row.querySelector('.resource-list-checkbox')?.value;
+          const item = itemsById.get(String(id));
+          if (!item) return;
+          row.dataset.listTitle = item.title;
+          row.dataset.listCategory = item.category;
+          row.dataset.listStatus = item.status;
+          const itemDate = item.upload_date ? `${item.upload_date}T00:00:00` : item.created_at;
+          row.dataset.listDate = itemDate ? String(Date.parse(itemDate) || 0) : '';
+          row.dataset.listOrder = String(item.sort_order || 0);
+          if (resourceType === 'galeri' && row.cells[3]) {
+            const uploadDate = item.upload_date ? new Date(`${item.upload_date}T00:00:00`) : item.created_at ? new Date(item.created_at) : null;
+            row.cells[3].textContent = uploadDate && !Number.isNaN(uploadDate.getTime())
+              ? uploadDate.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-';
+          }
+          const statusCell = row.cells[2];
+          if (statusCell) {
+            const isPublic = ['published', 'active', ''].includes(item.status || 'published');
+            const statusLabel = { published: 'Terbit', draft: 'Draf', active: 'Aktif', inactive: 'Nonaktif' }[item.status] || item.status || 'Terbit';
+            const statusBadge = statusCell.querySelector('span');
+            if (statusBadge) statusBadge.textContent = statusLabel;
+            const visibility = document.createElement('span');
+            visibility.className = `mt-2 block text-xs ${isPublic ? 'font-semibold text-emerald-700' : 'text-slate-500'}`;
+            visibility.textContent = isPublic ? 'Terlihat di publik' : 'Belum tampil di publik';
+            statusCell.appendChild(visibility);
+            if (isPublic) {
+              const publicPath = resourceType === 'halaman'
+                ? (/^https?:\/\//i.test(item.nav_url || '') || /^\/(?!\/)/.test(item.nav_url || '') ? item.nav_url : `/halaman/${item.slug}`)
+                : ({ berita: `/berita/${item.slug}`, wisata: `/wisata/${item.slug}`, umkm: `/umkm/${item.slug}`, infografis: `/infografis/${item.slug}`, profil: '/profil', pemerintah: '/pemerintah', apb: '/infografis/apbdes', sambutan: '/', banners: '/' }[resourceType] || `/${resourceType}`);
+              const publicLink = document.createElement('a');
+              publicLink.className = 'mt-1 inline-block text-xs font-bold text-desa-blue hover:underline';
+              publicLink.href = publicPath;
+              publicLink.target = '_blank';
+              publicLink.rel = 'noopener noreferrer';
+              publicLink.textContent = 'Buka halaman publik';
+              statusCell.appendChild(publicLink);
+            }
+          }
+        });
+        const fillFilter = (selector, values, labelMap = value => value) => {
+          const select = filterBar.querySelector(selector);
+          [...new Set(values.filter(Boolean))].sort((first, second) => first.localeCompare(second, 'id')).forEach(value => {
+            const option = document.createElement('option');
+            option.value = value;
+            option.textContent = labelMap(value);
+            select.appendChild(option);
+          });
+        };
+        fillFilter('[data-list-status]', (result?.items || []).map(item => item.status), value => ({ published: 'Terbit', draft: 'Draf', active: 'Aktif', inactive: 'Nonaktif' }[value] || value));
+        fillFilter('[data-list-category]', (result?.items || []).map(item => item.category));
+        applyFilters();
+      }).catch(() => applyFilters());
+    }
+  }
 
   const form = document.querySelector('form[action*="/admin/berita"]');
   if (form) {
@@ -284,6 +652,8 @@ document.addEventListener('DOMContentLoaded', () => {
         previewData.append('category', form.querySelector('[name="category"]')?.value || '');
         previewData.append('author', form.querySelector('[name="author"]')?.value || '');
         previewData.append('published_at', form.querySelector('[name="published_at"]')?.value || '');
+        previewData.append('excerpt', form.querySelector('[name="excerpt"]')?.value || '');
+        previewData.append('seo_description', form.querySelector('[name="seo_description"]')?.value || '');
         previewData.append('content', articleEditor.innerHTML || '');
         const itemId = form.action.match(/\/admin\/berita\/(\d+)$/)?.[1];
         if (itemId) previewData.append('item_id', itemId);
@@ -303,6 +673,58 @@ document.addEventListener('DOMContentLoaded', () => {
           previewFrame.srcdoc = html;
         } catch (error) {
           previewFrame.srcdoc = `<!doctype html><html lang="id"><body style="font:14px sans-serif;padding:24px;color:#991b1b">${error.message}</body></html>`;
+        }
+      });
+    }
+  }
+
+  const genericResourceForm = document.querySelector('main form[enctype="multipart/form-data"]');
+  if (genericResourceForm && !genericResourceForm.action.includes('/admin/berita')) {
+    const formPath = new URL(genericResourceForm.action).pathname;
+    const resourceType = formPath.split('/')[2];
+    const actionRow = genericResourceForm.querySelector('button[type="submit"], button:not([type])')?.parentElement;
+    if (resourceType && actionRow) {
+      const previewButton = document.createElement('button');
+      previewButton.type = 'button';
+      previewButton.className = 'mt-4 inline-flex w-full items-center justify-center gap-2 rounded border border-desa-blue px-4 py-2.5 text-sm font-bold text-desa-blue transition hover:bg-emerald-50';
+      previewButton.innerHTML = '<i class="far fa-eye" aria-hidden="true"></i>Pratinjau Publik';
+      actionRow.insertAdjacentElement('afterend', previewButton);
+
+      const previewModal = document.createElement('div');
+      previewModal.id = 'generic-preview-modal';
+      previewModal.className = 'fixed inset-0 z-[120] hidden items-center justify-center bg-slate-950/70 p-3 sm:p-6';
+      previewModal.innerHTML = '<section class="flex w-full max-w-6xl flex-col overflow-hidden rounded-lg bg-white shadow-2xl"><header class="flex items-center justify-between border-b border-slate-200 px-4 py-3"><h2 class="text-base font-bold text-desa-ink">Pratinjau Publik</h2><button type="button" class="grid h-9 w-9 place-items-center rounded text-slate-500 hover:bg-slate-100" data-close-generic-preview aria-label="Tutup pratinjau"><i class="fas fa-times" aria-hidden="true"></i></button></header><iframe title="Pratinjau konten publik" sandbox="allow-same-origin" class="min-h-0 w-full flex-1 border-0 bg-white"></iframe></section>';
+      const previewPanel = previewModal.querySelector('section');
+      previewPanel.style.height = '92vh';
+      previewPanel.style.maxHeight = '92vh';
+      previewPanel.style.width = 'min(100%, 1200px)';
+      const previewFrame = previewModal.querySelector('iframe');
+      previewFrame.style.flex = '1';
+      previewFrame.style.minHeight = '0';
+      document.body.appendChild(previewModal);
+
+      const closePreview = () => {
+        previewModal.classList.add('hidden');
+        previewModal.classList.remove('flex');
+        document.body.classList.remove('overflow-hidden');
+      };
+      previewModal.querySelector('[data-close-generic-preview]').addEventListener('click', closePreview);
+      previewModal.addEventListener('click', event => { if (event.target === previewModal) closePreview(); });
+      previewButton.addEventListener('click', async () => {
+        const previewData = new FormData(genericResourceForm);
+        const itemId = formPath.match(/^\/admin\/[^/]+\/(\d+)$/)?.[1];
+        if (itemId) previewData.append('item_id', itemId);
+        previewFrame.srcdoc = '<!doctype html><html lang="id"><body style="font:14px sans-serif;padding:24px;color:#475569">Memuat pratinjau...</body></html>';
+        previewModal.classList.remove('hidden');
+        previewModal.classList.add('flex');
+        document.body.classList.add('overflow-hidden');
+        try {
+          const response = await fetch(`/admin/resource-preview/${encodeURIComponent(resourceType)}/render`, { method: 'POST', body: previewData });
+          const html = await response.text();
+          if (!response.ok) throw new Error(`Pratinjau gagal dimuat (${response.status}).`);
+          previewFrame.srcdoc = html;
+        } catch (_error) {
+          previewFrame.srcdoc = '<!doctype html><html lang="id"><body style="font:14px sans-serif;padding:24px;color:#991b1b">Pratinjau gagal dimuat. Periksa isian form dan coba lagi.</body></html>';
         }
       });
     }
@@ -356,7 +778,7 @@ document.addEventListener('DOMContentLoaded', () => {
   cropModal.querySelector('#cancel-crop').addEventListener('click', closeCrop);
   cropModal.querySelector('#crop-zoom').addEventListener('input', drawCrop);
 
-  const mainImageInput = form?.querySelector('input[name="image"]');
+  const mainImageInput = form?.querySelector('input[name="image"]:not([multiple])');
   const ensureMainImagePreview = () => {
     if (!mainImageInput) return null;
     const label = mainImageInput.closest('label');

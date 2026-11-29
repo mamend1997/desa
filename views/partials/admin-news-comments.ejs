@@ -19,13 +19,19 @@
               <div>
                 <h2 class="font-bold text-desa-ink"><%= comment.name %></h2>
                 <p class="mt-1 text-xs text-slate-500"><%= comment.article_title || 'Artikel sudah dihapus' %> · <%= new Date(comment.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) %></p>
+                <span class="mt-2 inline-flex rounded-full px-2.5 py-1 text-xs font-bold <%= comment.status === 'approved' ? 'bg-emerald-50 text-emerald-800' : comment.status === 'rejected' ? 'bg-red-50 text-red-800' : 'bg-amber-50 text-amber-800' %>"><%= comment.status === 'approved' ? 'Disetujui' : comment.status === 'rejected' ? 'Ditolak' : 'Menunggu moderasi' %></span>
               </div>
-              <form method="post" action="/admin/komentar/<%= comment.id %>/delete" onsubmit="return confirm('Hapus komentar ini?')">
+              <form method="post" action="/admin/komentar/<%= comment.id %>/delete">
                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                 <button class="rounded border border-red-200 px-3 py-2 text-sm font-bold text-red-700 hover:bg-red-50" type="submit"><i class="fas fa-trash mr-2" aria-hidden="true"></i>Hapus</button>
               </form>
             </div>
             <p class="prose-content mt-4 border-l-2 border-slate-200 pl-4 text-sm text-slate-700"><%= comment.message %></p>
+            <form class="mt-4 flex flex-wrap items-end gap-3" method="post" action="/admin/komentar/<%= comment.id %>/status">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <label class="text-xs font-bold text-slate-700">Moderasi<select class="form-control mt-1 text-sm font-normal" name="status"><% [['pending','Menunggu'],['approved','Disetujui'],['rejected','Ditolak']].forEach(([value,label]) => { %><option value="<%= value %>" <%= comment.status === value ? 'selected' : '' %>><%= label %></option><% }) %></select></label>
+              <button class="rounded border border-slate-300 px-3 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" type="submit">Simpan status</button>
+            </form>
             <form class="mt-4 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-[1fr_auto] sm:items-end" method="post" action="/admin/komentar/<%= comment.id %>/reply">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <label class="text-xs font-bold text-slate-700">Balasan Admin<textarea class="form-control mt-1 text-sm font-normal" name="message" rows="2" minlength="5" maxlength="2000" required placeholder="Tulis balasan untuk komentar ini"></textarea></label>

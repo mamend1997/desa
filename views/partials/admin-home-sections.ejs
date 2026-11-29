@@ -1,0 +1,21 @@
+<div class="mb-5">
+  <p class="text-sm text-slate-500">Atur bagian yang tampil di beranda dan urutannya. Nilai lebih kecil tampil lebih dahulu.</p>
+</div>
+<form method="post" action="/admin/beranda" class="space-y-3">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <% homeSections.forEach(section => { %>
+    <article class="flex flex-wrap items-center justify-between gap-4 border border-slate-200 bg-white p-4">
+      <div>
+        <h2 class="font-bold text-desa-ink"><%= section.label %></h2>
+        <p class="mt-1 text-xs text-slate-500"><%= section.section_key %></p>
+      </div>
+      <div class="flex flex-wrap items-center gap-4">
+        <input type="hidden" name="keys" value="<%= section.section_key %>">
+        <label class="flex items-center gap-2 text-sm font-bold"><input type="checkbox" name="enabled" value="<%= section.section_key %>" class="h-4 w-4" <%= section.enabled ? 'checked' : '' %>>Tampilkan</label>
+        <label class="text-xs font-bold text-slate-600">Urutan<input class="form-control mt-1 w-24" type="number" min="1" max="999" name="order_<%= section.section_key %>" value="<%= section.sort_order %>" required></label>
+        <% if (section.item_limit > 0) { %><label class="text-xs font-bold text-slate-600">Jumlah tampil<input class="form-control mt-1 w-24" type="number" min="1" max="50" name="limit_<%= section.section_key %>" value="<%= section.item_limit %>" required></label><% } %>
+      </div>
+    </article>
+  <% }) %>
+  <button class="inline-flex items-center gap-2 rounded bg-desa-green px-4 py-2.5 text-sm font-bold text-white hover:bg-desa-ink" type="submit"><i class="fas fa-save" aria-hidden="true"></i>Simpan Pengaturan</button>
+</form>

@@ -1,4 +1,31 @@
 document.addEventListener('DOMContentLoaded', () => {
+  const homepage = document.querySelector('main:has(.portal-home)');
+  if (homepage) {
+    fetch('/api/homepage-sections').then(response => response.ok ? response.json() : []).then(settings => {
+      const sections = [...homepage.querySelectorAll(':scope > section')];
+      const sectionByKey = {
+        hero: homepage.querySelector(':scope > .portal-home'),
+        ticker: homepage.querySelector(':scope > .announcement-bar'),
+        statistics: sections.find(section => section.querySelector('h2')?.textContent.includes('Data Statistik Kependudukan')),
+        greeting: sections.find(section => section.querySelector('img[alt="Kepala Desa Panyingkiran"]')),
+        officials: sections.find(section => section.querySelector('h2')?.textContent.includes('Aparatur Desa')),
+        news: sections.find(section => section.querySelector('h2')?.textContent.includes('Berita dan Artikel')),
+        destinations: sections.find(section => section.querySelector('h2')?.textContent.includes('Potensi & Wisata')),
+        budget: sections.find(section => section.querySelector('h2')?.textContent.includes('Anggaran Desa')),
+        marketplace: sections.find(section => section.querySelector('h2')?.textContent.includes('Produk Desa'))
+      };
+      if (!settings.length) return;
+      homepage.style.display = 'flex';
+      homepage.style.flexDirection = 'column';
+      settings.forEach(setting => {
+        const element = sectionByKey[setting.section_key];
+        if (!element) return;
+        element.hidden = !setting.enabled;
+        element.style.order = String(Number(setting.sort_order) || 0);
+      });
+    }).catch(() => {});
+  }
+
   const lapakMainImage = document.getElementById('lapak-main-image');
   if (lapakMainImage) {
     document.querySelectorAll('.lapak-gallery-thumb').forEach(thumb => {
@@ -13,24 +40,75 @@ document.addEventListener('DOMContentLoaded', () => {
   const lightbox = document.getElementById('gallery-lightbox');
   const lightboxImage = document.getElementById('gallery-lightbox-image');
   const lightboxCaption = document.getElementById('gallery-lightbox-caption');
+  const lightboxFigure = lightboxImage?.closest('figure');
+  const thumbnailNav = document.getElementById('gallery-lightbox-thumbnails');
+  const galleryPhotos = [...document.querySelectorAll('[data-gallery-image]')];
+  const thumbnailButtons = [];
+  let activeGalleryIndex = -1;
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const showGalleryPhoto = (index, direction = 0) => {
+    if (!galleryPhotos.length) return;
+    const previousIndex = activeGalleryIndex;
+    activeGalleryIndex = (index + galleryPhotos.length) % galleryPhotos.length;
+    const photo = galleryPhotos[activeGalleryIndex];
+    lightboxImage.src = photo.dataset.galleryImage;
+    lightboxImage.alt = photo.dataset.galleryCaption || 'Foto galeri';
+    if (lightboxCaption) lightboxCaption.textContent = photo.dataset.galleryCaption || '';
+    thumbnailButtons.forEach((button, thumbnailIndex) => {
+      const selected = thumbnailIndex === activeGalleryIndex;
+      button.classList.toggle('is-active', selected);
+      button.setAttribute('aria-current', selected ? 'true' : 'false');
+    });
+    thumbnailButtons[activeGalleryIndex]?.scrollIntoView({ behavior: reduceMotion ? 'instant' : 'smooth', block: 'nearest', inline: 'center' });
+    if (!direction && previousIndex >= 0 && previousIndex !== activeGalleryIndex) direction = Math.sign(activeGalleryIndex - previousIndex);
+    if (direction && lightboxFigure?.animate && !reduceMotion) {
+      lightboxFigure.animate([
+        { opacity: 0.35, transform: `translateX(${direction * 36}px)` },
+        { opacity: 1, transform: 'translateX(0)' }
+      ], { duration: 280, easing: 'cubic-bezier(.22,.61,.36,1)' });
+    }
+  };
   const closeLightbox = () => {
     if (!lightbox) return;
     lightbox.classList.remove('open');
     document.body.style.overflow = '';
   };
   if (lightbox && lightboxImage) {
-    document.querySelectorAll('[data-gallery-image]').forEach(photo => {
+    if (thumbnailNav) {
+      thumbnailNav.hidden = galleryPhotos.length < 2;
+      galleryPhotos.forEach((photo, index) => {
+        const button = document.createElement('button');
+        button.className = 'gallery-lightbox-thumbnail';
+        button.type = 'button';
+        button.setAttribute('aria-label', `Lihat gambar ${index + 1}: ${photo.dataset.galleryCaption || 'Foto galeri'}`);
+        button.setAttribute('aria-current', 'false');
+        const image = document.createElement('img');
+        image.src = photo.dataset.galleryImage;
+        image.alt = '';
+        image.loading = 'lazy';
+        button.appendChild(image);
+        button.addEventListener('click', () => showGalleryPhoto(index));
+        thumbnailNav.appendChild(button);
+        thumbnailButtons.push(button);
+      });
+    }
+    galleryPhotos.forEach((photo, index) => {
       photo.addEventListener('click', () => {
-        lightboxImage.src = photo.dataset.galleryImage;
-        lightboxImage.alt = photo.dataset.galleryCaption || 'Foto galeri';
-        if (lightboxCaption) lightboxCaption.textContent = photo.dataset.galleryCaption || '';
+        showGalleryPhoto(index);
         lightbox.classList.add('open');
         document.body.style.overflow = 'hidden';
       });
     });
     document.getElementById('gallery-lightbox-close')?.addEventListener('click', closeLightbox);
+    document.getElementById('gallery-lightbox-prev')?.addEventListener('click', () => showGalleryPhoto(activeGalleryIndex - 1, -1));
+    document.getElementById('gallery-lightbox-next')?.addEventListener('click', () => showGalleryPhoto(activeGalleryIndex + 1, 1));
     lightbox.addEventListener('click', event => { if (event.target === lightbox) closeLightbox(); });
-    document.addEventListener('keydown', event => { if (event.key === 'Escape') closeLightbox(); });
+    document.addEventListener('keydown', event => {
+      if (!lightbox.classList.contains('open')) return;
+      if (event.key === 'Escape') closeLightbox();
+      if (event.key === 'ArrowLeft') showGalleryPhoto(activeGalleryIndex - 1, -1);
+      if (event.key === 'ArrowRight') showGalleryPhoto(activeGalleryIndex + 1, 1);
+    });
   }
 
   document.querySelectorAll('main article').forEach(article => {
