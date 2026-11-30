@@ -1,0 +1,23 @@
+<% if (rows.length && rows[0].slug) { %>
+  <%- include('admin-apb-sections', { category, categorySlug, year, sections: rows }) %>
+<% } else { %>
+<section class="overflow-hidden rounded-md border border-slate-200 bg-white shadow-sm">
+  <header class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-5"><div class="flex items-center gap-3"><a class="grid h-9 w-9 place-items-center rounded border border-slate-200 text-slate-600 hover:bg-slate-50" href="/admin/apb/<%= categorySlug %>/<%= year %>" aria-label="Kembali ke daftar <%= category %>"><i class="fas fa-arrow-left" aria-hidden="true"></i></a><h2 class="font-bold text-desa-ink"><%= section.label %></h2></div><span class="text-sm text-slate-500">Tahun <%= year %></span></header>
+  <form method="post" action="/admin/apb/<%= categorySlug %>/<%= year %>/<%= sectionSlug %>" class="p-5">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <label class="mb-6 block max-w-xs text-sm font-bold text-slate-600">Tahun<select class="form-control mt-1 font-normal" data-apb-year-select data-category="<%= categorySlug %>" data-section="<%= sectionSlug %>"><% years.forEach(optionYear => { %><option value="<%= optionYear %>" <%= String(optionYear) === String(year) ? 'selected' : '' %>><%= optionYear %></option><% }) %></select></label>
+    <h3 class="mb-4 text-lg font-bold text-desa-ink">List <%= category %></h3>
+    <div class="overflow-x-auto">
+      <table class="w-full min-w-[760px] text-left text-sm">
+        <thead class="text-xs uppercase text-slate-500"><tr><th class="px-3 py-3">Nama/Item</th><th class="w-56 px-3 py-3">Anggaran (Rp)</th><th class="w-56 px-3 py-3">Realisasi (Rp)</th><th class="w-24 px-3 py-3 text-right">Aksi</th></tr></thead>
+        <tbody id="apb-item-list" class="divide-y divide-slate-100">
+          <% const editorRows = rows.length ? rows : [{}]; editorRows.forEach(row => { %><tr data-apb-item><td class="px-3 py-3"><input type="hidden" name="ids" value="<%= row.id || '' %>"><input class="form-control font-normal" name="titles" value="<%= row.title || '' %>" maxlength="255" placeholder="Nama item"></td><td class="px-3 py-3"><input class="form-control font-normal" type="number" min="0" step="1" name="budgets" value="<%= row.budget || '' %>" placeholder="0"></td><td class="px-3 py-3"><input class="form-control font-normal" type="number" min="0" step="1" name="realizations" value="<%= row.realization || '' %>" placeholder="0"></td><td class="px-3 py-3 text-right"><button type="button" data-remove-apb-item class="grid h-9 w-9 place-items-center rounded text-red-600 hover:bg-red-50" aria-label="Hapus item"><i class="fas fa-trash" aria-hidden="true"></i></button></td></tr><% }) %>
+        </tbody>
+        <template id="apb-item-template"><tr data-apb-item><td class="px-3 py-3"><input type="hidden" name="ids" value=""><input class="form-control font-normal" name="titles" maxlength="255" placeholder="Nama item"></td><td class="px-3 py-3"><input class="form-control font-normal" type="number" min="0" step="1" name="budgets" placeholder="0"></td><td class="px-3 py-3"><input class="form-control font-normal" type="number" min="0" step="1" name="realizations" placeholder="0"></td><td class="px-3 py-3 text-right"><button type="button" data-remove-apb-item class="grid h-9 w-9 place-items-center rounded text-red-600 hover:bg-red-50" aria-label="Hapus item"><i class="fas fa-trash" aria-hidden="true"></i></button></td></tr></template>
+      </table>
+    </div>
+    <button type="button" id="add-apb-item" class="mt-4 rounded border border-blue-300 px-4 py-2 text-sm font-bold text-blue-600 hover:bg-blue-50"><i class="fas fa-plus mr-2" aria-hidden="true"></i>Tambah item</button>
+    <footer class="mt-7 flex flex-wrap gap-3 border-t border-slate-200 pt-5"><button type="submit" class="rounded bg-teal-500 px-5 py-2.5 font-bold text-white hover:bg-teal-600"><i class="fas fa-save mr-2" aria-hidden="true"></i>Simpan</button><a class="rounded border border-slate-300 px-5 py-2.5 font-bold hover:bg-slate-50" href="/admin/apb/<%= categorySlug %>/<%= year %>">Batal</a></footer>
+  </form>
+</section>
+<% } %>

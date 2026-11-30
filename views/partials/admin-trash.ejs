@@ -3,6 +3,10 @@
     <p class="text-sm text-slate-600">Item yang dihapus disimpan di sini dan dapat dipulihkan.</p>
     <p class="mt-1 text-xs text-slate-500"><%= trashItems.length %> item di Sampah</p>
   </div>
+  <div class="flex items-center gap-3">
+    <label class="flex items-center gap-2 text-sm font-bold"><input id="select-all-trash" type="checkbox" class="h-4 w-4">Pilih Semua</label>
+    <form id="trash-bulk-delete-form" method="post" action="/admin/sampah/bulk-delete"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button id="delete-selected-trash" type="button" class="rounded border border-red-200 px-3 py-2 text-sm font-bold text-red-700 hover:bg-red-50"><i class="fas fa-trash mr-2" aria-hidden="true"></i>Hapus Terpilih</button></form>
+  </div>
 </div>
 <% if (trashItems.length) { %>
   <div class="overflow-x-auto border border-slate-200 bg-white">
@@ -13,7 +17,7 @@
       <tbody class="divide-y divide-slate-100">
         <% trashItems.forEach(item => { %>
           <tr>
-            <td class="px-4 py-4"><p class="font-bold text-desa-ink"><%= item.title %></p><p class="mt-1 max-w-2xl truncate text-xs text-slate-500" title="<%= item.detail %>"><%= item.detail %></p></td>
+            <td class="px-4 py-4"><div class="flex items-start gap-3"><input class="trash-checkbox mt-1 h-4 w-4 shrink-0" type="checkbox" value="<%= item.type %>:<%= item.id %>"><div><p class="font-bold text-desa-ink"><%= item.title %></p><p class="mt-1 max-w-2xl truncate text-xs text-slate-500" title="<%= item.detail %>"><%= item.detail %></p></div></div></td>
             <td class="px-4 py-4 text-slate-600"><%= item.type === 'content' ? 'Konten' : item.type === 'complaint' ? 'Pengaduan' : item.type === 'comment' ? 'Komentar' : 'Kategori berita' %></td>
             <td class="px-4 py-4 text-slate-600"><%= item.deleted_at ? new Date(item.deleted_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '-' %></td>
             <td class="px-4 py-4 text-right"><form class="inline" method="post" action="/admin/sampah/<%= item.type %>/<%= item.id %>/restore"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="inline-flex items-center gap-2 rounded border border-emerald-200 px-3 py-2 text-sm font-bold text-emerald-800 hover:bg-emerald-50" type="submit"><i class="fas fa-undo" aria-hidden="true"></i>Pulihkan</button></form></td>

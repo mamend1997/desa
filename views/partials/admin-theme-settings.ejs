@@ -1,0 +1,20 @@
+<section class="overflow-hidden rounded-md border border-slate-200 bg-white shadow-sm">
+  <header class="flex items-center gap-3 border-b border-slate-200 px-6 py-5">
+    <i class="fas fa-cog text-desa-blue" aria-hidden="true"></i>
+    <h2 class="font-bold text-desa-ink">Pilih Tema Warna</h2>
+  </header>
+  <form method="post" action="/admin/pengaturan/tema-warna">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <input type="hidden" name="theme_color" id="theme-color-value" value="<%= themeColor %>">
+    <div class="grid grid-cols-2 gap-3 p-5 sm:grid-cols-3 lg:grid-cols-6">
+      <button type="button" class="theme-preset rounded border px-3 py-3 text-sm font-bold text-white" data-theme-color="<%= themeColor %>" style="background-color:<%= themeColor %>" aria-pressed="false">Current</button>
+      <% colorThemes.forEach(theme => { %><button type="button" class="theme-preset rounded border px-3 py-3 text-sm font-bold <%= ['yellow','bright-green','green','light-blue','sky-blue','bright-orange'].includes(theme.key) ? 'text-slate-950' : 'text-white' %>" data-theme-color="<%= theme.color %>" data-theme-name="<%= theme.name %>" style="background-color:<%= theme.color %>" aria-pressed="false"><%= theme.name %></button><% }) %>
+    </div>
+    <div class="mx-5 border-t border-slate-200 py-4">
+      <div id="theme-color-shades" class="flex overflow-x-auto pb-2" aria-label="Variasi warna tema"></div>
+    </div>
+    <footer class="border-t border-slate-200 px-5 py-5">
+      <button type="submit" class="rounded bg-teal-500 px-4 py-2.5 text-sm font-bold text-white hover:bg-teal-600"><i class="fas fa-save mr-2" aria-hidden="true"></i>Simpan</button>
+    </footer>
+  </form>
+</section>

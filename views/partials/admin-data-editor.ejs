@@ -1,0 +1,9 @@
+<section class="mx-auto max-w-3xl overflow-hidden rounded-md border border-slate-200 bg-white shadow-sm">
+  <header class="border-b border-slate-200 px-5 py-5"><h2 class="font-bold text-desa-ink">Form Data <%= dataCategory %></h2></header>
+  <form method="post" action="<%= item ? `/admin/data/${dataSection}/${item.id}/edit` : `/admin/data/${dataSection}/new` %>" class="p-5">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <label class="mb-5 block max-w-xs text-sm font-bold text-slate-600">Tahun *<select class="form-control mt-1 font-normal" name="year" required><% years.forEach(yearOption => { %><option value="<%= yearOption %>" <%= String(yearOption) === String(year) ? 'selected' : '' %>><%= yearOption %></option><% }) %></select></label>
+    <div class="grid gap-4 sm:grid-cols-2"><% metricValues.forEach((value, index) => { %><label class="text-sm font-bold text-slate-600"><%= dataMetrics[index] %><input class="form-control mt-1 font-normal" type="number" min="0" step="1" name="metric_<%= index %>" value="<%= value %>" required></label><% }) %></div>
+    <footer class="mt-7 flex flex-wrap gap-3 border-t border-slate-200 pt-5"><button type="submit" class="rounded bg-teal-500 px-5 py-2.5 font-bold text-white hover:bg-teal-600"><i class="fas fa-save mr-2" aria-hidden="true"></i>Simpan</button><a class="rounded border border-slate-300 px-5 py-2.5 font-bold hover:bg-slate-50" href="/admin/data/<%= dataSection %>">Batal</a></footer>
+  </form>
+</section>

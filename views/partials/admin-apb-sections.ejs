@@ -1,0 +1,12 @@
+<section class="overflow-hidden rounded-md border border-slate-200 bg-white shadow-sm">
+  <header class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-5">
+    <div><h2 class="font-bold text-desa-ink">Pengelolaan APB Desa - <%= category %></h2><p class="mt-1 text-sm text-slate-500">Tahun anggaran <%= year %></p></div>
+    <a class="text-sm font-bold text-desa-blue hover:underline" href="/admin/apb?tahun=<%= year %>"><i class="fas fa-arrow-left mr-2" aria-hidden="true"></i>Kembali ke ringkasan</a>
+  </header>
+  <div class="overflow-x-auto">
+    <table class="w-full min-w-[640px] text-left text-sm">
+      <thead class="text-xs uppercase text-slate-500"><tr><th class="px-5 py-4">#</th><th class="px-5 py-4">Nama</th><th class="px-5 py-4"><%= category === 'Pendapatan' ? 'Total Pendapatan' : category === 'Belanja' ? 'Budget' : 'Total' %></th><th class="px-5 py-4 text-right">Aksi</th></tr></thead>
+      <tbody class="divide-y divide-slate-100"><% sections.forEach((section, index) => { %><tr><td class="px-5 py-5"><%= index + 1 %></td><td class="px-5 py-5 font-medium text-desa-ink"><%= section.label %></td><td class="px-5 py-5">Rp <%= Number(section.budget).toLocaleString('id-ID') %></td><td class="px-5 py-5 text-right"><a class="inline-flex items-center gap-2 rounded border border-desa-blue px-3 py-2 font-bold text-desa-blue hover:bg-blue-50" href="/admin/apb/<%= categorySlug %>/<%= year %>/<%= section.slug %>" aria-label="Edit <%= section.label %>"><i class="fas fa-edit" aria-hidden="true"></i><span>Edit</span></a></td></tr><% }) %></tbody>
+    </table>
+  </div>
+</section>

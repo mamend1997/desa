@@ -1,4 +1,164 @@
 document.addEventListener('DOMContentLoaded', () => {
+  const publicNav = document.getElementById('public-nav');
+  if (publicNav) {
+    let menuSettings = [];
+    try { menuSettings = JSON.parse(document.body.dataset.headerMenus || '[]'); } catch { menuSettings = []; }
+    const keyByLabel = { 'Profil Desa': 'profile', 'Pemerintahan Desa': 'government', 'Data Desa': 'data', Regulasi: 'regulations', Layanan: 'services' };
+    const nodesByKey = new Map();
+    [...publicNav.children].forEach(node => {
+      if (node.matches('a[href="/"]')) nodesByKey.set('home', node);
+      const summary = node.querySelector(':scope > summary');
+      const textNode = summary && [...summary.childNodes].find(child => child.nodeType === Node.TEXT_NODE && child.textContent.trim());
+      const key = textNode && keyByLabel[textNode.textContent.trim()];
+      if (key) nodesByKey.set(key, node);
+    });
+    const configuredNodes = menuSettings
+      .map(setting => ({ setting, node: nodesByKey.get(setting.key) }))
+      .filter(entry => entry.node)
+      .sort((first, second) => Number(first.setting.sort_order) - Number(second.setting.sort_order));
+    const configuredSet = new Set(configuredNodes.map(entry => entry.node));
+    const otherNodes = [...publicNav.children].filter(node => !configuredSet.has(node));
+    configuredNodes.forEach(({ setting, node }) => {
+      node.hidden = !setting.enabled;
+      if (setting.key === 'home') node.textContent = setting.label;
+      else {
+        const labelNode = [...node.querySelector(':scope > summary').childNodes].find(child => child.nodeType === Node.TEXT_NODE && child.textContent.trim());
+        if (labelNode) labelNode.textContent = setting.label;
+      }
+    });
+    publicNav.replaceChildren(...configuredNodes.map(entry => entry.node), ...otherNodes);
+    configuredNodes.forEach(({ setting, node }) => {
+      if (setting.submenus?.length && setting.key !== 'home') {
+        const menu = node.querySelector('.nav-dropdown-menu');
+        if (menu) {
+          menu.replaceChildren(...setting.submenus.map(item => {
+            const link = document.createElement('a');
+            link.href = item.href;
+            link.textContent = item.label;
+            return link;
+          }));
+        }
+      }
+    });
+    const dataMenu = configuredNodes.find(entry => entry.setting.key === 'data')?.node;
+    const servicesMenu = configuredNodes.find(entry => entry.setting.key === 'services')?.node;
+    const dataSubmenu = dataMenu?.querySelector('.nav-dropdown-menu');
+    const servicesSubmenu = servicesMenu?.querySelector('.nav-dropdown-menu');
+    if (dataSubmenu) {
+      let tourismLink = document.querySelector('#public-nav a[href="/wisata"]');
+      if (!tourismLink) {
+        tourismLink = document.createElement('a');
+        tourismLink.href = '/wisata';
+        tourismLink.textContent = 'Wisata Desa';
+      }
+      servicesSubmenu?.querySelectorAll('a[href="/wisata"], a[href="/potensi"]').forEach(link => link.remove());
+      let potentialLink = dataSubmenu.querySelector('a[href="/potensi"]');
+      if (!potentialLink) {
+        potentialLink = document.createElement('a');
+        potentialLink.href = '/potensi';
+        potentialLink.textContent = 'Potensi Desa';
+      }
+      const existingTourism = dataSubmenu.querySelector('a[href="/wisata"]');
+      if (existingTourism) existingTourism.remove();
+      dataSubmenu.append(tourismLink, potentialLink);
+    }
+  }
+  const footerAddress = document.querySelector('.site-footer .max-w-sm');
+  if (footerAddress) footerAddress.textContent = document.body.dataset.officeAddress || 'Alamat kantor desa belum tersedia.';
+  const productAddress = document.body.dataset.productAddress || '';
+  const productCoordinates = document.body.dataset.productCoordinates || '';
+  const productDetails = document.querySelector('.lapak-price')?.closest('.flex.flex-col');
+  if (productDetails && (productAddress || productCoordinates)) {
+    const location = document.createElement('div');
+    location.className = 'mt-5 grid gap-2 rounded-md border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600';
+    if (productAddress) {
+      const address = document.createElement('p');
+      address.className = 'flex items-start gap-2';
+      address.innerHTML = '<i class="fas fa-location-dot mt-1 text-desa-green" aria-hidden="true"></i>';
+      const addressText = document.createElement('span');
+      addressText.textContent = productAddress;
+      address.appendChild(addressText);
+      location.appendChild(address);
+    }
+    const coordinateParts = productCoordinates.split(/[\s,]+/).filter(Boolean).map(Number);
+    if (coordinateParts.length >= 2 && Number.isFinite(coordinateParts[0]) && Number.isFinite(coordinateParts[1])) {
+      const mapLink = document.createElement('a');
+      mapLink.className = 'inline-flex w-fit items-center gap-2 font-bold text-desa-green hover:underline';
+      mapLink.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${coordinateParts[0]},${coordinateParts[1]}`)}`;
+      mapLink.target = '_blank';
+      mapLink.rel = 'noopener noreferrer';
+      mapLink.innerHTML = '<i class="fas fa-map-marked-alt" aria-hidden="true"></i>Lihat lokasi di peta';
+      location.appendChild(mapLink);
+    }
+    productDetails.querySelector('.lapak-price')?.after(location);
+  }
+  document.getElementById('infographic-year-select')?.addEventListener('change', event => {
+    const url = new URL(window.location.href);
+    url.searchParams.set('tahun', event.target.value);
+    window.location.assign(url);
+  });
+  const administrationTable = [...document.querySelectorAll('main table')].find(table =>
+    [...table.querySelectorAll('th')].some(header => header.textContent.trim() === 'Kecamatan / Kabupaten')
+  );
+  const locationRow = administrationTable && [...administrationTable.querySelectorAll('tr')].find(row =>
+    row.querySelector('th')?.textContent.trim() === 'Kecamatan / Kabupaten'
+  );
+  if (locationRow) {
+    const locationCell = locationRow.querySelector('td');
+    const locationText = locationCell?.textContent.trim() || '';
+    const districtMatch = locationText.match(/(?:^|,\s*)Kecamatan\s+([^,]+)/i);
+    const regencyMatch = locationText.match(/(?:^|,\s*)Kabupaten\s+([^,]+)/i);
+    const values = locationText.split(',').map(value => value.trim());
+    const district = districtMatch?.[1]?.trim() || values[0]?.replace(/^Kecamatan\s*/i, '');
+    const regency = regencyMatch?.[1]?.trim() || values[1]?.replace(/^Kabupaten\s*/i, '');
+    if (locationCell && district && regency) {
+      locationRow.querySelector('th').textContent = 'Kecamatan';
+      locationCell.textContent = district;
+      const regencyRow = locationRow.cloneNode(false);
+      const regencyHeader = locationRow.querySelector('th').cloneNode(false);
+      const regencyCell = locationCell.cloneNode(false);
+      regencyHeader.textContent = 'Kabupaten';
+      regencyCell.textContent = regency;
+      regencyRow.append(regencyHeader, regencyCell);
+      locationRow.after(regencyRow);
+    }
+  }
+  const areaRow = administrationTable && [...administrationTable.querySelectorAll('tr')].find(row =>
+    row.querySelector('th')?.textContent.trim() === 'Luas Wilayah'
+  );
+  const areaCell = areaRow?.querySelector('td');
+  if (areaCell) {
+    const areaValue = areaCell.textContent.trim();
+    const squareKilometerValue = areaValue.match(/^([\d.,]+)\s*km(?:²|2)?$/i);
+    if (squareKilometerValue) {
+      const localizedNumber = squareKilometerValue[1].includes(',')
+        ? squareKilometerValue[1].replace(/\./g, '').replace(',', '.')
+        : squareKilometerValue[1].replace(/\.(?=\d{3}(?:\.|$))/g, '');
+      const squareKilometers = Number(localizedNumber);
+      if (Number.isFinite(squareKilometers)) areaCell.textContent = `${Math.round(squareKilometers * 1000000).toLocaleString('id-ID')} m²`;
+    } else {
+      const cleanValue = areaValue.replace(/\s*(?:m²|m2|m)$/i, '').trim();
+      const normalizedValue = cleanValue.includes(',')
+        ? cleanValue.replace(/\./g, '').replace(',', '.')
+        : cleanValue.replace(/\.(?=\d{3}(?:\.|$))/g, '');
+      const squareMeters = Number(normalizedValue);
+      areaCell.textContent = Number.isFinite(squareMeters)
+        ? `${Math.round(squareMeters).toLocaleString('id-ID')} m²`
+        : `${cleanValue} m²`;
+    }
+  }
+  document.querySelectorAll('[data-home-banner-slides]').forEach(slideshow => {
+    const slides = [...slideshow.querySelectorAll('[data-home-banner-slide]')];
+    if (slides.length < 2) return;
+    let activeIndex = 0;
+    window.setInterval(() => {
+      slides[activeIndex].classList.remove('is-active', 'opacity-100');
+      slides[activeIndex].classList.add('opacity-0');
+      activeIndex = (activeIndex + 1) % slides.length;
+      slides[activeIndex].classList.remove('opacity-0');
+      slides[activeIndex].classList.add('is-active', 'opacity-100');
+    }, 5000);
+  });
   const homepage = document.querySelector('main:has(.portal-home)');
   if (homepage) {
     fetch('/api/homepage-sections').then(response => response.ok ? response.json() : []).then(settings => {
@@ -25,6 +185,17 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }).catch(() => {});
   }
+
+  document.querySelectorAll('main article').forEach(article => {
+    const cardLink = article.querySelector(':scope a[href^="/wisata/"], :scope a[href^="/umkm/"], :scope a[href^="/potensi/"]');
+    if (!cardLink) return;
+    article.className = `${article.className || ''} cursor-pointer`.trim();
+    article.addEventListener('click', event => {
+      if (event.target.closest('a, button, input, select, textarea')) return;
+      const href = cardLink.getAttribute('href');
+      if (href) window.location.href = href;
+    });
+  });
 
   const lapakMainImage = document.getElementById('lapak-main-image');
   if (lapakMainImage) {
@@ -53,7 +224,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const photo = galleryPhotos[activeGalleryIndex];
     lightboxImage.src = photo.dataset.galleryImage;
     lightboxImage.alt = photo.dataset.galleryCaption || 'Foto galeri';
-    if (lightboxCaption) lightboxCaption.textContent = photo.dataset.galleryCaption || '';
+    if (lightboxCaption) {
+      const title = photo.dataset.galleryCaption || '';
+      const category = photo.dataset.galleryCategory || '';
+      const date = photo.dataset.galleryDate || '';
+      const description = photo.dataset.galleryDescription || '';
+      lightboxCaption.innerHTML = `<span class="block font-bold text-white">${title}</span><span class="mt-1 block text-xs text-slate-200">${[date, category].filter(Boolean).join(' • ')}</span>${description ? `<span class="mt-1 block text-xs leading-5 text-slate-200">${description}</span>` : ''}`;
+    }
     thumbnailButtons.forEach((button, thumbnailIndex) => {
       const selected = thumbnailIndex === activeGalleryIndex;
       button.classList.toggle('is-active', selected);

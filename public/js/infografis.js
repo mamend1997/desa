@@ -1,3 +1,22 @@
+const horizontalWrapLabels = labels => labels.map(label => {
+  const words = String(label).replace(/\s+/g, ' ').trim().split(' ');
+  if (words.length < 2) return label;
+  const midpoint = Math.ceil(words.length / 2);
+  return [words.slice(0, midpoint).join(' '), words.slice(midpoint).join(' ')];
+});
+
+const splitLongTick = value => {
+  const text = String(value);
+  if (text.length <= 18) return text;
+  const words = text.replace(/\//g, ' / ').replace(/\s+/g, ' ').trim().split(' ');
+  if (words.length < 2) {
+    const splitAt = Math.ceil(text.length / 2);
+    return [text.slice(0, splitAt).trim(), text.slice(splitAt).trim()];
+  }
+  const midpoint = Math.ceil(words.length / 2);
+  return [words.slice(0, midpoint).join(' '), words.slice(midpoint).join(' ')];
+};
+
 const initInfographicCharts = () => {
   const subFilter = document.getElementById('idm-subdimension-filter');
   if (subFilter) {
@@ -121,10 +140,11 @@ const initInfographicCharts = () => {
   const pendidikanCanvas = document.getElementById('pendidikan-chart');
   if (pendidikanCanvas && typeof Chart !== 'undefined') {
     if (Chart.getChart(pendidikanCanvas)) Chart.getChart(pendidikanCanvas).destroy();
+    const pendidikanLabels = ['Tidak/Belum Sekolah','Belum Tamat SD/Sederajat','Tamat SD/Sederajat','SLTP/Sederajat','SLTA/Sederajat','Diploma I/II','Diploma III/Sarjana Muda','Diploma IV/Strata I','Strata II','Strata III'];
     new Chart(pendidikanCanvas, {
       type: 'bar',
       data: {
-        labels: ['Tidak/Belum Sekolah','Belum Tamat SD/Sederajat','Tamat SD/Sederajat','SLTP/Sederajat','SLTA/Sederajat','Diploma I/II','Diploma III/Sarjana Muda','Diploma IV/Strata I','Strata II','Strata III'],
+        labels: pendidikanLabels,
         datasets: [{ label: 'Jumlah', data: [376,119,246,279,470,8,19,83,2], backgroundColor: '#075b45', borderRadius: 3, borderSkipped: false }]
       },
       options: {
@@ -137,7 +157,7 @@ const initInfographicCharts = () => {
         },
         scales: {
           y: { beginAtZero: true, grid: { color: '#e8eeeb' }, ticks: { color: '#64748b', font: { family: 'Arimo' } } },
-          x: { grid: { display: false }, ticks: { color: '#64748b', font: { family: 'Arimo', size: 10 }, maxRotation: 45, minRotation: 45 } }
+          x: { grid: { display: false }, ticks: { color: '#64748b', font: { family: 'Arimo', size: window.innerWidth < 640 ? 8 : 10 }, maxRotation: 0, minRotation: 0, autoSkip: false, crossAlign: 'near', padding: window.innerWidth < 640 ? 8 : 10, callback: (_value, index) => splitLongTick(pendidikanLabels[index]) } }
         }
       },
       plugins: [{
@@ -477,7 +497,16 @@ const initPerkawinanChart = () => {
   new Chart(canvas, {
     type: 'bar',
     data: { labels, datasets: [{ label: 'Jumlah', data: values, backgroundColor: '#075b45', borderRadius: 5, borderSkipped: false }] },
-    options: { responsive: true, maintainAspectRatio: false, animation: { duration: 900, easing: 'easeOutCubic' }, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { color: '#e8eeeb' } }, x: { grid: { display: false }, ticks: { maxRotation: 45, minRotation: 45 } } } },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 900, easing: 'easeOutCubic' },
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { beginAtZero: true, grid: { color: '#e8eeeb' } },
+        x: { grid: { display: false }, ticks: { color: '#64748b', font: { family: 'Arimo', size: window.innerWidth < 640 ? 8 : 10 }, maxRotation: 0, minRotation: 0, autoSkip: false, padding: window.innerWidth < 640 ? 8 : 10, callback: (_value, index) => splitLongTick(labels[index]) } }
+      }
+    },
     plugins: [{ id: 'perkawinanLabels', afterDatasetsDraw(chart) { const ctx = chart.ctx; chart.getDatasetMeta(0).data.forEach((bar,index) => { ctx.save(); ctx.fillStyle='#334155'; ctx.font='600 11px Arimo, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='bottom'; ctx.fillText(String(values[index]), bar.x, bar.y - 6); ctx.restore(); }); } }]
   });
 };
@@ -542,14 +571,14 @@ const initChartViewToggles = () => {
           if (Chart.getChart(canvas)) Chart.getChart(canvas).destroy();
           const labels = ['TIDAK / BELUM SEKOLAH','BELUM TAMAT SD/SEDERAJAT','TAMAT SD/SEDERAJAT','SLTP/SEDERAJAT','SLTA/SEDERAJAT','DIPLOMA I/II','AKADEMI DIPLOMA III/S. MUDA','DIPLOMA IV/STRATA I','STRATA II'];
           const values = [376,119,246,279,470,8,19,83,2];
-          new Chart(canvas, { type: view === 'bar' ? 'bar' : 'pie', data: { labels, datasets: [{ label:'Jumlah', data:values, backgroundColor:['#075b45','#4b947d','#79bdaa','#9ac68a','#f1bd5b','#ef6f73','#5d73d8','#a8b0ba','#c1d9cf'], borderWidth:1 }] }, options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:view==='pie',position:'bottom'}},scales:view==='bar'?{y:{beginAtZero:true},x:{grid:{display:false},ticks:{maxRotation:45,minRotation:45}}}:{}} });
+          new Chart(canvas, { type: view === 'bar' ? 'bar' : 'pie', data: { labels: view === 'bar' ? labels : labels, datasets: [{ label:'Jumlah', data:values, backgroundColor:['#075b45','#4b947d','#79bdaa','#9ac68a','#f1bd5b','#ef6f73','#5d73d8','#a8b0ba','#c1d9cf'], borderWidth:1 }] }, options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:view==='pie',position:'bottom'}},scales:view==='bar'?{y:{beginAtZero:true,grid:{color:'#e8eeeb'}},x:{grid:{display:false},ticks:{color:'#64748b',font:{family:'Arimo',size:window.innerWidth<640?8:10},maxRotation:0,minRotation:0,autoSkip:false,padding:window.innerWidth<640?8:10,callback:(_value,index)=>splitLongTick(labels[index])}}}:{}} });
         } else if (target === 'perkawinan') {
           const canvas = document.getElementById('perkawinan-chart');
           if (!canvas) return;
           if (Chart.getChart(canvas)) Chart.getChart(canvas).destroy();
           const labels = ['Belum Kawin','Kawin','Kawin Tercatat','Cerai Mati','Kawin Tidak Tercatat','Cerai Hidup'];
           const values = [847,514,92,78,46,25];
-          new Chart(canvas, { type: view === 'bar' ? 'bar' : 'pie', data: { labels, datasets: [{ label:'Jumlah', data:values, backgroundColor:['#075b45','#4b947d','#79bdaa','#ef6f73','#f1bd5b','#9ac68a'], borderWidth:1 }] }, options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:view==='pie',position:'bottom'}},scales:view==='bar'?{y:{beginAtZero:true},x:{grid:{display:false},ticks:{maxRotation:45,minRotation:45}}}:{}} });
+          new Chart(canvas, { type: view === 'bar' ? 'bar' : 'pie', data: { labels, datasets: [{ label:'Jumlah', data:values, backgroundColor:['#075b45','#4b947d','#79bdaa','#ef6f73','#f1bd5b','#9ac68a'], borderWidth:1 }] }, options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:view==='pie',position:'bottom'}},scales:view==='bar'?{y:{beginAtZero:true,grid:{color:'#e8eeeb'}},x:{grid:{display:false},ticks:{color:'#64748b',font:{family:'Arimo',size:window.innerWidth<640?8:10},maxRotation:0,minRotation:0,autoSkip:false,padding:window.innerWidth<640?8:10,callback:(_value,index)=>splitLongTick(labels[index])}}}:{}} });
         }
       });
     });

@@ -1,10 +1,23 @@
+<div class="mb-5 border border-slate-200 bg-white p-5">
+  <h2 class="text-lg font-bold text-desa-ink">Banner Beranda</h2>
+  <p class="mt-1 text-sm text-slate-500">Pilih mode slide foto otomatis atau isi URL YouTube sebagai latar beranda.</p>
+  <form class="mt-4 grid gap-4 sm:grid-cols-2" method="post" enctype="multipart/form-data" action="/admin/beranda/banner">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="sm:col-span-2"><p class="text-sm font-bold">Foto slide beranda</p><div id="home-banner-upload-list" class="mt-2 grid gap-3 sm:grid-cols-2"><% for (let index = 0; index < 4; index += 1) { %><label class="block text-sm font-bold text-slate-600">Foto <%= index + 1 %><input class="form-control mt-1 font-normal" type="file" name="banner_images" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"></label><% } %></div><button id="add-home-banner-image" type="button" class="mt-3 rounded border border-desa-blue px-4 py-2 text-sm font-bold text-desa-blue hover:bg-blue-50"><i class="fas fa-plus mr-2" aria-hidden="true"></i>Tambah foto</button></div>
+    <label class="block text-sm font-bold sm:col-span-2">URL YouTube (menggantikan slide foto)<input class="form-control mt-1 font-normal" type="url" name="banner_video" value="<%= homeBanner && homeBanner.video_url ? homeBanner.video_url : '' %>" placeholder="https://youtube.com/watch?v=..."></label>
+    <div class="sm:col-span-2 flex justify-end"><button type="submit" class="rounded bg-desa-green px-4 py-2.5 text-sm font-bold text-white">Simpan Banner Beranda</button></div>
+  </form>
+  <% let existingSlides = []; try { existingSlides = Array.isArray(homeBanner && homeBanner.banner_images) ? homeBanner.banner_images : JSON.parse(homeBanner && homeBanner.banner_images || '[]'); } catch (_error) { existingSlides = homeBanner && homeBanner.file_path ? [homeBanner.file_path] : []; } if (!existingSlides.length && homeBanner && homeBanner.file_path) existingSlides = [homeBanner.file_path]; %>
+  <% if (existingSlides.length) { %><div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4"><% existingSlides.forEach((src, index) => { %><figure class="overflow-hidden rounded-md border border-slate-200"><img class="h-24 w-full object-cover" src="<%= src %>" alt="Slide banner <%= index + 1 %>"></figure><% }) %></div><% } %>
+</div>
 <div class="mb-5">
-  <p class="text-sm text-slate-500">Atur bagian yang tampil di beranda dan urutannya. Nilai lebih kecil tampil lebih dahulu.</p>
+  <p class="text-sm text-slate-500">Atur bagian yang tampil di beranda menggunakan tombol panah untuk mengubah urutan.</p>
 </div>
 <form method="post" action="/admin/beranda" class="space-y-3">
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div id="home-section-list" data-sortable-list class="space-y-3">
   <% homeSections.forEach(section => { %>
-    <article class="flex flex-wrap items-center justify-between gap-4 border border-slate-200 bg-white p-4">
+    <article data-sortable-item class="flex flex-wrap items-center justify-between gap-4 border border-slate-200 bg-white p-4">
       <div>
         <h2 class="font-bold text-desa-ink"><%= section.label %></h2>
         <p class="mt-1 text-xs text-slate-500"><%= section.section_key %></p>
@@ -12,10 +25,25 @@
       <div class="flex flex-wrap items-center gap-4">
         <input type="hidden" name="keys" value="<%= section.section_key %>">
         <label class="flex items-center gap-2 text-sm font-bold"><input type="checkbox" name="enabled" value="<%= section.section_key %>" class="h-4 w-4" <%= section.enabled ? 'checked' : '' %>>Tampilkan</label>
-        <label class="text-xs font-bold text-slate-600">Urutan<input class="form-control mt-1 w-24" type="number" min="1" max="999" name="order_<%= section.section_key %>" value="<%= section.sort_order %>" required></label>
         <% if (section.item_limit > 0) { %><label class="text-xs font-bold text-slate-600">Jumlah tampil<input class="form-control mt-1 w-24" type="number" min="1" max="50" name="limit_<%= section.section_key %>" value="<%= section.item_limit %>" required></label><% } %>
+        <div class="flex items-center gap-1" role="group" aria-label="Urutan bagian <%= section.label %>"><button type="button" data-move="up" class="grid h-9 w-9 place-items-center rounded border border-slate-300 text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40" aria-label="Pindahkan ke atas" title="Pindahkan ke atas"><i class="fas fa-arrow-up" aria-hidden="true"></i></button><button type="button" data-move="down" class="grid h-9 w-9 place-items-center rounded border border-slate-300 text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40" aria-label="Pindahkan ke bawah" title="Pindahkan ke bawah"><i class="fas fa-arrow-down" aria-hidden="true"></i></button></div>
       </div>
     </article>
   <% }) %>
+  </div>
+  <div class="mt-8 border-t border-slate-200 pt-6">
+    <h2 class="text-lg font-bold text-desa-ink">Widget Beranda</h2>
+    <p class="mt-1 text-sm text-slate-500">Atur nama, tampilan, dan posisi pintasan halaman.</p>
+    <div id="home-widget-list" data-sortable-list class="mt-4 space-y-3">
+      <% homeWidgets.forEach(widget => { %>
+        <article data-sortable-item class="grid gap-3 border border-slate-200 bg-white p-4 md:grid-cols-[minmax(0,1fr)_auto_auto] md:items-end">
+          <input type="hidden" name="widget_id" value="<%= widget.id %>">
+          <label class="text-xs font-bold text-slate-600">Nama<input class="form-control mt-1" name="widget_label_<%= widget.id %>" value="<%= widget.label %>" required></label>
+          <label class="flex items-center gap-2 text-sm font-bold md:pb-2"><input type="checkbox" name="widget_enabled" value="<%= widget.id %>" class="h-4 w-4" <%= widget.enabled ? 'checked' : '' %>>Tampilkan</label>
+          <div class="flex items-center gap-1" role="group" aria-label="Urutan widget <%= widget.label %>"><button type="button" data-move="up" class="grid h-9 w-9 place-items-center rounded border border-slate-300 text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40" aria-label="Pindahkan ke atas" title="Pindahkan ke atas"><i class="fas fa-arrow-up" aria-hidden="true"></i></button><button type="button" data-move="down" class="grid h-9 w-9 place-items-center rounded border border-slate-300 text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40" aria-label="Pindahkan ke bawah" title="Pindahkan ke bawah"><i class="fas fa-arrow-down" aria-hidden="true"></i></button></div>
+        </article>
+      <% }) %>
+    </div>
+  </div>
   <button class="inline-flex items-center gap-2 rounded bg-desa-green px-4 py-2.5 text-sm font-bold text-white hover:bg-desa-ink" type="submit"><i class="fas fa-save" aria-hidden="true"></i>Simpan Pengaturan</button>
 </form>

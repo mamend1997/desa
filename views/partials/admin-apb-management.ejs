@@ -1,0 +1,12 @@
+<section class="overflow-hidden rounded-md border border-slate-200 bg-white shadow-sm">
+  <header class="border-b border-slate-200 px-5 py-5"><h2 class="font-bold text-desa-ink">Pengelolaan APB Desa - <%= selectedYear %></h2></header>
+  <form method="get" action="/admin/apb" class="flex flex-wrap items-end gap-3 border-b border-slate-100 p-5">
+    <label class="text-sm font-bold text-slate-600">Tahun<select class="form-control mt-1 min-w-32 font-normal" name="tahun" onchange="this.form.submit()"><% years.forEach(yearOption => { %><option value="<%= yearOption %>" <%= String(yearOption) === String(selectedYear) ? 'selected' : '' %>><%= yearOption %></option><% }) %></select></label>
+  </form>
+  <div class="overflow-x-auto">
+    <table class="w-full min-w-[700px] text-left text-sm">
+      <thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="px-5 py-4">Kategori</th><th class="px-5 py-4">Jumlah item</th><th class="px-5 py-4">Total anggaran</th><th class="px-5 py-4">Realisasi</th><th class="px-5 py-4 text-right">Aksi</th></tr></thead>
+      <tbody class="divide-y divide-slate-100"><% categories.forEach(entry => { %><tr><td class="px-5 py-5 font-bold text-desa-ink"><%= entry.label %></td><td class="px-5 py-5"><%= entry.count %></td><td class="px-5 py-5">Rp <%= Number(entry.budget).toLocaleString('id-ID') %></td><td class="px-5 py-5">Rp <%= Number(entry.realization).toLocaleString('id-ID') %></td><td class="px-5 py-5 text-right"><a class="inline-flex items-center gap-2 rounded border border-desa-blue px-3 py-2 text-sm font-bold text-desa-blue hover:bg-blue-50" href="/admin/apb/<%= entry.slug %>/<%= selectedYear %>"><i class="fas fa-edit" aria-hidden="true"></i>Edit</a></td></tr><% }) %></tbody>
+    </table>
+  </div>
+</section>

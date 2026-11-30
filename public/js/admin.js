@@ -1,6 +1,47 @@
 document.addEventListener('DOMContentLoaded', () => {
   if (window.__adminJsInitialized) return;
   window.__adminJsInitialized = true;
+  document.querySelectorAll('select[name="status"] option[value="published"]').forEach(option => { option.textContent = 'Terbit'; });
+  document.querySelectorAll('main table span.rounded-full').forEach(badge => {
+    const labels = { published: 'Terbit', draft: 'Draf', active: 'Aktif', inactive: 'Nonaktif' };
+    if (labels[badge.textContent.trim()]) badge.textContent = labels[badge.textContent.trim()];
+  });
+  const areaSizeInput = document.querySelector('input[name="area_size"]');
+  const areaSizeLabel = areaSizeInput?.closest('label');
+  if (areaSizeInput && areaSizeLabel && !areaSizeLabel.querySelector('[data-area-size-addon]')) {
+    const areaValue = areaSizeInput.value.trim();
+    const formatAreaValue = value => {
+      const cleanValue = value.replace(/\s*(?:m²|m2|m)$/i, '').trim();
+      const normalizedValue = cleanValue.includes(',')
+        ? cleanValue.replace(/\./g, '').replace(',', '.')
+        : cleanValue.replace(/\.(?=\d{3}(?:\.|$))/g, '');
+      const numberValue = Number(normalizedValue);
+      return Number.isFinite(numberValue) ? Math.round(numberValue).toLocaleString('id-ID') : cleanValue;
+    };
+    const squareKilometerValue = areaValue.match(/^([\d.,]+)\s*km(?:²|2)?$/i);
+    if (squareKilometerValue) {
+      const localizedNumber = squareKilometerValue[1].includes(',')
+        ? squareKilometerValue[1].replace(/\./g, '').replace(',', '.')
+        : squareKilometerValue[1].replace(/\.(?=\d{3}(?:\.|$))/g, '');
+      const squareKilometers = Number(localizedNumber);
+      if (Number.isFinite(squareKilometers)) areaSizeInput.value = Math.round(squareKilometers * 1000000).toLocaleString('id-ID');
+    } else {
+      areaSizeInput.value = formatAreaValue(areaValue);
+    }
+    const group = document.createElement('span');
+    group.dataset.areaSizeAddon = '';
+    group.className = 'mt-1 flex w-full overflow-hidden rounded border border-slate-300 bg-white font-normal';
+    const prefix = document.createElement('span');
+    prefix.className = 'inline-flex shrink-0 items-center border-r border-slate-200 bg-slate-50 px-3 text-xs text-slate-600';
+    prefix.textContent = 'Luas Desa:';
+    const suffix = document.createElement('span');
+    suffix.className = 'inline-flex shrink-0 items-center border-l border-slate-200 bg-slate-50 px-3 text-sm text-slate-600';
+    suffix.textContent = 'm²';
+    areaSizeInput.classList.remove('form-control', 'mt-1', 'font-normal');
+    areaSizeInput.classList.add('min-w-0', 'flex-1', 'border-0', 'rounded-none', 'px-3', 'py-2.5', 'text-sm', 'font-normal', 'focus:outline-none', 'focus:ring-0');
+    areaSizeInput.parentElement.insertBefore(group, areaSizeInput);
+    group.append(prefix, areaSizeInput, suffix);
+  }
   const richTextInput = document.querySelector('[data-rich-editor]');
   const richTextLabel = richTextInput?.closest('label');
   if (richTextLabel) {
@@ -9,6 +50,39 @@ document.addEventListener('DOMContentLoaded', () => {
     while (richTextLabel.firstChild) richTextGroup.appendChild(richTextLabel.firstChild);
     richTextLabel.replaceWith(richTextGroup);
   }
+  document.querySelectorAll('textarea[name="facilities"]').forEach(textarea => {
+    const values = textarea.value.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
+    const fieldWrapper = document.createElement('div');
+    fieldWrapper.className = textarea.closest('label')?.className || 'block text-sm font-bold sm:col-span-2';
+    const label = document.createElement('span');
+    label.className = 'block';
+    label.textContent = 'Fasilitas';
+    const list = document.createElement('div');
+    list.className = 'mt-1 grid gap-2 sm:grid-cols-2';
+    const addFacility = value => {
+      const input = document.createElement('input');
+      const index = list.querySelectorAll('input').length + 1;
+      input.className = 'form-control font-normal';
+      input.type = 'text';
+      input.name = 'facilities';
+      input.maxLength = 500;
+      input.value = value || '';
+      input.placeholder = `Fasilitas ${index}`;
+      input.setAttribute('aria-label', `Fasilitas ${index}`);
+      list.appendChild(input);
+    };
+    for (let index = 0; index < Math.max(4, values.length); index += 1) addFacility(values[index]);
+    const button = document.createElement('button');
+    button.className = 'mt-3 rounded border border-desa-blue px-4 py-2 text-sm font-bold text-desa-blue hover:bg-blue-50';
+    button.type = 'button';
+    button.innerHTML = '<i class="fas fa-plus mr-2" aria-hidden="true"></i>Tambah fasilitas';
+    button.addEventListener('click', () => {
+      addFacility('');
+      list.lastElementChild?.focus();
+    });
+    textarea.closest('label')?.replaceWith(fieldWrapper);
+    fieldWrapper.append(label, list, button);
+  });
   const deleteConfirmation = document.createElement('div');
   deleteConfirmation.className = 'delete-confirmation';
   deleteConfirmation.hidden = true;
@@ -58,6 +132,131 @@ document.addEventListener('DOMContentLoaded', () => {
     requestDeleteConfirmation('Yakin ingin menghapus data ini? Item akan dipindahkan ke Sampah dan masih bisa dipulihkan.')
       .then(confirmed => { if (confirmed) HTMLFormElement.prototype.submit.call(form); });
   });
+  const refreshMoveButtons = list => {
+    const items = [...list.querySelectorAll(':scope > [data-sortable-item]')];
+    items.forEach((item, index) => {
+      const upButton = item.querySelector('[data-move="up"]');
+      const downButton = item.querySelector('[data-move="down"]');
+      if (upButton) upButton.disabled = index === 0;
+      if (downButton) downButton.disabled = index === items.length - 1;
+    });
+  };
+  document.querySelectorAll('[data-edit-submenu]').forEach(button => {
+    button.addEventListener('click', () => {
+      const editor = document.getElementById(`submenu-editor-${button.dataset.editSubmenu}`);
+      if (!editor) return;
+      editor.classList.toggle('hidden');
+      button.setAttribute('aria-expanded', String(!editor.classList.contains('hidden')));
+    });
+  });
+  document.querySelectorAll('[data-add-submenu]').forEach(button => {
+    button.addEventListener('click', () => {
+      const list = document.querySelector(`[data-submenu-list="${button.dataset.addSubmenu}"]`);
+      if (!list) return;
+      const row = document.createElement('div');
+      row.dataset.submenuRow = '';
+      row.className = 'grid gap-2 sm:grid-cols-[1fr_1fr_auto]';
+      row.innerHTML = `<input class="form-control text-sm" name="submenu_label_${button.dataset.addSubmenu}" maxlength="60" placeholder="Nama submenu"><input class="form-control text-sm" name="submenu_href_${button.dataset.addSubmenu}" maxlength="300" placeholder="/contoh-halaman"><button type="button" data-remove-submenu class="grid h-10 w-10 place-items-center rounded border border-red-200 text-red-600 hover:bg-red-50" aria-label="Hapus submenu"><i class="fas fa-trash" aria-hidden="true"></i></button>`;
+      list.appendChild(row);
+    });
+  });
+  document.querySelectorAll('[data-submenu-list]').forEach(list => {
+    list.addEventListener('click', event => {
+      const removeButton = event.target.closest('[data-remove-submenu]');
+      if (removeButton) removeButton.closest('[data-submenu-row]').remove();
+    });
+  });
+  document.querySelectorAll('[data-sortable-list]').forEach(list => {
+    refreshMoveButtons(list);
+    list.addEventListener('click', event => {
+      const button = event.target.closest('button[data-move]');
+      if (!button || !list.contains(button)) return;
+      const item = button.closest('[data-sortable-item]');
+      const sibling = button.dataset.move === 'up' ? item?.previousElementSibling : item?.nextElementSibling;
+      if (!item || !sibling) return;
+      const previousPositions = new Map([...list.children].map(element => [element, element.getBoundingClientRect().top]));
+      if (button.dataset.move === 'up') list.insertBefore(item, sibling);
+      else list.insertBefore(sibling, item);
+      refreshMoveButtons(list);
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      [...list.children].forEach(element => {
+        const offset = previousPositions.get(element) - element.getBoundingClientRect().top;
+        if (offset) element.animate([{ transform: `translateY(${offset}px)` }, { transform: 'translateY(0)' }], { duration: 240, easing: 'ease-out' });
+      });
+    });
+  });
+
+  const themeColorInput = document.getElementById('theme-color-value');
+  const themeShades = document.getElementById('theme-color-shades');
+  const themePresets = [...document.querySelectorAll('.theme-preset')];
+  const mixHex = (first, second, amount) => {
+    const channel = (hex, index) => parseInt(hex.slice(1 + index * 2, 3 + index * 2), 16);
+    const values = [0, 1, 2].map(index => Math.round(channel(first, index) * (1 - amount) + channel(second, index) * amount));
+    return `#${values.map(value => value.toString(16).padStart(2, '0')).join('')}`;
+  };
+  const renderThemeShades = color => {
+    if (!themeShades) return;
+    themeShades.replaceChildren();
+    for (let index = 0; index < 10; index += 1) {
+      const shade = document.createElement('div');
+      const shadeColor = index < 5 ? mixHex(color, '#ffffff', (5 - index) * 0.16) : mixHex(color, '#000000', (index - 4) * 0.13);
+      shade.className = 'grid h-28 min-w-[72px] flex-1 place-items-center border border-slate-200 text-center';
+      shade.style.backgroundColor = shadeColor;
+      shade.style.color = index < 5 ? '#111827' : '#ffffff';
+      shade.innerHTML = `<span class="text-3xl">${index}</span><code class="text-[10px]">${shadeColor}</code>`;
+      themeShades.appendChild(shade);
+    }
+  };
+  if (themeColorInput && themePresets.length) {
+    const selectTheme = button => {
+      themeColorInput.value = button.dataset.themeColor;
+      themePresets.forEach(preset => {
+        const selected = preset === button;
+        preset.setAttribute('aria-pressed', String(selected));
+        preset.classList.toggle('ring-2', selected);
+        preset.classList.toggle('ring-offset-2', selected);
+        preset.classList.toggle('border-slate-900', selected);
+      });
+      renderThemeShades(themeColorInput.value);
+    };
+    themePresets.forEach(button => button.addEventListener('click', () => selectTheme(button)));
+    const activePreset = themePresets.find(button => button.dataset.themeColor.toLowerCase() === themeColorInput.value.toLowerCase()) || themePresets[0];
+    selectTheme(activePreset);
+  }
+
+  const apbItemList = document.getElementById('apb-item-list');
+  const apbItemTemplate = document.getElementById('apb-item-template');
+  document.querySelector('[data-apb-year-select]')?.addEventListener('change', event => {
+    const select = event.currentTarget;
+    window.location.href = `/admin/apb/${select.dataset.category}/${select.value}/${select.dataset.section}`;
+  });
+  document.getElementById('add-apb-item')?.addEventListener('click', () => {
+    const item = apbItemTemplate?.content.firstElementChild.cloneNode(true);
+    if (!item || !apbItemList) return;
+    apbItemList.appendChild(item);
+    item.querySelector('input[name="titles"]')?.focus();
+  });
+  apbItemList?.addEventListener('click', event => {
+    const removeButton = event.target.closest('[data-remove-apb-item]');
+    if (!removeButton) return;
+    const item = removeButton.closest('[data-apb-item]');
+    if (apbItemList.querySelectorAll('[data-apb-item]').length > 1) item?.remove();
+    else item?.querySelectorAll('input').forEach(input => { input.value = ''; });
+  });
+
+  const bannerUploadList = document.getElementById('home-banner-upload-list');
+  const addBannerImageButton = document.getElementById('add-home-banner-image');
+  addBannerImageButton?.addEventListener('click', () => {
+    if (!bannerUploadList) return;
+    const nextNumber = bannerUploadList.querySelectorAll('input[type="file"]').length + 1;
+    if (nextNumber > 18) return;
+    const label = document.createElement('label');
+    label.className = 'block text-sm font-bold text-slate-600';
+    label.innerHTML = `Foto ${nextNumber}<input class="form-control mt-1 font-normal" type="file" name="banner_images" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">`;
+    bannerUploadList.appendChild(label);
+    if (nextNumber === 18) addBannerImageButton.disabled = true;
+  });
+
   const successToast = document.querySelector('#admin-notice.admin-toast');
   if (successToast) {
     window.setTimeout(() => {
@@ -106,7 +305,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const homeSectionsLink = document.createElement('a');
     homeSectionsLink.href = '/admin/beranda';
     homeSectionsLink.className = 'flex items-center gap-3 rounded px-3 py-2.5 text-sm text-slate-600 hover:bg-slate-50';
-    homeSectionsLink.innerHTML = '<i class="fas fa-home w-4" aria-hidden="true"></i>Bagian Beranda';
+    homeSectionsLink.innerHTML = '<i class="fas fa-home w-4" aria-hidden="true"></i>Tampilan Beranda';
     if (window.location.pathname === '/admin/beranda') homeSectionsLink.classList.add('active');
     adminNav.appendChild(homeSectionsLink);
   }
@@ -119,15 +318,48 @@ document.addEventListener('DOMContentLoaded', () => {
     if (window.location.pathname === '/admin/sampah') trashLink.classList.add('active');
     adminNav.appendChild(trashLink);
   }
+  if (adminNav) {
+    [
+      ['/admin/pengaturan/tema-warna', 'Tema Warna', 'fa-palette'],
+      ['/admin/pengaturan/manajemen-menu', 'Manajemen Menu', 'fa-list-ol']
+    ].forEach(([href, label, icon]) => {
+      if (adminNav.querySelector(`a[href="${href}"]`)) return;
+      const link = document.createElement('a');
+      link.href = href;
+      link.className = 'flex items-center gap-3 rounded px-3 py-2.5 text-sm text-slate-600 hover:bg-slate-50';
+      link.innerHTML = `<i class="fas ${icon} w-4" aria-hidden="true"></i>${label}`;
+      if (window.location.pathname === href) link.classList.add('active');
+      adminNav.appendChild(link);
+    });
+    adminNav.querySelector('a[href="/admin/infografis"]')?.remove();
+    [
+      ['/admin/data/kependudukan', 'Kependudukan', 'fa-users'],
+      ['/admin/data/stunting', 'Stunting', 'fa-chart-bar'],
+      ['/admin/data/bansos', 'Bansos', 'fa-box-open'],
+      ['/admin/data/indeks-desa', 'Indeks Desa', 'fa-chart-line'],
+      ['/admin/data/sdgs', 'SDGs', 'fa-list-ol'],
+      ['/admin/potensi', 'Potensi Desa', 'fa-seedling']
+    ].forEach(([href, label, icon]) => {
+      if (adminNav.querySelector(`a[href="${href}"]`)) return;
+      const link = document.createElement('a');
+      link.href = href;
+      link.dataset.dataSectionNav = '';
+      link.className = 'flex items-center gap-3 rounded px-3 py-2.5 text-sm text-slate-600 hover:bg-slate-50';
+      link.innerHTML = `<i class="fas ${icon} w-4" aria-hidden="true"></i>${label}`;
+      if (window.location.pathname === href) link.classList.add('active');
+      adminNav.appendChild(link);
+    });
+  }
   if (adminNav && !adminNav.dataset.grouped) {
     const dashboardLink = adminNav.querySelector('a[href="/admin"]');
     const remainingLinks = [...adminNav.querySelectorAll('a')].filter(link => link !== dashboardLink);
     const groups = [
-      ['Konten & informasi', ['/admin/berita', '/admin/halaman']],
-      ['Profil & pemerintahan', ['/admin/profil', '/admin/sambutan', '/admin/pemerintah']],
+      ['Konten & informasi', ['/admin/berita', '/admin/produk-hukum', '/admin/informasi-publik']],
+      ['Profil & pemerintahan', ['/admin/profil-wilayah', '/admin/profil-visimisi', '/admin/profil-sejarah', '/admin/sambutan', '/admin/pemerintah', '/admin/sotk']],
       ['Tampilan publik', ['/admin/beranda', '/admin/banners', '/admin/galeri']],
-      ['Data & potensi', ['/admin/infografis', '/admin/apb', '/admin/listing', '/admin/potensi', '/admin/wisata']],
+      ['Data Desa', ['/admin/data/kependudukan', '/admin/data/stunting', '/admin/data/bansos', '/admin/data/indeks-desa', '/admin/data/sdgs', '/admin/apb', '/admin/listing', '/admin/pembangunan', '/admin/wisata', '/admin/potensi']],
       ['Layanan warga', ['/admin/pengaduan', '/admin/komentar', '/admin/umkm']],
+      ['Pengaturan', ['/admin/pengaturan/tema-warna', '/admin/pengaturan/manajemen-menu']],
       ['Pemulihan', ['/admin/sampah']]
     ];
     adminNav.replaceChildren();
@@ -135,12 +367,29 @@ document.addEventListener('DOMContentLoaded', () => {
     groups.forEach(([label, paths]) => {
       const links = paths.map(path => remainingLinks.find(link => new URL(link.href).pathname === path)).filter(Boolean);
       if (!links.length) return;
-      const heading = document.createElement('p');
-      heading.className = 'px-3 pb-1 pt-5 text-[10px] font-bold uppercase tracking-widest text-slate-400';
-      heading.textContent = label;
+      const key = `admin-group-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+      const collapsed = localStorage.getItem(key) === 'collapsed';
+      const heading = document.createElement('button');
+      heading.type = 'button';
+      heading.className = 'admin-nav-group mt-3 flex w-full items-center justify-between rounded px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-emerald-100/75 hover:bg-white/5 hover:text-white';
+      heading.setAttribute('aria-expanded', String(!collapsed));
+      heading.innerHTML = `<span>${label}</span><i class="fas fa-chevron-down text-[9px] transition-transform ${collapsed ? '-rotate-90' : ''}" aria-hidden="true"></i>`;
+      const linkGroup = document.createElement('div');
+      linkGroup.className = `admin-nav-group-links ${collapsed ? 'is-collapsed' : ''}`;
+      const linkGroupInner = document.createElement('div');
+      linkGroupInner.className = 'admin-nav-group-inner space-y-1';
+      linkGroup.appendChild(linkGroupInner);
+      heading.addEventListener('click', () => {
+        const isOpen = heading.getAttribute('aria-expanded') === 'true';
+        heading.setAttribute('aria-expanded', String(!isOpen));
+        linkGroup.classList.toggle('is-collapsed', isOpen);
+        heading.querySelector('i')?.classList.toggle('-rotate-90', isOpen);
+        localStorage.setItem(key, isOpen ? 'collapsed' : 'expanded');
+      });
       adminNav.appendChild(heading);
+      adminNav.appendChild(linkGroup);
       links.forEach(link => {
-        adminNav.appendChild(link);
+        linkGroupInner.appendChild(link);
         remainingLinks.splice(remainingLinks.indexOf(link), 1);
       });
     });
@@ -236,6 +485,21 @@ document.addEventListener('DOMContentLoaded', () => {
     }).catch(() => {});
   }
 
+  document.querySelectorAll('input[name="price"], input[name="budget"], input[name="realization"]').forEach(input => {
+    const formatNumber = () => {
+      const numeric = Number(String(input.value).replace(/[^0-9]/g, ''));
+      if (input.value && Number.isFinite(numeric)) input.value = numeric.toLocaleString('id-ID').replace(/,/g, '.');
+    };
+    input.addEventListener('input', () => {
+      if (input.name === 'price') {
+        const digits = String(input.value).replace(/[^0-9]/g, '');
+        input.value = digits ? Number(digits).toLocaleString('id-ID').replace(/,/g, '.') : '';
+      }
+    });
+    input.addEventListener('blur', formatNumber);
+    if (input.value) formatNumber();
+  });
+
   const compressImage = async file => {
     if (!file.type.startsWith('image/') || file.size <= 2 * 1024 * 1024) return file;
     const bitmap = await createImageBitmap(file).catch(() => null);
@@ -277,7 +541,14 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     document.getElementById('editor-font-size')?.addEventListener('change', event => {
       editor.focus();
-      document.execCommand('fontSize', false, event.target.value);
+      const size = String(event.target.value);
+      document.execCommand('styleWithCSS', false, true);
+      document.execCommand('fontSize', false, '7');
+      const fonts = editor.queryElements || editor.querySelectorAll('font[size="7"]');
+      editor.querySelectorAll('font[size="7"]').forEach(font => {
+        font.removeAttribute('size');
+        font.style.fontSize = `${size}px`;
+      });
       syncEditor();
     });
     document.querySelectorAll('[data-editor-command]').forEach(button => {
@@ -410,20 +681,475 @@ document.addEventListener('DOMContentLoaded', () => {
     form.submit();
   });
 
-  const resourceTable = document.querySelector('main table');
+  const imagePreview = document.createElement('div');
+  imagePreview.className = 'fixed inset-0 z-[260] hidden items-center justify-center bg-slate-950/80 p-5';
+  imagePreview.innerHTML = '<button type="button" class="absolute right-5 top-5 grid h-10 w-10 place-items-center rounded-full border border-white/40 bg-slate-900/60 text-white" aria-label="Tutup preview"><i class="fas fa-times"></i></button><img class="max-h-[85vh] max-w-[92vw] rounded-md object-contain shadow-2xl" src="" alt="Preview gambar"><p class="absolute bottom-5 max-w-[90vw] rounded bg-slate-950/70 px-4 py-2 text-center text-sm text-white"></p>';
+  document.body.appendChild(imagePreview);
+  const closeImagePreview = () => { imagePreview.classList.add('hidden'); imagePreview.classList.remove('flex'); document.body.classList.remove('overflow-hidden'); };
+  imagePreview.querySelector('button')?.addEventListener('click', closeImagePreview);
+  imagePreview.addEventListener('click', event => { if (event.target === imagePreview) closeImagePreview(); });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape' && !imagePreview.classList.contains('hidden')) closeImagePreview(); });
+
+  const aparaturBannerModal = document.getElementById('aparatur-banner-modal');
+  const openAparaturBannerModal = () => {
+    if (!aparaturBannerModal) return;
+    aparaturBannerModal.classList.remove('hidden');
+    aparaturBannerModal.classList.add('flex');
+    document.body.classList.add('overflow-hidden');
+  };
+  const closeAparaturBannerModal = () => {
+    if (!aparaturBannerModal) return;
+    aparaturBannerModal.classList.add('hidden');
+    aparaturBannerModal.classList.remove('flex');
+    document.body.classList.remove('overflow-hidden');
+  };
+  document.getElementById('open-aparatur-banner-modal')?.addEventListener('click', openAparaturBannerModal);
+  document.getElementById('close-aparatur-banner-modal')?.addEventListener('click', closeAparaturBannerModal);
+  document.getElementById('cancel-aparatur-banner-modal')?.addEventListener('click', closeAparaturBannerModal);
+  aparaturBannerModal?.addEventListener('click', event => { if (event.target === aparaturBannerModal) closeAparaturBannerModal(); });
+
   const activeResourceLink = document.querySelector('.admin-nav a.active[href^="/admin/"]');
-  if (resourceTable && activeResourceLink) {
-    const resourceType = new URL(activeResourceLink.href).pathname.split('/')[2];
+  const resourcePath = activeResourceLink ? new URL(activeResourceLink.href).pathname.split('/')[2] : '';
+  if (['potensi', 'wisata'].includes(resourcePath)) {
+    const categoryInput = document.querySelector('main form input[name="category"]');
+    const categoryOptions = categoryInput?.list;
+    fetch(`/admin/api/resources/${resourcePath}`).then(response => response.ok ? response.json() : null).then(result => {
+      if (!categoryOptions) return;
+      categoryOptions.replaceChildren();
+      (result?.categories || []).forEach(category => {
+        const option = document.createElement('option');
+        option.value = category.name;
+        categoryOptions.appendChild(option);
+      });
+    }).catch(() => {});
+
+    const coordinateInput = document.querySelector('main form input[name="coordinates"]');
+    if (coordinateInput) {
+      const coordinateLabel = coordinateInput.closest('label');
+      const loadScript = src => new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = src; script.onload = resolve; script.onerror = reject;
+        document.body.appendChild(script);
+      });
+      const addStyle = href => {
+        if (document.querySelector(`link[href="${href}"]`)) return;
+        const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = href; document.head.appendChild(link);
+      };
+      const initializeCoordinatePicker = async () => {
+        try {
+          addStyle('/vendor/leaflet/leaflet.css');
+          addStyle('/css/admin-map-manager.css');
+          if (!window.L) await loadScript('/vendor/leaflet/leaflet.js');
+          const group = document.createElement('section');
+          group.className = 'admin-location-picker sm:col-span-2';
+          group.innerHTML = '<label class="admin-location-picker-toggle"><input type="checkbox" checked data-location-enabled><span>Tentukan Lokasi di Peta</span></label><p class="admin-location-picker-note"><strong>Catatan:</strong> Klik atau geser penanda di peta untuk menentukan lokasi.</p><div class="admin-location-picker-map" data-location-map></div><div class="admin-location-picker-coordinates"><label>lat:<input type="number" step="any" data-location-lat aria-label="Lintang"></label><label>lng:<input type="number" step="any" data-location-lng aria-label="Bujur"></label><label>zoom:<input type="number" min="1" max="20" data-location-zoom aria-label="Zoom peta"></label></div>';
+          coordinateInput.type = 'hidden';
+          coordinateLabel?.classList.add('hidden');
+          coordinateLabel?.parentElement?.insertBefore(group, coordinateLabel);
+          const parseCoordinate = value => {
+            const parts = String(value || '').split(/[\s,]+/).filter(Boolean).map(Number);
+            if (parts.length !== 2 || !parts.every(Number.isFinite) || Math.abs(parts[0]) > 90 || Math.abs(parts[1]) > 180) return null;
+            return parts;
+          };
+          const savedCoordinate = parseCoordinate(coordinateInput.value);
+          const current = savedCoordinate || [-7.327, 108.353];
+          const latInput = group.querySelector('[data-location-lat]');
+          const lngInput = group.querySelector('[data-location-lng]');
+          const zoomInput = group.querySelector('[data-location-zoom]');
+          const enabledInput = group.querySelector('[data-location-enabled]');
+          const map = window.L.map(group.querySelector('[data-location-map]'), { zoomControl: true }).setView(current, 15);
+          window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 20, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+          const marker = window.L.marker(current, { draggable: true }).addTo(map);
+          const syncInputs = latLng => {
+            const latitude = Number(latLng.lat.toFixed(7));
+            const longitude = Number(latLng.lng.toFixed(7));
+            latInput.value = String(latitude); lngInput.value = String(longitude);
+            coordinateInput.value = `${latitude}, ${longitude}`;
+          };
+          const syncFromInputs = () => {
+            const latitude = Number(latInput.value); const longitude = Number(lngInput.value);
+            if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return;
+            marker.setLatLng([latitude, longitude]); map.panTo([latitude, longitude]);
+            coordinateInput.value = `${latitude}, ${longitude}`;
+          };
+          if (savedCoordinate) syncInputs(marker.getLatLng());
+          else { latInput.value = String(current[0]); lngInput.value = String(current[1]); }
+          zoomInput.value = String(map.getZoom());
+          map.on('click', event => { if (enabledInput.checked) { marker.setLatLng(event.latlng); syncInputs(event.latlng); } });
+          marker.on('dragend', () => syncInputs(marker.getLatLng()));
+          latInput.addEventListener('change', syncFromInputs);
+          lngInput.addEventListener('change', syncFromInputs);
+          zoomInput.addEventListener('change', () => {
+            const zoom = Math.max(1, Math.min(20, Number(zoomInput.value) || map.getZoom()));
+            zoomInput.value = String(zoom); map.setZoom(zoom);
+          });
+          map.on('zoomend', () => { zoomInput.value = String(map.getZoom()); });
+          enabledInput.addEventListener('change', () => marker.dragging[enabledInput.checked ? 'enable' : 'disable']());
+          window.setTimeout(() => map.invalidateSize(), 100);
+        } catch (_error) {
+          coordinateInput.type = 'text';
+          coordinateLabel?.classList.remove('hidden');
+        }
+      };
+      initializeCoordinatePicker();
+    }
+  }
+  if (resourcePath === 'potensi') {
+    const resourceHeader = document.querySelector('main > div.mb-5.flex');
+    const actionGroup = resourceHeader?.querySelector(':scope > div');
+    if (resourceHeader && actionGroup && !actionGroup.querySelector('.ubah-page-banner')) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'ubah-page-banner shrink-0 rounded border border-desa-green px-4 py-2.5 text-sm font-bold text-desa-green hover:bg-desa-green hover:text-white';
+      button.dataset.bannerRoute = 'potensi';
+      button.innerHTML = '<i class="fas fa-image mr-2" aria-hidden="true"></i>Ubah Banner';
+      actionGroup.insertBefore(button, actionGroup.querySelector('a[href="/admin/potensi/new"]'));
+    }
+  }
+  if (resourcePath === 'sotk') {
+    const sotkForm = document.querySelector('main form[action^="/admin/sotk/"]');
+    if (sotkForm) {
+      const toolbar = document.createElement('div');
+      toolbar.className = 'mb-5 flex justify-start';
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'ubah-page-banner shrink-0 rounded border border-desa-green px-4 py-2.5 text-sm font-bold text-desa-green hover:bg-desa-green hover:text-white';
+      button.dataset.bannerRoute = 'sotk';
+      button.innerHTML = '<i class="fas fa-image mr-2" aria-hidden="true"></i>Ubah Banner';
+      toolbar.appendChild(button);
+      sotkForm.before(toolbar);
+    }
+  }
+  document.querySelectorAll('.ubah-page-banner').forEach(button => {
+    button.addEventListener('click', () => {
+      const route = button.dataset.bannerRoute || resourcePath;
+      let modal = document.getElementById('page-banner-modal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'page-banner-modal';
+        modal.className = 'fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/50 p-4';
+        modal.innerHTML = `<div class="w-full max-w-lg rounded-md bg-white p-5 shadow-xl"><div class="flex items-center justify-between"><h2 class="text-lg font-bold">Ubah Banner Halaman</h2><button type="button" id="close-page-banner-modal" class="grid h-9 w-9 place-items-center rounded text-slate-500 hover:bg-slate-100" aria-label="Tutup"><i class="fas fa-times"></i></button></div><form class="mt-5 space-y-4" method="post" enctype="multipart/form-data"><input type="hidden" name="_csrf" value="${document.querySelector('input[name="_csrf"]')?.value || ''}"><label class="block text-sm font-bold">Foto banner besar<input class="form-control mt-1 font-normal" type="file" name="banner_image" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" required></label><div class="flex justify-end"><button type="submit" class="rounded bg-desa-red px-4 py-2.5 text-sm font-bold text-white">Simpan Banner</button></div></form></div>`;
+        document.body.appendChild(modal);
+      }
+      const form = modal.querySelector('form');
+      if (form) form.action = `/admin/${route}/banner`;
+      modal.classList.remove('hidden'); modal.classList.add('flex'); document.body.classList.add('overflow-hidden');
+      modal.querySelector('#close-page-banner-modal')?.addEventListener('click', () => { modal.classList.add('hidden'); modal.classList.remove('flex'); document.body.classList.remove('overflow-hidden'); });
+    });
+  });
+  const documentModal = document.getElementById('document-modal');
+  const documentForm = document.getElementById('document-form');
+  const openDocumentModal = () => {
+    if (!documentModal) return;
+    documentModal.classList.remove('hidden');
+    documentModal.classList.add('flex');
+    document.body.classList.add('overflow-hidden');
+  };
+  const closeDocumentModal = () => {
+    if (!documentModal) return;
+    documentModal.classList.add('hidden');
+    documentModal.classList.remove('flex');
+    document.body.classList.remove('overflow-hidden');
+  };
+  document.getElementById('open-document-modal')?.addEventListener('click', () => {
+    if (documentForm) {
+      documentForm.reset();
+      documentForm.action = documentForm.dataset.baseAction || documentForm.action;
+      document.getElementById('document-modal-title').textContent = 'Tambah ' + (document.querySelector('header h1')?.textContent || 'Dokumen');
+      document.getElementById('document-file').required = true;
+    }
+    openDocumentModal();
+  });
+  document.querySelectorAll('.document-edit').forEach(button => {
+    button.addEventListener('click', () => {
+      if (!documentForm) return;
+      const baseAction = documentForm.dataset.baseAction || documentForm.action.replace(/\/\d+$/, '');
+      documentForm.action = `${baseAction}/${button.dataset.id}`;
+      documentForm.elements.title.value = button.dataset.title || '';
+      documentForm.elements.type.value = button.dataset.type || '';
+      documentForm.elements.year.value = button.dataset.year || '';
+      document.getElementById('document-modal-title').textContent = 'Edit Dokumen';
+      document.getElementById('document-file').required = false;
+      openDocumentModal();
+    });
+  });
+  document.getElementById('close-document-modal')?.addEventListener('click', closeDocumentModal);
+  document.getElementById('cancel-document-modal')?.addEventListener('click', closeDocumentModal);
+  documentModal?.addEventListener('click', event => { if (event.target === documentModal) closeDocumentModal(); });
+
+  const selectAllTrash = document.getElementById('select-all-trash');
+  const trashCheckboxes = [...document.querySelectorAll('.trash-checkbox')];
+  selectAllTrash?.addEventListener('change', () => trashCheckboxes.forEach(box => { box.checked = selectAllTrash.checked; }));
+  document.getElementById('delete-selected-trash')?.addEventListener('click', async () => {
+    const selected = trashCheckboxes.filter(box => box.checked);
+    if (!selected.length) return window.alert('Pilih minimal satu item Sampah.');
+    if (!await requestDeleteConfirmation(`Hapus permanen ${selected.length} item terpilih? Tindakan ini tidak dapat dipulihkan.`)) return;
+    const form = document.getElementById('trash-bulk-delete-form');
+    selected.forEach(box => {
+      const input = document.createElement('input'); input.type = 'hidden'; input.name = 'ids'; input.value = box.value; form.appendChild(input);
+    });
+    HTMLFormElement.prototype.submit.call(form);
+  });
+
+  const resourceTable = document.querySelector('main table');
+  const resourceListActiveLink = document.querySelector('.admin-nav a.active[href^="/admin/"]');
+  if (resourceTable && resourceListActiveLink) {
+    const resourceType = new URL(resourceListActiveLink.href).pathname.split('/')[2];
+    if (['produk-hukum', 'informasi-publik'].includes(resourceType)) {
+      return;
+    }
     const tableBody = resourceTable.tBodies[0];
     const resourceRows = [...(tableBody?.rows || [])].filter(row => row.querySelector('a[href*="/edit"]'));
+    if (resourceType === 'listing') {
+      const main = document.querySelector('main');
+      [...(main?.children || [])].filter(child => child.id !== 'admin-notice').forEach(child => child.remove());
+      const mapRoot = document.createElement('section');
+      mapRoot.id = 'admin-map-manager';
+      mapRoot.innerHTML = '<div class="admin-map-loading">Memuat editor peta...</div>';
+      main?.appendChild(mapRoot);
+      const leafletStylesheet = document.createElement('link');
+      leafletStylesheet.rel = 'stylesheet';
+      leafletStylesheet.href = '/vendor/leaflet/leaflet.css';
+      document.head.appendChild(leafletStylesheet);
+      const stylesheet = document.createElement('link');
+      stylesheet.rel = 'stylesheet';
+      stylesheet.href = '/css/admin-map-manager.css';
+      document.head.appendChild(stylesheet);
+      const loadScript = src => new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = src;
+        script.onload = resolve;
+        script.onerror = reject;
+        document.body.appendChild(script);
+      });
+      loadScript('/vendor/leaflet/leaflet.js')
+        .then(() => loadScript('/js/admin-map-manager.js'))
+        .catch(() => { mapRoot.innerHTML = '<p class="admin-map-error">Editor peta gagal dimuat. Muat ulang halaman untuk mencoba kembali.</p>'; });
+      return;
+    }
+    resourceRows.forEach(row => {
+      row.querySelectorAll('img').forEach(image => {
+        image.classList.add('cursor-zoom-in');
+        image.setAttribute('role', 'button');
+        image.setAttribute('tabindex', '0');
+        const openPreview = () => {
+          const previewImage = imagePreview.querySelector('img');
+          const previewCaption = imagePreview.querySelector('p');
+          if (previewImage) { previewImage.src = image.currentSrc || image.src; previewImage.alt = image.alt || 'Preview gambar'; }
+          if (previewCaption) previewCaption.textContent = image.alt || '';
+          imagePreview.classList.remove('hidden');
+          imagePreview.classList.add('flex');
+          document.body.classList.add('overflow-hidden');
+        };
+        image.addEventListener('click', openPreview);
+        image.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') openPreview(); });
+      });
+    });
     if (resourceType && tableBody) {
+      let renderResourceCategoryPanel = () => {};
+      if (['umkm', 'potensi', 'wisata'].includes(resourceType)) {
+        const resourceHeader = document.querySelector('main > div.mb-5.flex');
+        const actionGroup = resourceHeader?.querySelector(':scope > div');
+        if (resourceHeader && actionGroup) {
+          const categoryButton = document.createElement('button');
+          categoryButton.type = 'button';
+          categoryButton.className = 'shrink-0 rounded border border-slate-300 px-3 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50';
+          categoryButton.innerHTML = '<i class="fas fa-tags mr-2" aria-hidden="true"></i>Kategori';
+          categoryButton.setAttribute('aria-expanded', 'false');
+          const addResourceLink = actionGroup.querySelector(`a[href="/admin/${resourceType}/new"]`);
+          actionGroup.insertBefore(categoryButton, addResourceLink || null);
+          const categoryPanel = document.createElement('section');
+          categoryPanel.id = `${resourceType}-category-panel`;
+          categoryPanel.hidden = true;
+          categoryPanel.className = 'mb-5 border border-slate-200 bg-white p-4';
+          const heading = document.createElement('h2');
+          heading.className = 'text-sm font-bold';
+          heading.textContent = `Kategori ${resourceType === 'umkm' ? 'produk UMKM' : resourceType === 'potensi' ? 'Potensi Desa' : 'Wisata Desa'}`;
+          const categoryList = document.createElement('div');
+          categoryList.className = 'mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3';
+          const csrfToken = document.querySelector('input[name="_csrf"]')?.value || '';
+          const addCsrf = form => {
+            const token = document.createElement('input');
+            token.type = 'hidden'; token.name = '_csrf'; token.value = csrfToken;
+            form.appendChild(token);
+          };
+          renderResourceCategoryPanel = categories => {
+            categoryList.replaceChildren();
+            categories.forEach(category => {
+              const row = document.createElement('div');
+              row.className = 'flex min-w-0 items-center gap-1 rounded border border-slate-200 p-1';
+              const editForm = document.createElement('form');
+              editForm.method = 'post'; editForm.action = `/admin/${resourceType}/categories/${category.id}`;
+              editForm.className = 'flex min-w-0 flex-1 items-center gap-1';
+              addCsrf(editForm);
+              const input = document.createElement('input');
+              input.className = 'form-control min-w-0 py-2 text-sm'; input.name = 'name'; input.value = category.name; input.required = true;
+              const save = document.createElement('button');
+              save.type = 'submit'; save.className = 'rounded border border-slate-300 px-2 py-2 text-xs font-bold'; save.textContent = 'Simpan';
+              editForm.append(input, save);
+              const deleteForm = document.createElement('form');
+              deleteForm.method = 'post'; deleteForm.action = `/admin/${resourceType}/categories/${category.id}/delete`;
+              addCsrf(deleteForm);
+              const remove = document.createElement('button');
+              remove.type = 'submit'; remove.className = 'grid h-9 w-9 shrink-0 place-items-center rounded text-red-700 hover:bg-red-50';
+              remove.setAttribute('aria-label', `Hapus kategori ${category.name}`); remove.innerHTML = '<i class="fas fa-trash" aria-hidden="true"></i>';
+              deleteForm.appendChild(remove);
+              row.append(editForm, deleteForm);
+              categoryList.appendChild(row);
+            });
+            const addForm = document.createElement('form');
+            addForm.method = 'post'; addForm.action = `/admin/${resourceType}/categories`; addForm.className = 'mt-3 flex max-w-xl gap-2';
+            addCsrf(addForm);
+            const newCategory = document.createElement('input');
+            newCategory.className = 'form-control'; newCategory.name = 'name'; newCategory.placeholder = 'Kategori baru'; newCategory.required = true;
+            const addButton = document.createElement('button');
+            addButton.type = 'submit'; addButton.className = 'shrink-0 rounded bg-desa-blue px-4 py-2 text-sm font-bold text-white'; addButton.textContent = 'Tambah kategori';
+            addForm.append(newCategory, addButton);
+            categoryPanel.replaceChildren(heading, categoryList, addForm);
+          };
+          categoryButton.addEventListener('click', () => {
+            categoryPanel.hidden = !categoryPanel.hidden;
+            categoryButton.setAttribute('aria-expanded', String(!categoryPanel.hidden));
+          });
+          resourceHeader.insertAdjacentElement('afterend', categoryPanel);
+        }
+      }
       if (resourceType === 'galeri') {
         const orderHeader = [...(resourceTable.tHead?.rows[0]?.cells || [])].find(cell => cell.textContent.trim() === 'Urutan');
         if (orderHeader) orderHeader.textContent = 'Tanggal upload';
       }
+      if (['umkm', 'potensi', 'wisata', 'listing', 'pembangunan'].includes(resourceType)) {
+        const orderHeaderIndex = [...(resourceTable.tHead?.rows[0]?.cells || [])].findIndex(cell => cell.textContent.trim() === 'Urutan');
+        if (orderHeaderIndex >= 0) {
+          resourceTable.tHead.rows[0].cells[orderHeaderIndex].remove();
+          resourceRows.forEach(row => row.cells[orderHeaderIndex]?.remove());
+        }
+      }
+      if (resourceType === 'potensi') {
+        [...tableBody.rows].filter(row => !resourceRows.includes(row)).forEach(row => row.remove());
+        const headerRow = resourceTable.tHead?.rows[0];
+        if (headerRow) {
+          headerRow.replaceChildren();
+          const selectAllHeader = document.createElement('th');
+          selectAllHeader.className = 'w-12 px-4 py-3';
+          selectAllHeader.innerHTML = '<input id="select-all-potensi" type="checkbox" aria-label="Pilih semua potensi">';
+          headerRow.appendChild(selectAllHeader);
+          ['Foto', 'Nama Potensi', 'Kategori', 'Status', 'Aksi'].forEach(label => {
+            const header = document.createElement('th');
+            header.className = label === 'Foto' ? 'w-24 px-4 py-3' : label === 'Aksi' ? 'px-4 py-3 text-right' : 'px-4 py-3';
+            header.textContent = label;
+            headerRow.appendChild(header);
+          });
+        }
+        resourceRows.forEach((row, index) => {
+          const titleCell = row.cells[0];
+          const title = titleCell?.querySelector('p.font-bold')?.textContent.trim() || titleCell?.innerText.trim() || '-';
+          const category = titleCell?.querySelector('p.text-slate-500')?.textContent.trim() || '';
+          const status = row.cells[1]?.innerText.trim() || 'published';
+          const photoNode = row.querySelector('td img') || row.querySelector('td span.grid');
+          row.dataset.potensiCategory = category;
+          row.dataset.potensiStatus = /^draft$/i.test(status) ? 'draft' : 'published';
+          row.dataset.potensiTitle = title;
+          const editLink = row.querySelector('a[href*="/edit"]');
+          const deleteForm = row.querySelector('form[action*="/delete"]');
+          row.replaceChildren();
+          const checkboxCell = document.createElement('td'); checkboxCell.className = 'px-4 py-4'; checkboxCell.innerHTML = `<input class="resource-list-checkbox h-4 w-4" type="checkbox" value="${editLink?.href.match(/\/(\d+)\/edit$/)?.[1] || ''}" aria-label="Pilih ${title}">`;
+          const photoCell = document.createElement('td'); photoCell.className = 'px-4 py-3';
+          if (photoNode) {
+            photoNode.classList.add('h-12', 'w-16', 'rounded', 'object-cover');
+            photoCell.appendChild(photoNode);
+          } else {
+            const placeholder = document.createElement('span');
+            placeholder.className = 'grid h-12 w-16 place-items-center rounded bg-slate-100 text-slate-400';
+            placeholder.innerHTML = '<i class="fas fa-image" aria-hidden="true"></i>';
+            photoCell.appendChild(placeholder);
+          }
+          const nameCell = document.createElement('td'); nameCell.className = 'px-4 py-4 font-bold text-desa-ink'; nameCell.textContent = title;
+          const categoryCell = document.createElement('td'); categoryCell.className = 'px-4 py-4'; categoryCell.textContent = category || '-';
+          const statusCell = document.createElement('td'); statusCell.className = 'px-4 py-4'; statusCell.innerHTML = `<span class="rounded-full ${status === 'Draft' || status === 'draft' ? 'bg-slate-100 text-slate-700' : 'bg-cyan-100 text-cyan-700'} px-2.5 py-1 text-xs">${status === 'Draft' || status === 'draft' ? 'Draf' : 'Terbit'}</span>`;
+          const actionCell = document.createElement('td'); actionCell.className = 'px-4 py-4 text-right';
+          if (editLink) actionCell.appendChild(editLink);
+          if (deleteForm) actionCell.appendChild(deleteForm);
+          row.append(checkboxCell, photoCell, nameCell, categoryCell, statusCell, actionCell);
+        });
+        const filterBar = document.createElement('div');
+        filterBar.className = 'mb-4 flex flex-wrap items-end gap-3 border border-slate-200 bg-white p-4';
+        filterBar.innerHTML = '<label class="min-w-48 flex-1 text-xs font-bold text-slate-600">Cari nama potensi<input class="form-control mt-1 text-sm font-normal" type="search" data-potensi-search placeholder="Nama potensi"></label><label class="min-w-36 text-xs font-bold text-slate-600">Kategori<select class="form-control mt-1 text-sm font-normal" data-potensi-category><option value="">Semua kategori</option></select></label><button class="rounded border border-slate-300 px-3 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50" type="button" data-potensi-reset>Reset filter</button><button class="rounded border border-red-200 px-3 py-2 text-sm font-bold text-red-700 hover:bg-red-50" type="button" data-potensi-delete><i class="fas fa-trash mr-2" aria-hidden="true"></i>Hapus terpilih</button>';
+        const categorySelect = filterBar.querySelector('[data-potensi-category]');
+        const appendPotensiCategory = category => {
+          if (!category || [...categorySelect.options].some(option => option.value === category)) return;
+          const option = document.createElement('option');
+          option.value = category;
+          option.textContent = category;
+          categorySelect.appendChild(option);
+        };
+        [...new Set(resourceRows.map(row => row.dataset.potensiCategory).filter(Boolean))].sort((first, second) => first.localeCompare(second, 'id')).forEach(appendPotensiCategory);
+        const tableShell = resourceTable.parentElement;
+        tableShell.parentElement.insertBefore(filterBar, tableShell);
+        let emptyPotensiRow = null;
+        const filterPotensi = () => {
+          const query = filterBar.querySelector('[data-potensi-search]').value.trim().toLocaleLowerCase('id');
+          const categoryFilter = categorySelect.value;
+          let visibleCount = 0;
+          resourceRows.forEach(row => {
+            const matches = (!query || `${row.dataset.potensiTitle} ${row.dataset.potensiCategory}`.toLocaleLowerCase('id').includes(query))
+              && (!categoryFilter || row.dataset.potensiCategory === categoryFilter);
+            row.hidden = !matches;
+            if (matches) visibleCount += 1;
+          });
+          if (emptyPotensiRow) emptyPotensiRow.remove();
+          if (!visibleCount) {
+            emptyPotensiRow = document.createElement('tr');
+            emptyPotensiRow.innerHTML = '<td class="px-4 py-10 text-center text-slate-500" colspan="6">Tidak ada potensi yang cocok dengan filter.</td>';
+            tableBody.appendChild(emptyPotensiRow);
+          }
+        };
+        filterBar.addEventListener('input', filterPotensi);
+        filterBar.addEventListener('change', filterPotensi);
+        const selectAll = document.getElementById('select-all-potensi');
+        selectAll?.addEventListener('change', () => resourceRows.filter(row => !row.hidden).forEach(row => { const checkbox = row.querySelector('.resource-list-checkbox'); if (checkbox) checkbox.checked = selectAll.checked; }));
+        filterBar.querySelector('[data-potensi-reset]').addEventListener('click', () => {
+          filterBar.querySelector('[data-potensi-search]').value = '';
+          categorySelect.value = '';
+          filterPotensi();
+        });
+        filterBar.querySelector('[data-potensi-delete]').addEventListener('click', async () => {
+          const selected = resourceRows.map(row => row.querySelector('.resource-list-checkbox')).filter(box => box?.checked);
+          if (!selected.length) return window.alert('Pilih minimal satu potensi.');
+          if (!await requestDeleteConfirmation(`Hapus ${selected.length} potensi terpilih? Item bisa dipulihkan dari Sampah.`)) return;
+          const form = document.createElement('form');
+          form.method = 'post'; form.action = '/admin/potensi/bulk-delete';
+          const csrf = document.querySelector('input[name="_csrf"]')?.value || '';
+          form.innerHTML = `<input type="hidden" name="_csrf" value="${csrf}">`;
+          selected.forEach(box => {
+            const input = document.createElement('input'); input.type = 'hidden'; input.name = 'ids'; input.value = box.value; form.appendChild(input);
+          });
+          document.body.appendChild(form);
+          HTMLFormElement.prototype.submit.call(form);
+        });
+        fetch('/admin/api/resources/potensi').then(response => response.ok ? response.json() : null).then(result => {
+          (result?.categories || []).forEach(category => appendPotensiCategory(category.name));
+          renderResourceCategoryPanel(result?.categories || []);
+        }).catch(() => {});
+      }
+      if (['pemerintah', 'listing', 'potensi', 'apb', 'data'].includes(resourceType)
+        || window.location.pathname.startsWith('/admin/data/')) {
+        return;
+      }
       const filterBar = document.createElement('div');
       filterBar.className = 'mb-4 flex flex-wrap items-end gap-3 border border-slate-200 bg-white p-4';
-      filterBar.innerHTML = '<label class="min-w-48 flex-1 text-xs font-bold text-slate-600">Cari konten<input class="form-control mt-1 text-sm font-normal" type="search" data-list-search placeholder="Judul atau isi baris"></label><label class="min-w-36 text-xs font-bold text-slate-600">Status<select class="form-control mt-1 text-sm font-normal" data-list-status><option value="">Semua status</option></select></label><label class="min-w-36 text-xs font-bold text-slate-600">Kategori<select class="form-control mt-1 text-sm font-normal" data-list-category><option value="">Semua kategori</option></select></label><label class="text-xs font-bold text-slate-600">Dari tanggal<input class="form-control mt-1 text-sm font-normal" type="date" data-list-from></label><label class="text-xs font-bold text-slate-600">Sampai tanggal<input class="form-control mt-1 text-sm font-normal" type="date" data-list-to></label><label class="min-w-36 text-xs font-bold text-slate-600">Urutkan<select class="form-control mt-1 text-sm font-normal" data-list-sort><option value="newest">Terbaru</option><option value="oldest">Terlama</option><option value="title">Judul A-Z</option><option value="display">Urutan tampil</option></select></label><button class="rounded border border-slate-300 px-3 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50" type="button" data-list-reset>Reset filter</button>';
+      const simplifiedFilters = ['umkm', 'potensi', 'wisata'].includes(resourceType);
+      if (resourceType === 'pembangunan') {
+        filterBar.innerHTML = '<label class="min-w-48 flex-1 text-xs font-bold text-slate-600">Cari nama kegiatan<input class="form-control mt-1 text-sm font-normal" type="search" data-list-search placeholder="Nama kegiatan"></label><label class="min-w-36 text-xs font-bold text-slate-600">Urutkan<select class="form-control mt-1 text-sm font-normal" data-list-sort><option value="newest">Terbaru</option><option value="oldest">Terlama</option><option value="title">Nama A-Z</option></select></label><button class="rounded border border-slate-300 px-3 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50" type="button" data-list-reset>Reset filter</button>';
+      } else if (['wisata', 'umkm'].includes(resourceType)) {
+        const searchLabel = resourceType === 'wisata' ? 'Cari nama wisata' : 'Cari nama produk';
+        const searchPlaceholder = resourceType === 'wisata' ? 'Nama wisata' : 'Nama produk';
+        filterBar.innerHTML = `<label class="min-w-48 flex-1 text-xs font-bold text-slate-600">${searchLabel}<input class="form-control mt-1 text-sm font-normal" type="search" data-list-search placeholder="${searchPlaceholder}"></label><label class="min-w-36 text-xs font-bold text-slate-600">Kategori<select class="form-control mt-1 text-sm font-normal" data-list-category><option value="">Semua kategori</option></select></label><button class="rounded border border-slate-300 px-3 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50" type="button" data-list-reset>Reset filter</button>`;
+      } else {
+        filterBar.innerHTML = simplifiedFilters
+          ? '<label class="min-w-48 flex-1 text-xs font-bold text-slate-600">Cari konten<input class="form-control mt-1 text-sm font-normal" type="search" data-list-search placeholder="Judul atau isi baris"></label><label class="min-w-36 text-xs font-bold text-slate-600">Status<select class="form-control mt-1 text-sm font-normal" data-list-status><option value="">Semua status</option></select></label><label class="min-w-36 text-xs font-bold text-slate-600">Kategori<select class="form-control mt-1 text-sm font-normal" data-list-category><option value="">Semua kategori</option></select></label><button class="rounded border border-slate-300 px-3 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50" type="button" data-list-reset>Reset filter</button>'
+          : '<label class="min-w-48 flex-1 text-xs font-bold text-slate-600">Cari konten<input class="form-control mt-1 text-sm font-normal" type="search" data-list-search placeholder="Judul atau isi baris"></label><label class="min-w-36 text-xs font-bold text-slate-600">Status<select class="form-control mt-1 text-sm font-normal" data-list-status><option value="">Semua status</option></select></label><label class="min-w-36 text-xs font-bold text-slate-600">Kategori<select class="form-control mt-1 text-sm font-normal" data-list-category><option value="">Semua kategori</option></select></label><label class="text-xs font-bold text-slate-600">Dari tanggal<input class="form-control mt-1 text-sm font-normal" type="date" data-list-from></label><label class="text-xs font-bold text-slate-600">Sampai tanggal<input class="form-control mt-1 text-sm font-normal" type="date" data-list-to></label><label class="min-w-36 text-xs font-bold text-slate-600">Urutkan<select class="form-control mt-1 text-sm font-normal" data-list-sort><option value="newest">Terbaru</option><option value="oldest">Terlama</option><option value="title">Judul A-Z</option><option value="display">Urutan tampil</option></select></label><button class="rounded border border-slate-300 px-3 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50" type="button" data-list-reset>Reset filter</button>';
+      }
       const bulkButton = document.createElement('button');
       bulkButton.type = 'button';
       bulkButton.className = 'rounded border border-red-200 px-3 py-2 text-sm font-bold text-red-700 hover:bg-red-50';
@@ -462,22 +1188,28 @@ document.addEventListener('DOMContentLoaded', () => {
       let emptyRow = null;
       const applyFilters = () => {
         const searchTerm = filterBar.querySelector('[data-list-search]').value.trim().toLocaleLowerCase('id');
-        const status = filterBar.querySelector('[data-list-status]').value;
-        const category = filterBar.querySelector('[data-list-category]').value;
-        const from = filterBar.querySelector('[data-list-from]').value ? Date.parse(`${filterBar.querySelector('[data-list-from]').value}T00:00:00`) : 0;
-        const to = filterBar.querySelector('[data-list-to]').value ? Date.parse(`${filterBar.querySelector('[data-list-to]').value}T23:59:59`) : Number.MAX_SAFE_INTEGER;
+        const statusElement = filterBar.querySelector('[data-list-status]');
+        const categoryElement = filterBar.querySelector('[data-list-category]');
+        const selectedStatus = statusElement?.value || '';
+        const selectedCategory = categoryElement?.value || '';
+        const fromElement = filterBar.querySelector('[data-list-from]');
+        const toElement = filterBar.querySelector('[data-list-to]');
+        const from = fromElement?.value ? Date.parse(`${fromElement.value}T00:00:00`) : 0;
+        const to = toElement?.value ? Date.parse(`${toElement.value}T23:59:59`) : Number.MAX_SAFE_INTEGER;
         let visibleCount = 0;
         resourceRows.forEach(row => {
           const date = Number(row.dataset.listDate || 0);
-          const matches = (!searchTerm || row.innerText.toLocaleLowerCase('id').includes(searchTerm))
-            && (!status || row.dataset.listStatus === status)
-            && (!category || row.dataset.listCategory === category)
+          const searchText = ['pembangunan', 'wisata', 'umkm'].includes(resourceType) ? row.dataset.listTitle || '' : row.innerText;
+          const matches = (!searchTerm || searchText.toLocaleLowerCase('id').includes(searchTerm))
+            && (!selectedStatus || row.dataset.listStatus === selectedStatus)
+            && (!selectedCategory || row.dataset.listCategory === selectedCategory)
             && (!from || !date || date >= from)
             && (to === Number.MAX_SAFE_INTEGER || !date || date <= to);
           row.hidden = !matches;
           if (matches) visibleCount += 1;
         });
-        const sort = filterBar.querySelector('[data-list-sort]').value;
+        const sortElement = filterBar.querySelector('[data-list-sort]');
+        const sort = sortElement?.value || (resourceType === 'pembangunan' ? 'newest' : 'title');
         const sortedRows = [...resourceRows].sort((first, second) => {
           if (sort === 'title') return (first.dataset.listTitle || '').localeCompare(second.dataset.listTitle || '', 'id');
           if (sort === 'display') return Number(first.dataset.listOrder || 0) - Number(second.dataset.listOrder || 0);
@@ -526,6 +1258,66 @@ document.addEventListener('DOMContentLoaded', () => {
 
       fetch(`/admin/api/resources/${encodeURIComponent(resourceType)}`).then(response => response.ok ? response.json() : null).then(result => {
         const itemsById = new Map((result?.items || []).map(item => [String(item.id), item]));
+        if (['pembangunan', 'wisata', 'umkm'].includes(resourceType)) {
+          const headerRow = resourceTable.tHead?.rows[0];
+          const selectAllCell = selectAllBox?.closest('th');
+          const headers = resourceType === 'pembangunan'
+            ? ['Foto', 'Nama kegiatan', 'Sumber dana', 'Anggaran', 'Tahun', 'Progres', 'Status', 'Aksi']
+            : resourceType === 'wisata'
+              ? ['Foto', 'Nama wisata', 'Kategori', 'Status', 'Aksi']
+              : ['Foto', 'Nama produk', 'Kategori', 'Harga', 'Status', 'Aksi'];
+          if (headerRow) {
+            headerRow.replaceChildren();
+            if (selectAllCell) headerRow.appendChild(selectAllCell);
+            headers.forEach((label, index) => {
+              const cell = document.createElement('th');
+              cell.className = `px-4 py-3${label === 'Aksi' ? ' text-right' : ''}`;
+              cell.textContent = label;
+              headerRow.appendChild(cell);
+            });
+          }
+          if (resourceType === 'pembangunan') resourceTable.style.minWidth = '1080px';
+          resourceRows.forEach(row => {
+            const checkboxCell = row.querySelector('.resource-list-checkbox')?.closest('td');
+            const oldCells = [...row.cells];
+            const photoNode = row.querySelector('td img') || row.querySelector('td span.grid');
+            const photoCell = document.createElement('td');
+            photoCell.className = 'px-4 py-4';
+            if (photoNode) photoCell.appendChild(photoNode);
+            const itemId = row.querySelector('.resource-list-checkbox')?.value;
+            const item = itemsById.get(String(itemId)) || {};
+            const titleCell = document.createElement('td');
+            titleCell.className = 'px-4 py-4 font-bold';
+            titleCell.textContent = item.title || '';
+            const statusCell = document.createElement('td');
+            statusCell.className = 'px-4 py-4';
+            const statusBadge = document.createElement('span');
+            statusBadge.className = 'rounded-full bg-slate-100 px-2.5 py-1 text-xs';
+            statusBadge.textContent = { published: 'Terbit', draft: 'Draf' }[item.status] || item.status || 'Terbit';
+            statusCell.appendChild(statusBadge);
+            const actionCell = oldCells[oldCells.length - 1];
+            const cells = [checkboxCell, photoCell, titleCell];
+            const appendCell = (value, className = 'px-4 py-4') => {
+              const cell = document.createElement('td');
+              cell.className = className;
+              cell.textContent = value || '-';
+              cells.push(cell);
+            };
+            if (resourceType === 'pembangunan') {
+              appendCell(item.fund_source);
+              appendCell(item.budget !== '' && item.budget !== null ? `Rp ${Number(item.budget).toLocaleString('id-ID')}` : '-');
+              appendCell(item.year);
+              appendCell(item.progress === '' || item.progress === null ? '-' : `${item.progress}%`);
+              cells.push(statusCell);
+            } else {
+              appendCell(item.category);
+              if (resourceType === 'umkm') appendCell(item.price !== '' && item.price !== null ? `Rp ${Number(item.price).toLocaleString('id-ID')}` : '-');
+              cells.push(statusCell);
+            }
+            if (actionCell) cells.push(actionCell);
+            row.replaceChildren(...cells.filter(Boolean));
+          });
+        }
         resourceRows.forEach(row => {
           const id = row.querySelector('.resource-list-checkbox')?.value;
           const item = itemsById.get(String(id));
@@ -541,7 +1333,7 @@ document.addEventListener('DOMContentLoaded', () => {
             row.cells[3].textContent = uploadDate && !Number.isNaN(uploadDate.getTime())
               ? uploadDate.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-';
           }
-          const statusCell = row.cells[2];
+          const statusCell = ['pembangunan', 'wisata', 'umkm'].includes(resourceType) ? null : row.cells[2];
           if (statusCell) {
             const isPublic = ['published', 'active', ''].includes(item.status || 'published');
             const statusLabel = { published: 'Terbit', draft: 'Draf', active: 'Aktif', inactive: 'Nonaktif' }[item.status] || item.status || 'Terbit';
@@ -567,6 +1359,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         const fillFilter = (selector, values, labelMap = value => value) => {
           const select = filterBar.querySelector(selector);
+          if (!select) return;
           [...new Set(values.filter(Boolean))].sort((first, second) => first.localeCompare(second, 'id')).forEach(value => {
             const option = document.createElement('option');
             option.value = value;
@@ -575,9 +1368,62 @@ document.addEventListener('DOMContentLoaded', () => {
           });
         };
         fillFilter('[data-list-status]', (result?.items || []).map(item => item.status), value => ({ published: 'Terbit', draft: 'Draf', active: 'Aktif', inactive: 'Nonaktif' }[value] || value));
-        fillFilter('[data-list-category]', (result?.items || []).map(item => item.category));
+        const managedCategories = ['umkm', 'potensi', 'wisata'].includes(resourceType) ? (result?.categories || []) : [];
+        const filterCategories = managedCategories.length
+          ? managedCategories.map(category => category.name) : (result?.items || []).map(item => item.category);
+        fillFilter('[data-list-category]', filterCategories);
+        if (['umkm', 'potensi', 'wisata'].includes(resourceType)) renderResourceCategoryPanel(result?.categories || []);
         applyFilters();
       }).catch(() => applyFilters());
+    }
+  }
+
+  if (['pembangunan', 'wisata', 'umkm'].includes(resourcePath)) {
+    const publishForm = [...document.querySelectorAll('main form')].find(form => {
+      const actionPath = new URL(form.action, window.location.origin).pathname;
+      return actionPath === `/admin/${resourcePath}` || new RegExp(`^/admin/${resourcePath}/\\d+$`).test(actionPath);
+    });
+    const statusSelect = publishForm?.querySelector('[name="status"]');
+    statusSelect?.closest('label')?.classList.add('hidden');
+    const saveButton = publishForm?.querySelector('button:not([type]), button[type="submit"]');
+    if (saveButton) {
+      const makeStatusButton = (status, label, icon, className) => {
+        const button = document.createElement('button');
+        button.type = 'submit';
+        button.name = 'submit_status';
+        button.value = status;
+        button.className = className;
+        button.innerHTML = `<i class="fas ${icon} mr-2" aria-hidden="true"></i>${label}`;
+        return button;
+      };
+      saveButton.replaceWith(
+        makeStatusButton('published', 'Terbitkan', 'fa-globe', 'rounded bg-cyan-600 px-5 py-2.5 font-bold text-white hover:bg-cyan-700'),
+        makeStatusButton('draft', 'Simpan sebagai Draf', 'fa-save', 'rounded bg-amber-500 px-5 py-2.5 font-bold text-white hover:bg-amber-600')
+      );
+    }
+  }
+
+  if (resourcePath === 'umkm') {
+    const categoryInput = document.querySelector('main form input[name="category"]');
+    if (categoryInput) {
+      fetch('/admin/api/resources/umkm').then(response => response.ok ? response.json() : null).then(result => {
+        if (!result) return;
+        const select = document.createElement('select');
+        select.className = categoryInput.className;
+        select.name = 'category';
+        select.setAttribute('aria-label', 'Kategori produk UMKM');
+        const categories = [...new Set([...(result.categories || []).map(category => category.name), categoryInput.value].filter(Boolean))];
+        const emptyOption = document.createElement('option');
+        emptyOption.value = ''; emptyOption.textContent = 'Pilih kategori';
+        select.appendChild(emptyOption);
+        categories.forEach(category => {
+          const option = document.createElement('option');
+          option.value = category; option.textContent = category;
+          select.appendChild(option);
+        });
+        select.value = categoryInput.value;
+        categoryInput.replaceWith(select);
+      }).catch(() => {});
     }
   }
 
@@ -643,9 +1489,10 @@ document.addEventListener('DOMContentLoaded', () => {
         previewModal.classList.add('flex');
         document.body.classList.add('overflow-hidden');
       });
-      const publicPreviewButton = previewButton.cloneNode(true);
-      previewButton.replaceWith(publicPreviewButton);
-      publicPreviewButton.addEventListener('click', async () => {
+      /* Public resource preview is intentionally hidden. */
+      previewButton.remove();
+      const publicPreviewButton = null;
+      publicPreviewButton?.addEventListener('click', async () => {
         const previewData = new FormData();
         previewData.append('_csrf', form.querySelector('[name="_csrf"]')?.value || '');
         previewData.append('title', form.querySelector('[name="title"]')?.value || '');
@@ -679,7 +1526,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   const genericResourceForm = document.querySelector('main form[enctype="multipart/form-data"]');
-  if (genericResourceForm && !genericResourceForm.action.includes('/admin/berita')) {
+  if (false && genericResourceForm && !genericResourceForm.action.includes('/admin/berita')) {
     const formPath = new URL(genericResourceForm.action).pathname;
     const resourceType = formPath.split('/')[2];
     const actionRow = genericResourceForm.querySelector('button[type="submit"], button:not([type])')?.parentElement;
@@ -939,5 +1786,37 @@ document.addEventListener('DOMContentLoaded', () => {
       button.disabled = false;
       button.innerHTML = '<i class="fas fa-magic mr-2"></i>Buatkan Artikel';
     }
+  });
+
+  document.querySelectorAll('[data-mission-list]').forEach(container => {
+    const renumber = () => {
+      container.querySelectorAll('[data-mission-item]').forEach((item, index) => {
+        const number = item.querySelector('span');
+        if (number) number.textContent = `${index + 1}.`;
+      });
+    };
+
+    container.addEventListener('click', event => {
+      const removeButton = event.target.closest('.mission-remove');
+      if (removeButton) {
+        const item = removeButton.closest('[data-mission-item]');
+        const items = container.querySelectorAll('[data-mission-item]');
+        if (items.length > 1) item?.remove();
+        else if (item) item.querySelector('input').value = '';
+        renumber();
+        return;
+      }
+
+      const addButton = event.target.closest('.mission-add');
+      if (addButton) {
+        const item = document.createElement('div');
+        item.className = 'mission-field mb-3 flex w-full items-center gap-3';
+        item.dataset.missionItem = '';
+        item.innerHTML = '<span class="grid h-9 w-9 shrink-0 place-items-center rounded bg-blue-50 text-sm font-bold text-desa-blue"></span><input class="form-control min-w-0 flex-1 font-normal" type="text" name="mission" maxlength="1000"><button type="button" class="mission-remove shrink-0 rounded bg-red-500 px-4 py-2.5 text-sm font-bold text-white hover:bg-red-600" title="Hapus misi" aria-label="Hapus misi"><span>Hapus</span></button>';
+        addButton.before(item);
+        renumber();
+        item.querySelector('input')?.focus();
+      }
+    });
   });
 });
