@@ -86,6 +86,9 @@
 .gate-profile-square img[hidden] { display:none; }
 .gate-avatar-fallback { position:absolute; inset:3px; display:none; place-items:center; border-radius:5px; background:#d8eee7; color:#075b45; font-size:14px; font-weight:800; }
 .gate-avatar-fallback.is-visible { display:grid; }
+.module-account-wrap .gate-profile-square { width:44px;height:44px;border-color:#cfe0d9; }
+.module-account-wrap .gate-profile-menu { top:52px; }
+.module-account-wrap .gate-profile-menu form { margin:0; }
 .gate-profile-menu { position:absolute; right:0; top:76px; z-index:30; width:210px; overflow:hidden; border:1px solid #dfe7e3; border-radius:8px; background:#fff; box-shadow:0 16px 40px rgba(25,63,52,.18); }
 .gate-profile-menu button { width:100%; min-height:48px; display:flex; align-items:center; gap:10px; border:0; border-bottom:1px solid #edf1ef; background:#fff; padding:0 14px; color:#334740; font-size:14px; font-weight:700; text-align:left; cursor:pointer; }
 .gate-profile-menu button:last-child { border-bottom:0; }

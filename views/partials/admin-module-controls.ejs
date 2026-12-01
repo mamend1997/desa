@@ -1,9 +1,35 @@
-<% const accountLabel = String(admin?.display_name || admin?.username || 'Admin').trim(); const accountInitials = accountLabel.split(/\s+/).slice(0, 2).map(part => part.charAt(0)).join('').toUpperCase(); %>
-<div class="flex shrink-0 items-center gap-2" aria-label="Kontrol akun">
-  <a class="grid h-10 w-10 place-items-center rounded-md border border-emerald-200 bg-emerald-900 text-white shadow-sm transition hover:bg-emerald-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700" href="/admin/pengaturan" title="Pengaturan" aria-label="Pengaturan"><i class="fas fa-cog" aria-hidden="true"></i></a>
-  <a class="relative grid h-10 w-10 place-items-center overflow-hidden rounded-md border border-slate-200 bg-white p-0.5 shadow-sm transition hover:border-emerald-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700" href="/gate/menu" title="Profil <%= accountLabel %>" aria-label="Menu profil <%= accountLabel %>">
-    <img class="h-full w-full rounded-[4px] object-cover" data-account-avatar src="<%= admin?.avatar_path || '/panyingkiran-logo.png' %>" alt="">
-    <span class="absolute inset-0 hidden items-center justify-center bg-emerald-100 text-xs font-extrabold text-emerald-900" data-avatar-fallback aria-hidden="true"><%= accountInitials || 'AD' %></span>
-  </a>
+<div class="flex shrink-0 items-center gap-2" aria-label="Navigasi akun">
+  <a class="grid h-11 w-11 place-items-center overflow-hidden rounded-md transition hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700" href="/gate/menu" title="Portal Modul" aria-label="Portal Modul"><img class="h-full w-full object-contain" src="/modul-icons/portal-modules.jpg" alt=""></a>
+  <div class="gate-profile-wrap module-account-wrap">
+    <button class="gate-profile-square" type="button" aria-label="Buka menu profil" aria-haspopup="menu" aria-expanded="false" aria-controls="gate-profile-menu">
+      <img data-gate-avatar src="<%= admin?.avatar_path || '/panyingkiran-logo.png' %>" alt="">
+      <span class="gate-avatar-fallback" data-gate-avatar-fallback aria-hidden="true"><%= String(admin?.display_name || admin?.username || 'AD').trim().split(/\s+/).slice(0, 2).map(part => part.charAt(0)).join('').toUpperCase() %></span>
+    </button>
+    <div class="gate-profile-menu" id="gate-profile-menu" role="menu" hidden>
+      <button type="button" role="menuitem" data-open-profile><i class="fas fa-user-pen" aria-hidden="true"></i><span>Edit Profil</span></button>
+      <form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button type="submit" role="menuitem"><i class="fas fa-right-from-bracket" aria-hidden="true"></i><span>Keluar</span></button></form>
+    </div>
+  </div>
 </div>
-<script src="/js/admin-module-profile.js" defer></script>
+<div class="gate-modal" id="gate-profile-modal" role="dialog" aria-modal="true" aria-labelledby="gate-profile-title" hidden>
+  <div class="gate-modal-backdrop" data-close-profile></div>
+  <section class="gate-profile-dialog">
+    <header><div><p>Edit akun</p><h2 id="gate-profile-title">Profil Admin</h2></div><button type="button" class="gate-modal-close" data-close-profile aria-label="Tutup"><i class="fas fa-times" aria-hidden="true"></i></button></header>
+    <form method="post" action="/gate/profile" enctype="multipart/form-data">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="gate-avatar-preview"><img id="gate-avatar-preview" src="<%= admin?.avatar_path || '/panyingkiran-logo.png' %>" alt="Foto profil"><label><i class="fas fa-camera" aria-hidden="true"></i><span>Ubah Foto Profil</span><input id="gate-avatar-input" type="file" name="avatar" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"></label></div>
+      <div class="gate-profile-fields">
+        <label>Nama Akun<input name="display_name" value="<%= admin?.display_name || admin?.username || '' %>" maxlength="160" required></label>
+        <label>Nama Pengguna<input name="username" value="<%= admin?.username || '' %>" maxlength="80" required></label>
+        <label>Email Akun<input name="email" type="email" value="<%= admin?.email || '' %>" maxlength="254" placeholder="nama@simades.go.id"></label>
+        <div class="gate-password-grid">
+          <label>Password Lama<input name="password_old" type="password" autocomplete="current-password"></label>
+          <label>Password Baru<input name="password_new" type="password" minlength="8" autocomplete="new-password"></label>
+          <label>Konfirmasi Password Baru<input name="password_confirm" type="password" minlength="8" autocomplete="new-password"></label>
+        </div>
+      </div>
+      <footer><button type="button" class="gate-modal-cancel" data-close-profile>Batal</button><button type="submit" class="gate-modal-save"><i class="fas fa-save" aria-hidden="true"></i>Simpan Profil</button></footer>
+    </form>
+  </section>
+</div>
+<script src="/js/gate-profile.js" defer></script>

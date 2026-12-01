@@ -2,7 +2,7 @@
 html, body { width: 100%; min-height: 100%; margin: 0; }
 body.sinades-login { font-family: 'DM Sans', 'Segoe UI', sans-serif; background: #fff; color: #111827; }
 .sinades-login-layout { min-height: 100vh; min-height: 100svh; display: grid; grid-template-columns: 50.5% 49.5%; }
-.sinades-login-story { position: relative; height: calc(100vh - 128px); height: calc(100svh - 128px); margin: 64px 0 64px 72px; width: calc(100% - 72px); max-width: 528px; overflow: hidden; border-radius: 38px; background: #087d78 url('/login-assets/village.jpg') center 58% / cover no-repeat; }
+.sinades-login-story { position: relative; height: calc(100vh - 128px); height: calc(100svh - 128px); margin: 64px 0 64px 72px; width: calc(100% - 72px); max-width: 528px; overflow: hidden; border-radius: 38px; background: #087d78 url('/login-assets/login-banner.png') center 58% / cover no-repeat; }
 .sinades-login-overlay { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 132, 73, .78) 0%, rgba(0, 93, 72, .24) 58%, rgba(0, 46, 34, .12) 100%); }
 .sinades-login-story-copy { position: absolute; z-index: 1; top: 80px; left: 64px; right: 44px; color: #fff; }
 .sinades-login-story-copy h1 { margin: 0; font-family: 'Manrope', 'DM Sans', sans-serif; font-size: clamp(34px, 3.2vw, 44px); line-height: 1.08; letter-spacing: -1px; white-space: nowrap; }

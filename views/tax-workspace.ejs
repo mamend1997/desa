@@ -3,14 +3,14 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Perpajakan PBB-P2 | Desa Panyingkiran</title>
 <link rel="icon" type="image/png" href="/panyingkiran-logo.png">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/app.css"><link rel="stylesheet" href="/theme/css/fontawesome-all.min.css"><link rel="stylesheet" href="/css/tax-p2.css">
+<link rel="stylesheet" href="/css/app.css"><link rel="stylesheet" href="/css/modules.css"><link rel="stylesheet" href="/theme/css/fontawesome-all.min.css"><link rel="stylesheet" href="/css/tax-p2.css">
 <% if (activeTab === 'dhkp') { %><link rel="stylesheet" href="/vendor/leaflet/leaflet.css"><% } %>
 </head><body class="tax-workspace">
 <div class="tax-shell">
 <aside class="tax-sidebar"><div class="tax-sidebar-brand"><img src="/panyingkiran-logo.png" alt=""><div><strong>MODUL PBB-P2</strong><span>Desa Panyingkiran</span></div></div>
 <nav class="tax-sidebar-nav" aria-label="Navigasi Perpajakan"><a class="<%= activeTab==='beranda'?'active':'' %>" href="/admin/perpajakan?tab=beranda"><i class="fas fa-house"></i>Beranda</a><a class="<%= activeTab==='dhkp'?'active':'' %>" href="/admin/perpajakan?tab=dhkp"><i class="fas fa-book"></i>DHKP (Buku Induk)</a><a class="<%= activeTab==='sppt'?'active':'' %>" href="/admin/perpajakan?tab=sppt"><i class="fas fa-file-invoice-dollar"></i>SPPT (Penerimaan)</a><a class="<%= activeTab==='weekly'?'active':'' %>" href="/admin/perpajakan?tab=weekly"><i class="fas fa-calendar-week"></i>Laporan Mingguan</a><a class="<%= activeTab==='settings'?'active':'' %>" href="/admin/perpajakan?tab=settings"><i class="fas fa-gear"></i>Pengaturan Pajak</a></nav>
 <div class="tax-sidebar-footer"><a href="/gate/menu"><i class="fas fa-grid-2"></i>Portal Modul</a></div></aside>
-<main class="tax-main"><header class="tax-topbar"><h1>Pajak Bumi dan Bangunan-P2</h1><div class="tax-topbar-actions"><a class="tax-icon-button" href="/admin/perpajakan?tab=<%= activeTab %>" title="Refresh"><i class="fas fa-rotate"></i></a><%- include('partials/admin-module-controls', { admin }) %></div></header>
+<main class="tax-main"><header class="tax-topbar"><h1>Pajak Bumi dan Bangunan-P2</h1><div class="tax-topbar-actions"><%- include('partials/admin-module-controls', { admin }) %></div></header>
 <div class="tax-content">
 <% if (notice) { %><p class="tax-notice"><%= notice %></p><% } %>
 <% if (activeTab === 'beranda') { %>

@@ -118,6 +118,9 @@ async function run() {
   response = await fetch(`${base}/admin`, { redirect: 'manual' });
   assert.equal(response.status, 200);
   assert.match(html = await response.text(), /Selamat Datang|nama@siniades\.go\.id|Kata Sandi/);
+  assert.match(html, /admin-login\.css/);
+  response = await fetch(`${base}/login-assets/login-banner.png`);
+  assert.equal(response.status, 200);
   response = await fetch(`${base}/gate/menu`, { redirect: 'manual' });
   assert.equal(response.status, 302);
   assert.match(response.headers.get('location'), /\/admin\?returnTo=/);
@@ -190,10 +193,25 @@ async function run() {
   for (const route of ['/administrasi', '/admin/dashboard', '/admin/pelayanan', '/admin/perpajakan', '/admin/bansos', '/admin/resepsionis', '/admin/pengaturan']) {
     response = await fetch(`${base}${route}`, { headers: { cookie } });
     html = await response.text();
-    assert.match(html, /href="\/admin\/pengaturan"[^>]*aria-label="Pengaturan"/, `${route} should show settings control`);
-    assert.match(html, /data-account-avatar/, `${route} should show the profile control`);
+    assert.match(html, /href="\/gate\/menu"[^>]*aria-label="Portal Modul"/, `${route} should show the module portal control`);
+    assert.match(html, /class="gate-profile-square"[^>]*aria-label="Buka menu profil"/, `${route} should show the profile control`);
+    assert.match(html, /id="gate-profile-menu"/);
+    assert.match(html, /data-open-profile/);
+    assert.match(html, /id="gate-profile-modal"/);
+    assert.match(html, /action="\/admin\/logout"/);
+    assert.match(html, /src="\/modul-icons\/portal-modules\.jpg"/);
+    assert.match(html, /data-gate-avatar/);
     assert.doesNotMatch(html, /aria-label="Navigasi sistem"/, `${route} should not show the old global module-link row`);
   }
+  response = await fetch(`${base}/admin/perpajakan`, { headers: { cookie } });
+  html = await response.text();
+  assert.doesNotMatch(html, /title="Refresh"/);
+  response = await fetch(`${base}/administrasi`, { headers: { cookie } });
+  html = await response.text();
+  assert.doesNotMatch(html, /Ringkasan buku dan data kependudukan terkini\./);
+  assert.match(html, /Administrasi Umum/);
+  response = await fetch(`${base}/modul-icons/portal-modules.jpg`);
+  assert.equal(response.status, 200, 'the Portal Modul icon should load');
   response = await fetch(`${base}/admin/pengaturan?tab=roles`, { headers: { cookie } });
   html = await response.text();
   assert.equal(response.status, 200);

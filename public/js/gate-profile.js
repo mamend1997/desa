@@ -19,6 +19,11 @@ function setModal(modal, open) {
   document.body.style.overflow = open ? 'hidden' : '';
 }
 
+if (new URLSearchParams(window.location.search).get('profile') === 'edit') {
+  setModal(profileModal, true);
+  window.history.replaceState({}, '', window.location.pathname);
+}
+
 profileButton?.addEventListener('click', event => {
   event.stopPropagation();
   const open = profileMenu?.hidden;
