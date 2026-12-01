@@ -3,6 +3,13 @@ const passwordToggle = document.querySelector('.sinades-password-toggle');
 const passwordIcon = document.querySelector('.sinades-password-icon');
 const openEyeIcon = document.querySelector('.sinades-password-eye-open');
 
+const loginSuccess = document.querySelector('[data-login-success]');
+if (loginSuccess) {
+  const destination = loginSuccess.dataset.redirectTo || '/gate/menu';
+  const redirectDelay = Number(loginSuccess.dataset.redirectDelay || 2000);
+  window.setTimeout(() => window.location.replace(destination), redirectDelay);
+}
+
 passwordToggle?.addEventListener('click', () => {
   if (!passwordInput) return;
   const showPassword = passwordInput.type === 'password';

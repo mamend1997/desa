@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#087d78">
+  <title>Login Berhasil | Desa Panyingkiran</title>
+  <link rel="icon" type="image/png" href="/panyingkiran-logo.png">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/theme/css/fontawesome-all.min.css">
+  <link rel="stylesheet" href="/css/admin-login.css">
+</head>
+<body class="sinades-login-success">
+  <main class="sinades-login-success-card" role="status" aria-live="polite" data-login-success data-redirect-delay="2000" data-redirect-to="<%= redirectTo %>">
+    <div class="sinades-login-success-icon"><i class="fas fa-check" aria-hidden="true"></i></div>
+    <h1>Login berhasil</h1>
+    <p>Selamat datang, <strong><%= admin.display_name || admin.username %></strong>. Anda akan diarahkan ke modul.</p>
+    <div class="sinades-login-progress" aria-hidden="true"><span></span></div>
+  </main>
+  <script src="/js/admin-login.js" defer></script>
+</body>
+</html>

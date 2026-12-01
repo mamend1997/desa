@@ -1,0 +1,83 @@
+.tax-page-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.tax-page-heading h2 {
+  margin: 0;
+  color: #173a30;
+  font-size: 25px;
+  font-weight: 750;
+  letter-spacing: 0;
+}
+.tax-deadline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  border: 1px solid #f1e4c8;
+  border-left: 3px solid #e8a82e;
+  border-radius: 8px;
+  background: #fffaf0;
+  padding: 9px 12px;
+  color: #755a21;
+  font-size: 12px;
+}
+.tax-deadline > i { color: #cf8b12; font-size: 15px; }
+.tax-deadline > span { display: grid; gap: 2px; }
+.tax-deadline strong { color: #59451d; }
+.tax-stat-grid { gap: 14px; margin-bottom: 18px; }
+.tax-stat {
+  min-height: 126px;
+  border: 1px solid #e1eae6;
+  border-top: 3px solid #13836d;
+  border-radius: 10px;
+  background: #fff;
+  padding: 15px 16px;
+  box-shadow: 0 3px 12px rgba(18, 68, 51, .045);
+  transition: box-shadow .18s ease, transform .18s ease;
+}
+.tax-stat:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(18, 68, 51, .09); }
+.tax-stat-heading { display: flex; align-items: center; gap: 10px; }
+.tax-stat-heading > span:last-child { color: #66776f; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.tax-stat-icon { width: 34px; height: 34px; display: grid; flex: 0 0 auto; place-items: center; border-radius: 9px; font-size: 14px; }
+.tax-stat-icon-green { background: #e8f5ee; color: #188253; }
+.tax-stat-icon-blue { background: #eaf2fb; color: #3472a5; }
+.tax-stat-icon-teal { background: #e7f5f4; color: #16877c; }
+.tax-stat-icon-amber { background: #fff4df; color: #bc7c13; }
+.tax-stat strong { margin-top: 12px; color: #173a30; font-size: 21px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.tax-achievement-panel { overflow: hidden; border-color: #e0e9e5; border-radius: 10px; box-shadow: 0 4px 16px rgba(18, 68, 51, .045); }
+.tax-achievement-panel .tax-panel-header { min-height: 66px; padding: 12px 16px; }
+.tax-achievement-panel .tax-panel-header h3 { margin: 0; color: #173a30; font-size: 16px; font-weight: 750; }
+.tax-achievement-panel .tax-kicker { margin: 0 0 3px; }
+.tax-achievement-panel .tax-table { min-width: 760px; }
+.tax-achievement-panel .tax-table th { background: #f5f8f6; }
+.tax-achievement-panel .tax-table td { color: #485c53; }
+.tax-achievement-panel .tax-table td strong { color: #203d32; }
+.tax-progress-cell { min-width: 126px; display: grid; grid-template-columns: 39px minmax(0, 1fr); align-items: center; gap: 8px; color: #36594a; font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.tax-progress-track { height: 6px; overflow: hidden; border-radius: 999px; background: #e9f0ed; }
+.tax-progress-track > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #1a9a69, #53bd87); }
+.tax-total-row td { border-top: 1px solid #dce8e2; background: #f1f7f4; color: #173a30 !important; font-weight: 800; }
+.tax-empty-state { display: grid; justify-items: center; padding: 34px 20px 38px; text-align: center; }
+.tax-empty-icon { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 14px; background: #e8f5ee; color: #17815b; font-size: 20px; }
+.tax-empty-state h4 { margin: 13px 0 0; color: #244638; font-size: 15px; font-weight: 800; }
+.tax-empty-state p { max-width: 430px; margin: 6px 0 0; color: #687970; font-size: 12px; line-height: 1.55; }
+.tax-empty-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin-top: 17px; }
+.tax-empty-actions .tax-button { min-height: 38px; border-radius: 7px; }
+.tax-empty-secondary { color: #13765e; font-size: 12px; font-weight: 800; text-decoration: none; }
+.tax-empty-secondary:hover { text-decoration: underline; }
+.tax-sidebar-nav a { grid-template-columns: 18px minmax(0, 1fr); }
+.tax-sidebar-nav a i { width: 18px; display: inline-grid; place-items: center; }
+
+@media (max-width: 900px) {
+  .tax-page-heading { align-items: flex-start; }
+  .tax-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 620px) {
+  .tax-page-heading { flex-direction: column; }
+  .tax-deadline { width: 100%; }
+  .tax-stat-grid { grid-template-columns: 1fr; gap: 10px; }
+  .tax-stat { min-height: 105px; }
+}

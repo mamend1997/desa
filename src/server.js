@@ -2957,6 +2957,10 @@ app.get('/login', (req, res) => {
   res.redirect(`/admin?returnTo=${encodeURIComponent(requested ? safeReturnTo(requested, '/gate/menu') : '/gate/menu')}`);
 });
 app.get('/admin/login', (req, res) => res.redirect(`/admin?returnTo=${encodeURIComponent(safeReturnTo(req.query.returnTo, '/gate/menu'))}`));
+app.get('/login/success', requireAdmin, (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.render('admin-login-success', { pageTitle: 'Login Berhasil', redirectTo: safeReturnTo(req.query.returnTo, '/gate/menu') });
+});
 app.get('/admin/lupa-kata-sandi', (req, res) => res.render('admin-login', { pageTitle: 'Masuk', error: 'Fitur pemulihan kata sandi akan dikelola oleh administrator sistem.', loginReturnTo: '/gate/menu', csrfToken: res.locals.csrfToken }));
 async function authenticateAdmin(req, res, next) {
   try {
@@ -2976,7 +2980,8 @@ async function authenticateAdmin(req, res, next) {
       req.session.cookie.maxAge = sessionMaxAge;
       req.session.save(saveError => {
         if (saveError) return next(saveError);
-        res.redirect(safeReturnTo(req.body.returnTo, '/gate/menu'));
+        const destination = safeReturnTo(req.body.returnTo, '/gate/menu');
+        res.redirect(`/login/success?returnTo=${encodeURIComponent(destination)}`);
       });
     });
   } catch (error) { next(error); }

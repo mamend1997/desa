@@ -143,9 +143,19 @@ async function run() {
     body: new URLSearchParams({ _csrf: csrfToken(html), username: 'admin', password: 'barowa123' })
   });
   assert.equal(response.status, 302);
-  assert.equal(response.headers.get('location'), '/gate/menu');
+  assert.equal(response.headers.get('location'), '/login/success?returnTo=%2Fgate%2Fmenu');
   cookie = sessionCookie(response);
   assert.ok(cookie, 'login should issue an authenticated session cookie');
+  response = await fetch(`${base}/login/success?returnTo=%2Fgate%2Fmenu`, { headers: { cookie, redirect: 'manual' } });
+  html = await response.text();
+  assert.equal(response.status, 200);
+  assert.match(html, /Login berhasil/);
+  assert.match(html, /data-redirect-delay="2000"/);
+  assert.match(html, /data-redirect-to="\/gate\/menu"/);
+  assert.doesNotMatch(html, /Akses terverifikasi|data-login-countdown|Melanjutkan dalam beberapa detik/);
+  response = await fetch(`${base}/login/success?returnTo=https%3A%2F%2Fexample.com`, { headers: { cookie } });
+  html = await response.text();
+  assert.match(html, /data-redirect-to="\/gate\/menu"/);
   console.log('PASS admin login and session cookie');
 
   response = await fetch(`${base}/gate/menu`, { headers: { cookie } });
@@ -193,25 +203,61 @@ async function run() {
   for (const route of ['/administrasi', '/admin/dashboard', '/admin/pelayanan', '/admin/perpajakan', '/admin/bansos', '/admin/resepsionis', '/admin/pengaturan']) {
     response = await fetch(`${base}${route}`, { headers: { cookie } });
     html = await response.text();
+    assert.match(html, /class="admin-module-header"/, `${route} should use the shared module header`);
+    assert.match(html, /DESA PANYINGKIRAN/);
     assert.match(html, /href="\/gate\/menu"[^>]*aria-label="Portal Modul"/, `${route} should show the module portal control`);
     assert.match(html, /class="gate-profile-square"[^>]*aria-label="Buka menu profil"/, `${route} should show the profile control`);
     assert.match(html, /id="gate-profile-menu"/);
     assert.match(html, /data-open-profile/);
     assert.match(html, /id="gate-profile-modal"/);
     assert.match(html, /action="\/admin\/logout"/);
-    assert.match(html, /src="\/modul-icons\/portal-modules\.jpg"/);
+    assert.match(html, /class="admin-module-portal"/);
+    assert.match(html, /fa-th-large/);
     assert.match(html, /data-gate-avatar/);
     assert.doesNotMatch(html, /aria-label="Navigasi sistem"/, `${route} should not show the old global module-link row`);
   }
   response = await fetch(`${base}/admin/perpajakan`, { headers: { cookie } });
   html = await response.text();
   assert.doesNotMatch(html, /title="Refresh"/);
+  response = await fetch(`${base}/admin/perpajakan?tab=dhkp`, { headers: { cookie } });
+  html = await response.text();
+  const staleTaxIds = (html.match(/<tr\b[\s\S]*?<\/tr>/g) || [])
+    .filter(row => row.includes('Smoke Tax Dashboard'))
+    .map(row => row.match(/action="\/admin\/perpajakan\/(\d+)\/archive/)?.[1])
+    .filter(Boolean);
+  for (const staleTaxId of staleTaxIds) {
+    response = await fetch(`${base}/admin/perpajakan/${staleTaxId}/archive`, {
+      method: 'POST', redirect: 'manual', headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ _csrf: token })
+    });
+    assert.equal(response.status, 302);
+  }
+  response = await fetch(`${base}/admin/perpajakan?tab=beranda`, { headers: { cookie } });
+  html = await response.text();
+  assert.match(html, /tax-empty-state/);
+  const taxTestNop = `9${String(Date.now()).slice(-15)}`;
+  const taxTestYear = String(new Date().getFullYear());
+  response = await fetch(`${base}/admin/perpajakan/dhkp/save`, {
+    method: 'POST', redirect: 'manual', headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ _csrf: token, nop: taxTestNop, nama_wajib_pajak: 'Smoke Tax Dashboard', buku: 'Buku 1', dusun: 'Dusun Smoke', nomor_blok: 'SMOKE', tahun: taxTestYear, luas_bumi: '100', luas_bangunan: '0', njop_bumi: '100000', njop_bangunan: '0', njop_tidak_kena_pajak: '0', njkp_percent: '20', faktor_pengurang: '0', dibayar_tanpa_denda: '25' })
+  });
+  assert.equal(response.status, 302);
+  response = await fetch(`${base}/admin/perpajakan?tab=beranda&year=${taxTestYear}`, { headers: { cookie } });
+  html = await response.text();
+  assert.match(html, /tax-progress-track/);
+  assert.match(html, /tax-total-row/);
+  assert.match(html, /Dusun Smoke/);
+  response = await fetch(`${base}/admin/perpajakan?tab=dhkp&year=${taxTestYear}`, { headers: { cookie } });
+  html = await response.text();
+  const taxRecordId = html.match(new RegExp(`${taxTestNop}[\\s\\S]*?action="/admin/perpajakan/(\\d+)/archive`))?.[1];
+  assert.ok(taxRecordId, 'temporary DHKP record should be listed for cleanup');
+  response = await fetch(`${base}/admin/perpajakan/${taxRecordId}/archive`, {
+    method: 'POST', redirect: 'manual', headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ _csrf: token })
+  });
+  assert.equal(response.status, 302);
   response = await fetch(`${base}/administrasi`, { headers: { cookie } });
   html = await response.text();
   assert.doesNotMatch(html, /Ringkasan buku dan data kependudukan terkini\./);
   assert.match(html, /Administrasi Umum/);
-  response = await fetch(`${base}/modul-icons/portal-modules.jpg`);
-  assert.equal(response.status, 200, 'the Portal Modul icon should load');
   response = await fetch(`${base}/admin/pengaturan?tab=roles`, { headers: { cookie } });
   html = await response.text();
   assert.equal(response.status, 200);
