@@ -180,11 +180,17 @@ async function run() {
   assert.match(html, /Akses cepat/);
   assert.match(html, /Dashboard/);
   const token = csrfToken(html);
-  const adminRoutes = ['/gate/menu', '/administrasi', '/admin/pelayanan', '/admin/beranda', '/admin/pengaduan', '/admin/sampah', '/admin/pengaturan/manajemen-halaman', '/admin/pengaturan/manajemen-halaman/editor/bawaan/ppid', ...['sambutan', 'profil', 'pemerintah', 'berita', 'potensi', 'wisata', 'galeri', 'umkm', 'apb', 'listing', 'infografis'].flatMap(type => [`/admin/${type}`, `/admin/${type}/new`])];
+  const adminRoutes = ['/gate/menu', '/admin/pengaturan', '/admin/pengaturan?tab=roles', '/administrasi', '/admin/pelayanan', '/admin/beranda', '/admin/pengaduan', '/admin/sampah', '/admin/pengaturan/manajemen-halaman', '/admin/pengaturan/manajemen-halaman/editor/bawaan/ppid', ...['sambutan', 'profil', 'pemerintah', 'berita', 'potensi', 'wisata', 'galeri', 'umkm', 'apb', 'listing', 'infografis'].flatMap(type => [`/admin/${type}`, `/admin/${type}/new`])];
   for (const route of adminRoutes) {
     response = await fetch(`${base}${route}`, { headers: { cookie } });
     assert.equal(response.status, 200, `admin route ${route} should render`);
   }
+  response = await fetch(`${base}/admin/pengaturan?tab=roles`, { headers: { cookie } });
+  html = await response.text();
+  assert.equal(response.status, 200);
+  assert.match(html, /Manajemen Role/);
+  assert.match(html, /Simpan Hak Akses/);
+  assert.match(html, /Administrasi Desa/);
   console.log('PASS admin modules and create forms render');
 
   const uniqueSuffix = String(Date.now()).slice(-8);

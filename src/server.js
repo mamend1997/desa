@@ -489,6 +489,12 @@ async function initDb() {
   if (!await db.schema.hasColumn('admins', 'updated_at')) {
     await db.schema.alterTable('admins', table => table.timestamp('updated_at').nullable());
   }
+  if (!await db.schema.hasColumn('admins', 'is_active')) {
+    await db.schema.alterTable('admins', table => table.boolean('is_active').notNullable().defaultTo(true));
+  }
+  if (!await db.schema.hasColumn('admins', 'deleted_at')) {
+    await db.schema.alterTable('admins', table => table.timestamp('deleted_at').nullable());
+  }
   for (const [column, length] of [['display_name', 160], ['email', 254], ['avatar_path', 255]]) {
     if (!await db.schema.hasColumn('admins', column)) {
       await db.schema.alterTable('admins', table => table.string(column, length).nullable());
@@ -498,6 +504,15 @@ async function initDb() {
     await db.schema.createTable('admin_roles', table => {
       table.string('role_key', 40).primary(); table.string('label', 100).notNullable();
       table.text('permissions').notNullable(); table.timestamp('updated_at').defaultTo(db.fn.now());
+    });
+  }
+  if (!await db.schema.hasTable('role_permissions')) {
+    await db.schema.createTable('role_permissions', table => {
+      table.increments('id').primary(); table.string('role_key', 40).notNullable().index();
+      table.string('module_key', 60).notNullable(); table.boolean('enabled').notNullable().defaultTo(false);
+      table.boolean('can_view').notNullable().defaultTo(false); table.boolean('can_edit').notNullable().defaultTo(false);
+      table.boolean('can_delete').notNullable().defaultTo(false); table.timestamp('updated_at').defaultTo(db.fn.now());
+      table.unique(['role_key', 'module_key']);
     });
   }
   await db('admin_roles').insert([
@@ -1134,10 +1149,18 @@ function requireAdmin(req, res, next) {
   next();
 }
 function requirePermission(permission) {
-  return (req, res, next) => {
+  return async (req, res, next) => {
     if (!req.session.admin) {
       if (wantsJson(req)) return res.status(401).json({ authenticated: false, error: 'Sesi login tidak aktif.' });
       return res.redirect(`/admin?returnTo=${encodeURIComponent(safeReturnTo(req.originalUrl, '/gate/menu'))}`);
+    }
+    if (req.session.admin.role_key === 'superadmin') return next();
+    const [moduleKey, action = 'view'] = String(permission).split('.');
+    const rolePermission = await db('role_permissions').where({ role_key: req.session.admin.role_key, module_key: moduleKey }).first();
+    if (rolePermission) {
+      const allowed = rolePermission.enabled && (action === 'view' ? rolePermission.can_view : action === 'edit' || action === 'write' ? rolePermission.can_edit : action === 'delete' ? rolePermission.can_delete : false);
+      if (allowed) return next();
+      return res.status(403).send('Akses tidak diizinkan.');
     }
     if (!adminHasPermission(req.session.admin, permission)) return res.status(403).send('Akses tidak diizinkan.');
     next();
@@ -2541,7 +2564,7 @@ async function authenticateAdmin(req, res, next) {
     const username = String(req.body.username || '').trim();
     const password = String(req.body.password || '');
     const admin = await db('admins').where({ username }).first();
-    if (!admin || !bcrypt.compareSync(password, admin.password_hash)) {
+    if (!admin || admin.is_active === false || admin.deleted_at || !bcrypt.compareSync(password, admin.password_hash)) {
       return res.status(401).render('admin-login', { pageTitle: 'Masuk', error: 'Username atau kata sandi tidak sesuai.', loginReturnTo: safeReturnTo(req.body.returnTo, '/gate/menu'), csrfToken: res.locals.csrfToken });
     }
     const role = await db('admin_roles').where({ role_key: admin.role_key || 'superadmin' }).first();
@@ -2561,6 +2584,128 @@ async function authenticateAdmin(req, res, next) {
 }
 app.post('/login', loginLimiter, verifyCsrf, authenticateAdmin);
 app.post('/admin/login', loginLimiter, verifyCsrf, authenticateAdmin);
+function requireSuperAdmin(req, res, next) {
+  if (!req.session.admin) return res.redirect(`/admin?returnTo=${encodeURIComponent(safeReturnTo(req.originalUrl, '/gate/menu'))}`);
+  if (req.session.admin.role_key !== 'superadmin') return res.status(403).send('Hanya super admin yang dapat mengelola akun dan role.');
+  next();
+}
+
+const settingsModules = [
+  { key: 'dashboard', label: 'Dashboard', menu: 'Dashboard utama' },
+  { key: 'web-profile', label: 'Web Profil Desa', menu: 'CMS Web Profil' },
+  { key: 'administrasi', label: 'Administrasi Desa', menu: 'Keluarga dan penduduk' },
+  { key: 'pelayanan', label: 'Pelayanan Desa', menu: 'Permohonan surat' },
+  { key: 'perpajakan', label: 'Perpajakan Desa', menu: 'SPPT PBB-P2' },
+  { key: 'bansos', label: 'Bansos Desa', menu: 'KPM dan penyaluran' },
+  { key: 'resepsionis', label: 'Resepsionis', menu: 'Buku tamu' },
+  { key: 'laporan', label: 'Pusat Laporan', menu: 'Rekap lintas modul' },
+  { key: 'audit-log', label: 'Audit Log', menu: 'Aktivitas sistem' }
+];
+
+app.get('/admin/pengaturan', requireSuperAdmin, async (req, res, next) => {
+  try {
+    const tab = req.query.tab === 'roles' ? 'roles' : 'accounts';
+    const accounts = await db('admins').whereNull('deleted_at').orderBy('display_name').orderBy('username');
+    const roles = await db('admin_roles').orderBy('label');
+    const roleKey = String(req.query.role || roles[0]?.role_key || '');
+    const permissions = await db('role_permissions').where({ role_key: roleKey });
+    const permissionMap = new Map(permissions.map(row => [row.module_key, row]));
+    res.render('admin-settings', { pageTitle: 'Pengaturan', tab, accounts, roles, roleKey, permissionMap, settingsModules, csrfToken: res.locals.csrfToken });
+  } catch (error) { next(error); }
+});
+
+app.post('/admin/pengaturan/accounts', requireSuperAdmin, upload.single('avatar'), verifyCsrf, async (req, res, next) => {
+  try {
+    const displayName = String(req.body.display_name || '').trim().slice(0, 160);
+    const username = String(req.body.username || '').trim().slice(0, 80);
+    const email = String(req.body.email || '').trim().slice(0, 254);
+    const roleKey = String(req.body.role_key || 'operator');
+    const password = String(req.body.password || '');
+    const accountId = Number(req.body.account_id || 0);
+    if (!displayName || !username || !email || (accountId === 0 && !password)) {
+      if (req.file?.path) await fs.promises.unlink(req.file.path).catch(() => {});
+      flash(req, 'Nama, nama pengguna, email, dan password wajib diisi untuk akun baru.');
+      return res.redirect('/admin/pengaturan?tab=accounts');
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      if (req.file?.path) await fs.promises.unlink(req.file.path).catch(() => {});
+      flash(req, 'Format email akun tidak valid.');
+      return res.redirect('/admin/pengaturan?tab=accounts');
+    }
+    if (password && password.length < 8) {
+      if (req.file?.path) await fs.promises.unlink(req.file.path).catch(() => {});
+      flash(req, 'Password minimal 8 karakter.');
+      return res.redirect('/admin/pengaturan?tab=accounts');
+    }
+    const role = await db('admin_roles').where({ role_key: roleKey }).first();
+    if (!role) {
+      if (req.file?.path) await fs.promises.unlink(req.file.path).catch(() => {});
+      flash(req, 'Role tidak ditemukan.');
+      return res.redirect('/admin/pengaturan?tab=accounts');
+    }
+    const duplicate = await db('admins').where({ username }).whereNull('deleted_at').modify(query => accountId > 0 && query.whereNot({ id: accountId })).first();
+    if (duplicate) {
+      if (req.file?.path) await fs.promises.unlink(req.file.path).catch(() => {});
+      flash(req, 'Nama pengguna sudah digunakan.');
+      return res.redirect('/admin/pengaturan?tab=accounts');
+    }
+    const values = { username, display_name: displayName, email, role_key: roleKey, is_active: req.body.is_active === 'on', updated_at: db.fn.now() };
+    if (req.file?.path) values.avatar_path = `/uploads/${path.basename(req.file.filename)}`;
+    if (password) values.password_hash = bcrypt.hashSync(password, 12);
+    if (accountId > 0) await db('admins').where({ id: accountId }).whereNull('deleted_at').update(values);
+    else await db('admins').insert({ ...values, password_hash: values.password_hash, is_active: values.is_active !== false, created_at: db.fn.now() });
+    flash(req, accountId > 0 ? 'Akun berhasil diperbarui.' : 'Akun baru berhasil ditambahkan.');
+    res.redirect('/admin/pengaturan?tab=accounts');
+  } catch (error) { next(error); }
+});
+
+app.post('/admin/pengaturan/accounts/:id/status', requireSuperAdmin, verifyCsrf, async (req, res, next) => {
+  try {
+    if (Number(req.params.id) === req.session.admin.id) return res.status(400).send('Akun aktif tidak dapat dinonaktifkan dari akun yang sedang digunakan.');
+    await db('admins').where({ id: req.params.id }).whereNull('deleted_at').update({ is_active: req.body.is_active === 'on', updated_at: db.fn.now() });
+    flash(req, 'Status akun diperbarui.');
+    res.redirect('/admin/pengaturan?tab=accounts');
+  } catch (error) { next(error); }
+});
+
+app.post('/admin/pengaturan/accounts/:id/delete', requireSuperAdmin, verifyCsrf, async (req, res, next) => {
+  try {
+    if (Number(req.params.id) === req.session.admin.id) return res.status(400).send('Akun yang sedang digunakan tidak dapat dihapus.');
+    await db('admins').where({ id: req.params.id }).whereNull('deleted_at').update({ deleted_at: db.fn.now(), is_active: false, updated_at: db.fn.now() });
+    flash(req, 'Akun dihapus dari daftar aktif.');
+    res.redirect('/admin/pengaturan?tab=accounts');
+  } catch (error) { next(error); }
+});
+
+app.post('/admin/pengaturan/roles', requireSuperAdmin, verifyCsrf, async (req, res, next) => {
+  try {
+    const label = String(req.body.label || '').trim().slice(0, 100);
+    let roleKey = String(req.body.role_key || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+    if (!label) return res.status(422).send('Nama role wajib diisi.');
+    if (!roleKey) roleKey = slugify(label).slice(0, 40);
+    await db('admin_roles').insert({ role_key: roleKey, label, permissions: JSON.stringify([]), updated_at: db.fn.now() }).onConflict('role_key').merge({ label, updated_at: db.fn.now() });
+    for (const module of settingsModules) {
+      await db('role_permissions').insert({ role_key: roleKey, module_key: module.key, enabled: false, can_view: false, can_edit: false, can_delete: false, updated_at: db.fn.now() }).onConflict(['role_key', 'module_key']).ignore();
+    }
+    flash(req, 'Role berhasil ditambahkan/diperbarui.');
+    res.redirect(`/admin/pengaturan?tab=roles&role=${encodeURIComponent(roleKey)}`);
+  } catch (error) { next(error); }
+});
+
+app.post('/admin/pengaturan/roles/:roleKey/permissions', requireSuperAdmin, verifyCsrf, async (req, res, next) => {
+  try {
+    const roleKey = req.params.roleKey;
+    if (!await db('admin_roles').where({ role_key: roleKey }).first()) return res.status(404).send('Role tidak ditemukan.');
+    for (const module of settingsModules) {
+      const prefix = `module_${module.key}`;
+      const enabled = req.body[`${prefix}_enabled`] === 'on';
+      await db('role_permissions').insert({ role_key: roleKey, module_key: module.key, enabled, can_view: enabled && req.body[`${prefix}_view`] === 'on', can_edit: enabled && req.body[`${prefix}_edit`] === 'on', can_delete: enabled && req.body[`${prefix}_delete`] === 'on', updated_at: db.fn.now() }).onConflict(['role_key', 'module_key']).merge({ enabled, can_view: enabled && req.body[`${prefix}_view`] === 'on', can_edit: enabled && req.body[`${prefix}_edit`] === 'on', can_delete: enabled && req.body[`${prefix}_delete`] === 'on', updated_at: db.fn.now() });
+    }
+    flash(req, 'Hak akses role berhasil disimpan.');
+    res.redirect(`/admin/pengaturan?tab=roles&role=${encodeURIComponent(roleKey)}`);
+  } catch (error) { next(error); }
+});
+
 app.post('/admin/logout', requireAdmin, verifyCsrf, (req, res, next) => req.session.destroy(error => {
   if (error) return next(error);
   res.clearCookie('panyingkiran.sid', { path: '/', httpOnly: true, sameSite: 'lax', secure: sessionCookieSecure });
