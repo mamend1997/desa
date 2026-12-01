@@ -3,15 +3,48 @@
   <a class="rounded bg-emerald-800 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-900" href="/administrasi/penduduk">Kelola penduduk <i class="fas fa-arrow-right ml-1" aria-hidden="true"></i></a>
 </section>
 
-<% const groups = [['Administrasi Umum', dashboard.general], ['Administrasi Penduduk', dashboard.population], ['Administrasi Keuangan', dashboard.finance], ['Administrasi Pembangunan', dashboard.development], ['Administrasi Kelembagaan', dashboard.institutions]]; %>
+<%
+  const groups = [['Administrasi Umum', dashboard.general], ['Administrasi Penduduk', dashboard.population], ['Administrasi Keuangan', dashboard.finance], ['Administrasi Pembangunan', dashboard.development], ['Administrasi Kelembagaan', dashboard.institutions]];
+  const statIcons = {
+    'Peraturan Desa': 'fa-scroll', 'Keputusan Kepala Desa': 'fa-file-signature', 'Inventaris Desa': 'fa-boxes',
+    'Aparat Pemerintah Desa': 'fa-user-tie', 'Buku Agenda': 'fa-book-open', 'Surat Tercatat': 'fa-envelope',
+    'Lembaran & Berita Desa': 'fa-newspaper', 'Tanah Kas Desa': 'fa-map-marked-alt', 'Luas Tanah Desa': 'fa-map',
+    'Jumlah Total Penduduk': 'fa-users', 'Laki-Laki': 'fa-male', 'Perempuan': 'fa-female',
+    'Kepala Keluarga': 'fa-house-user', 'Penduduk Sementara': 'fa-user-clock', 'Mutasi Penduduk': 'fa-exchange-alt',
+    'APB Desa': 'fa-coins', 'RAB Desa': 'fa-calculator', 'Kas Kegiatan': 'fa-clipboard-list',
+    'Kas Umum': 'fa-wallet', 'Kas Pembantu': 'fa-money-check-alt', 'Buku Bank Desa': 'fa-landmark',
+    'RKP Desa': 'fa-tasks', 'Kegiatan Desa': 'fa-hard-hat', 'KPM Desa': 'fa-hands-helping',
+    'Lembaga Desa': 'fa-building', 'Anggota PKK': 'fa-users', 'Anggota BPD': 'fa-user-friends',
+    'Keputusan BPD': 'fa-file-alt', 'Kegiatan BPD': 'fa-people-carry', 'Agenda BPD': 'fa-calendar-check'
+  };
+  const statLinks = {
+    'Peraturan Desa': '/administrasi/buku/peraturan-desa', 'Keputusan Kepala Desa': '/administrasi/buku/keputusan-kades',
+    'Inventaris Desa': '/administrasi/buku/inventaris-desa', 'Aparat Pemerintah Desa': '/administrasi/buku/aparat-desa',
+    'Buku Agenda': '/administrasi/buku/agenda', 'Surat Tercatat': '/administrasi/penduduk#agenda-surat',
+    'Lembaran & Berita Desa': '/administrasi/buku/lembaran-desa', 'Tanah Kas Desa': '/administrasi/buku/tanah-kas-desa',
+    'Luas Tanah Desa': '/administrasi/buku/tanah-desa', 'Jumlah Total Penduduk': '/administrasi/penduduk',
+    'Laki-Laki': '/administrasi/klasifikasi?by=jenis_kelamin&q=L', 'Perempuan': '/administrasi/klasifikasi?by=jenis_kelamin&q=P',
+    'Kepala Keluarga': '/administrasi/penduduk', 'Penduduk Sementara': '/administrasi/buku/penduduk-sementara',
+    'Mutasi Penduduk': '/administrasi/buku/mutasi-penduduk', 'APB Desa': '/administrasi/buku/apb-desa',
+    'RAB Desa': '/administrasi/buku/rab-desa', 'Kas Kegiatan': '/administrasi/buku/kas-kegiatan',
+    'Kas Umum': '/administrasi/buku/kas-umum', 'Kas Pembantu': '/administrasi/buku/kas-pembantu',
+    'Buku Bank Desa': '/administrasi/buku/bank-desa', 'RKP Desa': '/administrasi/buku/rkp-desa',
+    'Kegiatan Desa': '/administrasi/buku/kegiatan-pembangunan', 'KPM Desa': '/administrasi/buku/kpm-desa',
+    'Lembaga Desa': '/administrasi/buku/lembaga-desa', 'Anggota PKK': '/administrasi/buku/anggota-pkk',
+    'Anggota BPD': '/administrasi/buku/anggota-bpd', 'Keputusan BPD': '/administrasi/buku/keputusan-bpd',
+    'Kegiatan BPD': '/administrasi/buku/kegiatan-bpd', 'Agenda BPD': '/administrasi/buku/agenda-bpd'
+  };
+%>
 <% groups.forEach((group, groupIndex) => { %>
-  <section class="mb-7" aria-labelledby="admin-stat-group-<%= groupIndex %>">
-    <div class="mb-3 flex items-center justify-between gap-3"><h2 id="admin-stat-group-<%= groupIndex %>" class="text-sm font-extrabold uppercase tracking-wide text-emerald-900"><%= group[0] %></h2><span class="h-px flex-1 bg-emerald-100"></span></div>
-    <div class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-      <% group[1].forEach(stat => { %><article class="min-h-24 border-l-4 border-emerald-700 bg-emerald-50 px-4 py-3 shadow-sm">
-        <strong class="block text-2xl font-extrabold leading-tight text-emerald-950"><%= Number(stat[1] || 0).toLocaleString('id-ID', { maximumFractionDigits: 2 }) %><% if (stat[2]) { %><span class="ml-1 text-xs font-bold"><%= stat[2] %></span><% } %></strong>
-        <span class="mt-1 block text-xs font-semibold text-slate-600"><%= stat[0] %></span>
-      </article><% }) %>
+  <section class="mb-9" aria-labelledby="admin-stat-group-<%= groupIndex %>">
+    <div class="mb-4 flex flex-col items-center text-center"><span class="mb-2 h-1 w-10 rounded-full bg-amber-400"></span><h2 id="admin-stat-group-<%= groupIndex %>" class="text-lg font-extrabold uppercase text-emerald-900"><%= group[0] %></h2><p class="mt-1 text-xs text-slate-500"><%= group[1].length %> indikator administrasi</p></div>
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+      <% group[1].forEach(stat => { const formatted = Number(stat[1] || 0).toLocaleString('id-ID', { maximumFractionDigits: 2 }); %><a class="group relative flex min-h-[145px] min-w-0 flex-col items-center justify-center overflow-hidden rounded-md border border-emerald-950/10 bg-[#4d9185] px-3 py-4 text-center text-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:bg-[#427f74] hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500" href="<%= statLinks[stat[0]] || '/administrasi' %>">
+        <span class="mb-1 flex h-10 w-10 items-center justify-center text-[30px] leading-none text-amber-400 transition-transform duration-200 group-hover:scale-110"><i class="fas <%= statIcons[stat[0]] || 'fa-chart-bar' %>" aria-hidden="true"></i></span>
+        <strong class="block max-w-full text-3xl font-extrabold leading-none tabular-nums"><%= formatted %><% if (stat[2]) { %><span class="ml-1 text-base font-bold"><%= stat[2] %></span><% } %></strong>
+        <span class="mt-2 block max-w-full text-xs font-bold leading-snug text-white/95"><%= stat[0] %></span>
+        <i class="fas fa-external-link-alt absolute right-3 top-3 text-[10px] text-white/50 opacity-0 transition-opacity group-hover:opacity-100" aria-hidden="true"></i>
+      </a><% }) %>
     </div>
   </section>
 <% }) %>
@@ -39,10 +72,11 @@
         <div class="flex h-3"><span class="h-full rounded-r-sm bg-emerald-300" style="width:<%= Math.max(row.perempuan ? 2 : 0, row.perempuan / dashboard.maxAgeCount * 100) %>%"></span></div>
       </div><% }) %>
     </div>
+    <% const largestAgeBand = dashboard.pyramid.slice().sort((a, b) => (b.laki_laki + b.perempuan) - (a.laki_laki + a.perempuan))[0]; const ageDataCount = dashboard.pyramid.reduce((sum, row) => sum + row.laki_laki + row.perempuan, 0); %>
     <div class="mt-5 grid gap-2 border-t border-slate-100 pt-4 text-xs text-slate-600 sm:grid-cols-3">
       <p><strong class="block text-slate-900"><%= Number(summary.total || 0).toLocaleString('id-ID') %></strong>Penduduk aktif</p>
-      <p><strong class="block text-slate-900"><%= Number(summary.kepala_keluarga || 0).toLocaleString('id-ID') %></strong>Kepala keluarga</p>
-      <p><strong class="block text-slate-900"><%= dashboard.pyramid.reduce((sum, row) => sum + row.laki_laki + row.perempuan, 0).toLocaleString('id-ID') %></strong>Memiliki data tanggal lahir</p>
+      <p><strong class="block text-slate-900"><%= largestAgeBand.label %> tahun</strong>Kelompok umur terbanyak (<%= (largestAgeBand.laki_laki + largestAgeBand.perempuan).toLocaleString('id-ID') %> orang)</p>
+      <p><strong class="block text-slate-900"><%= Math.max(0, summary.total - ageDataCount).toLocaleString('id-ID') %></strong>Belum tercatat tanggal lahir</p>
     </div>
   </article>
 </section>
