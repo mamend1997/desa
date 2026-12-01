@@ -13,11 +13,8 @@
   <header class="border-b border-slate-200 bg-white">
     <div class="mx-auto flex max-w-[1500px] flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-7">
       <a class="flex items-center gap-3 font-bold" href="/"><img class="h-10 w-10 rounded border border-slate-200 object-contain" src="/panyingkiran-logo.png" alt=""> Sistem Digital Desa <span class="hidden text-slate-400 sm:inline">/</span><span class="hidden text-slate-600 sm:inline">Administrasi</span></a>
-      <div class="flex items-center gap-3"><span class="text-sm text-slate-600"><%= admin ? admin.username : '' %></span><form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="rounded border border-slate-300 px-3 py-2 text-sm font-bold hover:bg-slate-50" type="submit">Keluar <i class="fas fa-sign-out-alt ml-1" aria-hidden="true"></i></button></form></div>
+      <%- include('partials/admin-module-controls', { admin }) %>
     </div>
-    <nav class="mx-auto flex max-w-[1500px] flex-wrap gap-2 px-4 pb-4 sm:px-7" aria-label="Navigasi sistem">
-      <% [['Portal','/'],['Menu Modul','/gate/menu'],['Web Profil','/admin/dashboard'],['Administrasi','/administrasi'],['Pelayanan','/pelayanan'],['Perpajakan','/perpajakan'],['Bansos','/bansos'],['Resepsionis','/resepsionis'],['CMS','/admin/dashboard']].forEach(([label, href]) => { %><a class="inline-flex min-h-9 items-center rounded border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-emerald-50" href="<%= href %>"><%= label %></a><% }) %>
-    </nav>
     <nav class="mx-auto flex max-w-[1500px] flex-wrap items-center gap-2 px-4 pb-4 sm:px-7" aria-label="Navigasi Administrasi Desa">
       <a class="inline-flex min-h-9 items-center rounded bg-emerald-800 px-3 text-xs font-bold text-white" href="/administrasi">Beranda</a>
       <% books.forEach(group => { %><details class="group relative">

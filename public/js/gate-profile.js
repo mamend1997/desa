@@ -2,6 +2,16 @@ const profileButton = document.querySelector('.gate-profile-square');
 const profileMenu = document.getElementById('gate-profile-menu');
 const profileModal = document.getElementById('gate-profile-modal');
 const logoutModal = document.getElementById('gate-logout-modal');
+const gateAvatar = document.querySelector('[data-gate-avatar]');
+const gateAvatarFallback = document.querySelector('[data-gate-avatar-fallback]');
+
+const showGateAvatarFallback = () => {
+  if (gateAvatar) gateAvatar.hidden = true;
+  gateAvatarFallback?.classList.add('is-visible');
+};
+
+gateAvatar?.addEventListener('error', showGateAvatarFallback, { once: true });
+if (gateAvatar?.complete && gateAvatar.naturalWidth === 0) showGateAvatarFallback();
 
 function setModal(modal, open) {
   if (!modal) return;

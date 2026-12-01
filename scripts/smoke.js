@@ -178,12 +178,21 @@ async function run() {
   assert.equal(response.status, 200);
   assert.match(html, /Akses cepat/);
   assert.match(html, /Dashboard/);
+  response = await fetch(`${base}/gate/menu`, { headers: { cookie } });
+  html = await response.text();
   const token = csrfToken(html);
   const administrationBooks = ['peraturan-desa', 'keputusan-kades', 'inventaris-desa', 'aparat-desa', 'tanah-kas-desa', 'tanah-desa', 'agenda', 'ekspedisi', 'lembaran-desa', 'mutasi-penduduk', 'rekap-penduduk', 'penduduk-sementara', 'ktp-kk', 'apb-desa', 'rab-desa', 'kas-kegiatan', 'kas-umum', 'kas-pembantu', 'bank-desa', 'rkp-desa', 'kegiatan-pembangunan', 'hasil-pembangunan', 'kpm-desa', 'lembaga-desa', 'anggota-pkk', 'anggota-bpd', 'keputusan-bpd', 'kegiatan-bpd', 'agenda-bpd'];
   const adminRoutes = ['/gate/menu', '/admin/pengaturan', '/admin/pengaturan?tab=roles', '/administrasi', '/administrasi/penduduk', '/administrasi/klasifikasi', '/administrasi/klasifikasi?by=umur', '/administrasi/prodeskel', ...administrationBooks.map(key => `/administrasi/buku/${key}`), '/admin/pelayanan', '/admin/beranda', '/admin/pengaduan', '/admin/sampah', '/admin/pengaturan/manajemen-halaman', '/admin/pengaturan/manajemen-halaman/editor/bawaan/ppid', ...['sambutan', 'profil', 'pemerintah', 'berita', 'potensi', 'wisata', 'galeri', 'umkm', 'apb', 'listing', 'infografis'].flatMap(type => [`/admin/${type}`, `/admin/${type}/new`])];
   for (const route of adminRoutes) {
     response = await fetch(`${base}${route}`, { headers: { cookie } });
     assert.equal(response.status, 200, `admin route ${route} should render`);
+  }
+  for (const route of ['/administrasi', '/admin/dashboard', '/admin/pelayanan', '/admin/perpajakan', '/admin/bansos', '/admin/resepsionis', '/admin/pengaturan']) {
+    response = await fetch(`${base}${route}`, { headers: { cookie } });
+    html = await response.text();
+    assert.match(html, /href="\/admin\/pengaturan"[^>]*aria-label="Pengaturan"/, `${route} should show settings control`);
+    assert.match(html, /data-account-avatar/, `${route} should show the profile control`);
+    assert.doesNotMatch(html, /aria-label="Navigasi sistem"/, `${route} should not show the old global module-link row`);
   }
   response = await fetch(`${base}/admin/pengaturan?tab=roles`, { headers: { cookie } });
   html = await response.text();

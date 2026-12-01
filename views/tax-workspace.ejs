@@ -9,8 +9,8 @@
 <div class="tax-shell">
 <aside class="tax-sidebar"><div class="tax-sidebar-brand"><img src="/panyingkiran-logo.png" alt=""><div><strong>MODUL PBB-P2</strong><span>Desa Panyingkiran</span></div></div>
 <nav class="tax-sidebar-nav" aria-label="Navigasi Perpajakan"><a class="<%= activeTab==='beranda'?'active':'' %>" href="/admin/perpajakan?tab=beranda"><i class="fas fa-house"></i>Beranda</a><a class="<%= activeTab==='dhkp'?'active':'' %>" href="/admin/perpajakan?tab=dhkp"><i class="fas fa-book"></i>DHKP (Buku Induk)</a><a class="<%= activeTab==='sppt'?'active':'' %>" href="/admin/perpajakan?tab=sppt"><i class="fas fa-file-invoice-dollar"></i>SPPT (Penerimaan)</a><a class="<%= activeTab==='weekly'?'active':'' %>" href="/admin/perpajakan?tab=weekly"><i class="fas fa-calendar-week"></i>Laporan Mingguan</a><a class="<%= activeTab==='settings'?'active':'' %>" href="/admin/perpajakan?tab=settings"><i class="fas fa-gear"></i>Pengaturan Pajak</a></nav>
-<div class="tax-sidebar-footer"><a href="/gate/menu"><i class="fas fa-grid-2"></i>Portal Modul</a><form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button type="submit"><i class="fas fa-right-from-bracket"></i>Keluar</button></form></div></aside>
-<main class="tax-main"><header class="tax-topbar"><h1>Pajak Bumi dan Bangunan-P2</h1><div class="tax-topbar-actions"><a class="tax-icon-button" href="/admin/perpajakan?tab=<%= activeTab %>" title="Refresh"><i class="fas fa-rotate"></i></a><a class="tax-icon-button" href="/admin/pengaturan" title="Pengaturan"><i class="fas fa-gear"></i></a></div></header>
+<div class="tax-sidebar-footer"><a href="/gate/menu"><i class="fas fa-grid-2"></i>Portal Modul</a></div></aside>
+<main class="tax-main"><header class="tax-topbar"><h1>Pajak Bumi dan Bangunan-P2</h1><div class="tax-topbar-actions"><a class="tax-icon-button" href="/admin/perpajakan?tab=<%= activeTab %>" title="Refresh"><i class="fas fa-rotate"></i></a><%- include('partials/admin-module-controls', { admin }) %></div></header>
 <div class="tax-content">
 <% if (notice) { %><p class="tax-notice"><%= notice %></p><% } %>
 <% if (activeTab === 'beranda') { %>
