@@ -75,7 +75,10 @@
 @media (max-width:900px) { .gate-menu-topbar-inner,.gate-menu-main { width:min(100% - 40px,1120px); } .gate-menu-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media (max-width:620px) { .gate-menu-topbar { height:124px; } .gate-menu-topbar-inner { width:calc(100% - 28px); height:124px; } .gate-menu-brand img { width:48px; height:48px; } .gate-menu-brand strong { font-size:13px; } .gate-menu-brand b { font-size:15px; } .gate-profile-button,.gate-logout-button { width:46px; height:46px; padding:0; border-radius:8px; } .gate-profile-button span,.gate-logout-button span { display:none; } .gate-menu-actions { gap:6px; } .gate-menu-main { width:calc(100% - 28px); padding:28px 0 50px; } .gate-menu-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; } .gate-menu-card { min-height:158px; border-radius:12px; } .gate-menu-image { height:102px; } .gate-menu-image img { width:112px; height:102px; } .gate-menu-card strong { font-size:14px; } }
 
-.gate-profile-wrap { position:relative; }
+.gate-profile-wrap { position:relative; display:flex; align-items:center; gap:8px; }
+.gate-settings-button { width:52px;height:52px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.55);border-radius:8px;background:rgba(124,72,0,.55);color:#fff;text-decoration:none;box-shadow:0 8px 20px rgba(2,55,43,.18); }
+.gate-settings-button i { font-size:18px; }
+.gate-settings-button:hover { background:rgba(124,72,0,.72); }
 .gate-profile-square { width:52px; height:52px; display:grid; place-items:center; overflow:hidden; border:2px solid rgba(255,255,255,.82); border-radius:8px; background:#fff; padding:3px; cursor:pointer; box-shadow:0 8px 20px rgba(2,55,43,.18); }
 .gate-profile-square img { width:100%; height:100%; object-fit:cover; border-radius:5px; }
 .gate-profile-menu { position:absolute; right:0; top:76px; z-index:30; width:210px; overflow:hidden; border:1px solid #dfe7e3; border-radius:8px; background:#fff; box-shadow:0 16px 40px rgba(25,63,52,.18); }
