@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Cetak PBB-P2</title>
+  <style>
+    @page{size:A4;margin:10mm}*{box-sizing:border-box}body{margin:0;color:#111;font-family:Arial,sans-serif;font-size:11px}.print-header{text-align:center;border-bottom:2px solid #111;padding-bottom:8px;margin-bottom10px}.print-header h1,.print-header h2,.print-header p{margin:2px 0}.print-actions{position:fixed;right:16px;top16px}.print-actions button{border0;border-radius5px;background:#087d78;color:#fff;padding10px14px;cursor:pointer}.print-wrap{max-width:210mm;margin:0 auto;padding10mm}.print-table{width:100%;border-collapse:collapse}.print-table th,.print-table td{border:1px solid #333;padding5px 6px}.print-table th{background:#eee;text-align:center}.right{text-align:right}.center{text-align:center}.muted{color:#555}.sign-grid{display:grid;grid-template-columns1fr1fr;gap25px;margin-top30px;text-align:center}.sign-grid strong{display:block;height70px}.stts-box{max-width180mm;margin:0 auto;border2px solid #111;padding12px}.stts-grid{display:grid;grid-template-columns110px1fr;gap4px 10px}.stts-grid div{border-bottom1px dotted #777;padding4px}@media print{.print-actions{display:none}.print-wrap{padding0}.print-header{margin-top0}tr{break-inside:avoid}}@media(max-width700px){.print-wrap{padding14px}.print-table{font-size9px}.print-actions{position:static;text-align:right}}
+  </style>
+</head>
+<body>
+  <div class="print-actions"><button type="button" onclick="window.print()">Cetak</button></div>
+  <main class="print-wrap">
+    <% if(printType==='stts'){ const row=rows[0]||{}; const payment=row.payment||{}; %>
+    <div class="stts-box">
+      <div class="print-header"><h2>SURAT TANDA TERIMA SETORAN</h2><h3>PBB-P2 Desa <%= settings.printVillage %></h3></div>
+      <div class="stts-grid"><strong>Nomor STTS</strong><div><%= payment.receipt_number||'-' %></div><strong>Tanggal Bayar</strong><div><%= payment.payment_date||'-' %></div><strong>NOP</strong><div><%= row.nop||'-' %></div><strong>Nama Wajib Pajak</strong><div><%= row.nama_wajib_pajak||'-' %></div><strong>Dusun / Blok</strong><div><%= row.dusun||'-' %> / <%= row.nomor_blok||'-' %></div><strong>Jumlah Dibayar</strong><div>Rp <%= Number(payment.amount||0).toLocaleString('id-ID') %></div><strong>Keterangan</strong><div><%= payment.note||'-' %></div></div>
+      <div class="sign-grid"><div><p>Petugas Penerima</p><strong></strong><u><%= settings.printVillage %></u></div><div><p>Wajib Pajak</p><strong></strong><u><%= row.nama_wajib_pajak||'-' %></u></div></div>
+    </div>
+    <% } else { %>
+    <header class="print-header"><p>PEMERINTAH DESA <%= String(settings.printVillage||'').toUpperCase() %></p><p><%= settings.printSubdistrict %> - <%= settings.printRegency %></p><h2><%= printType==='dhkp'?'DAFTAR HIMPUNAN KETETAPAN PAJAK (DHKP)':(printType==='harian'?'REKAP PENERIMAAN PBB-P2 HARIAN':'REKAP PENERIMAAN PBB-P2 MINGGUAN') %></h2><p>Tahun Pajak <%= year %></p></header>
+    <% if(printType==='dhkp'){ %>
+    <table class="print-table"><thead><tr><th>No</th><th>NOP</th><th>Nama Wajib Pajak</th><th>Dusun</th><th>Blok</th><th>PBB Terutang</th><th>Dibayar</th><th>Sisa</th></tr></thead><tbody><% rows.forEach((row,index)=>{ %><tr><td class="center"><%= index+1 %></td><td><%= row.nop %></td><td><%= row.nama_wajib_pajak %></td><td><%= row.dusun||'-' %></td><td><%= row.nomor_blok||'-' %></td><td class="right">Rp <%= Number(row.calculation.pokok).toLocaleString('id-ID') %></td><td class="right">Rp <%= Number(row.calculation.paid).toLocaleString('id-ID') %></td><td class="right">Rp <%= Number(Math.max(0,row.calculation.pokok-row.calculation.paid)).toLocaleString('id-ID') %></td></tr><% }) %></tbody></table>
+    <% } else if(printType==='harian'){ %>
+    <table class="print-table"><thead><tr><th>No</th><th>Nomor STTS</th><th>NOP</th><th>Nama Wajib Pajak</th><th>Tanggal</th><th class="right">Jumlah</th></tr></thead><tbody><% rows.forEach((row,index)=>{ %><tr><td class="center"><%= index+1 %></td><td><%= row.receipt_number||'-' %></td><td><%= row.sppt?.nop||'-' %></td><td><%= row.sppt?.nama_wajib_pajak||'-' %></td><td><%= row.payment_date||'-' %></td><td class="right">Rp <%= Number(row.amount||0).toLocaleString('id-ID') %></td></tr><% }) %></tbody></table>
+    <% } else { %>
+    <table class="print-table"><thead><tr><th>No</th><th>Dusun</th><th>Jumlah SPPT</th><th>PBB Terutang</th><th>Penerimaan</th><th>Tunggakan</th><th>Realisasi</th></tr></thead><tbody><% const grouped=new Map();rows.forEach(row=>{const name=row.dusun||'Belum diisi';const item=grouped.get(name)||{count:0,pokok:0,paid:0};item.count++;item.pokok+=row.calculation.pokok;item.paid+=row.calculation.paid;grouped.set(name,item)});let index=1;for(const [name,item] of grouped){ %><tr><td class="center"><%= index++ %></td><td><%= name %></td><td class="right"><%= item.count %></td><td class="right">Rp <%= Number(item.pokok).toLocaleString('id-ID') %></td><td class="right">Rp <%= Number(item.paid).toLocaleString('id-ID') %></td><td class="right">Rp <%= Number(Math.max(0,item.pokok-item.paid)).toLocaleString('id-ID') %></td><td class="right"><%= item.pokok?(item.paid/item.pokok*100).toFixed(1):'0.0' %>%</td></tr><% } %></tbody></table>
+    <% } %>
+    <div class="sign-grid"><div><p>Mengetahui,<br>Kepala Desa</p><strong></strong><u>Kepala Desa</u></div><div><p><%= settings.printVillage %>, ___________________<br>Petugas PBB-P2</p><strong></strong><u>Petugas PBB-P2</u></div></div>
+    <% } %>
+  </main>
+</body>
+</html>
