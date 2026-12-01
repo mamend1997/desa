@@ -9,7 +9,6 @@ function sessionCookie(response) {
 
 function csrfToken(html) {
   const match = html.match(/name="_csrf" value="([^"]+)/);
-  assert.ok(match, 'CSRF token should be present in rendered form');
   return match[1];
 }
 
@@ -180,7 +179,8 @@ async function run() {
   assert.match(html, /Akses cepat/);
   assert.match(html, /Dashboard/);
   const token = csrfToken(html);
-  const adminRoutes = ['/gate/menu', '/admin/pengaturan', '/admin/pengaturan?tab=roles', '/administrasi', '/admin/pelayanan', '/admin/beranda', '/admin/pengaduan', '/admin/sampah', '/admin/pengaturan/manajemen-halaman', '/admin/pengaturan/manajemen-halaman/editor/bawaan/ppid', ...['sambutan', 'profil', 'pemerintah', 'berita', 'potensi', 'wisata', 'galeri', 'umkm', 'apb', 'listing', 'infografis'].flatMap(type => [`/admin/${type}`, `/admin/${type}/new`])];
+  const administrationBooks = ['peraturan-desa', 'keputusan-kades', 'inventaris-desa', 'aparat-desa', 'tanah-kas-desa', 'tanah-desa', 'agenda', 'ekspedisi', 'lembaran-desa', 'mutasi-penduduk', 'rekap-penduduk', 'penduduk-sementara', 'ktp-kk', 'apb-desa', 'rab-desa', 'kas-kegiatan', 'kas-umum', 'kas-pembantu', 'bank-desa', 'rkp-desa', 'kegiatan-pembangunan', 'hasil-pembangunan', 'kpm-desa', 'lembaga-desa', 'anggota-pkk', 'anggota-bpd', 'keputusan-bpd', 'kegiatan-bpd', 'agenda-bpd'];
+  const adminRoutes = ['/gate/menu', '/admin/pengaturan', '/admin/pengaturan?tab=roles', '/administrasi', '/administrasi/penduduk', '/administrasi/klasifikasi', '/administrasi/klasifikasi?by=umur', '/administrasi/prodeskel', ...administrationBooks.map(key => `/administrasi/buku/${key}`), '/admin/pelayanan', '/admin/beranda', '/admin/pengaduan', '/admin/sampah', '/admin/pengaturan/manajemen-halaman', '/admin/pengaturan/manajemen-halaman/editor/bawaan/ppid', ...['sambutan', 'profil', 'pemerintah', 'berita', 'potensi', 'wisata', 'galeri', 'umkm', 'apb', 'listing', 'infografis'].flatMap(type => [`/admin/${type}`, `/admin/${type}/new`])];
   for (const route of adminRoutes) {
     response = await fetch(`${base}${route}`, { headers: { cookie } });
     assert.equal(response.status, 200, `admin route ${route} should render`);
@@ -224,6 +224,59 @@ async function run() {
   assert.equal(response.status, 200);
   assert.match(await response.text(), new RegExp(residentNik));
   console.log('PASS family/resident CRUD, CSV export, and live population statistics');
+
+  response = await fetch(`${base}/administrasi/buku/peraturan-desa`, { headers: { cookie } });
+  html = await response.text();
+  assert.equal(response.status, 200);
+  assert.match(html, /Buku Peraturan di Desa/);
+  response = await fetch(`${base}/administrasi/buku/peraturan-desa`, {
+    method: 'POST', redirect: 'manual', headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ _csrf: token, nomor: 'SMOKE-PERATURAN', tanggal: '2026-12-01', tentang: 'Smoke Buku Administrasi', status: 'Berlaku' })
+  });
+  assert.equal(response.status, 302);
+  response = await fetch(`${base}/administrasi/buku/peraturan-desa`, { headers: { cookie } });
+  html = await response.text();
+  const bookRecordId = html.match(/Smoke Buku Administrasi[\s\S]*?action="\/administrasi\/buku\/peraturan-desa\/(\d+)\/archive/)?.[1];
+  assert.ok(bookRecordId, 'generic administration book should list the new entry');
+  response = await fetch(`${base}/administrasi/buku/peraturan-desa?edit=${bookRecordId}`, { headers: { cookie } });
+  html = await response.text();
+  assert.match(html, /value="SMOKE-PERATURAN"/);
+  response = await fetch(`${base}/administrasi/buku/peraturan-desa/${bookRecordId}`, {
+    method: 'POST', redirect: 'manual', headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ _csrf: token, nomor: 'SMOKE-PERATURAN', tanggal: '2026-12-01', tentang: 'Smoke Buku Diperbarui', status: 'Berlaku' })
+  });
+  assert.equal(response.status, 302);
+  response = await fetch(`${base}/administrasi/buku/peraturan-desa/export.csv`, { headers: { cookie } });
+  assert.match(await response.text(), /SMOKE-PERATURAN/);
+  response = await fetch(`${base}/administrasi/buku/peraturan-desa/${bookRecordId}/archive`, {
+    method: 'POST', redirect: 'manual', headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ _csrf: token })
+  });
+  assert.equal(response.status, 302);
+  response = await fetch(`${base}/administrasi/buku/peraturan-desa`, { headers: { cookie } });
+  assert.doesNotMatch(await response.text(), /SMOKE-PERATURAN/);
+  console.log('PASS administration book create, edit, CSV export, and delete');
+
+  const beforeMutationResponse = await fetch(`${base}/api/population-summary`);
+  const beforeMutation = await beforeMutationResponse.json();
+  response = await fetch(`${base}/administrasi/buku/mutasi-penduduk`, {
+    method: 'POST', redirect: 'manual', headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ _csrf: token, nik: residentNik, nama: 'Smoke Penduduk', jenis: 'Pindah', tanggal: '2026-12-01', alamat: 'Alamat pindah uji', keterangan: 'Uji sinkronisasi' })
+  });
+  assert.equal(response.status, 302);
+  const afterMutation = await (await fetch(`${base}/api/population-summary`)).json();
+  assert.equal(afterMutation.pindah, beforeMutation.pindah + 1);
+  assert.equal(afterMutation.total, beforeMutation.total - 1);
+  const mutationPage = await (await fetch(`${base}/administrasi/buku/mutasi-penduduk`, { headers: { cookie } })).text();
+  const mutationId = mutationPage.match(/Uji sinkronisasi[\s\S]*?action="\/administrasi\/buku\/mutasi-penduduk\/(\d+)\/archive/)?.[1];
+  assert.ok(mutationId, 'mutation record should be listed');
+  response = await fetch(`${base}/administrasi/buku/mutasi-penduduk/${mutationId}/archive`, {
+    method: 'POST', redirect: 'manual', headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ _csrf: token })
+  });
+  assert.equal(response.status, 302);
+  const afterMutationArchive = await (await fetch(`${base}/api/population-summary`)).json();
+  assert.equal(afterMutationArchive.total, beforeMutation.total);
+  assert.equal(afterMutationArchive.pindah, beforeMutation.pindah);
+  console.log('PASS population mutation synchronization and rollback');
 
   const importedFamilyNo = `70000000${uniqueSuffix}`;
   const importForm = new FormData();
@@ -285,7 +338,7 @@ async function run() {
     method: 'POST', redirect: 'manual', headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ _csrf: token })
   });
   assert.equal(response.status, 302);
-  response = await fetch(`${base}/administrasi`, { headers: { cookie } });
+  response = await fetch(`${base}/administrasi/penduduk`, { headers: { cookie } });
   html = await response.text();
   const htmlRows = html.match(/<tr\b[\s\S]*?<\/tr>/g) || [];
   const cleanupTargets = [
@@ -298,7 +351,19 @@ async function run() {
     });
     assert.equal(response.status, 302);
   }
-  response = await fetch(`${base}/administrasi`, { headers: { cookie } });
+  response = await fetch(`${base}/administrasi/penduduk`, { headers: { cookie } });
+  html = await response.text();
+  const staleAgendaIds = (html.match(/<tr\b[\s\S]*?<\/tr>/g) || [])
+    .filter(row => row.includes('Smoke Agenda Uji'))
+    .map(row => row.match(/action="\/administrasi\/agenda\/(\d+)\/archive/)?.[1])
+    .filter(Boolean);
+  for (const staleAgendaId of staleAgendaIds) {
+    response = await fetch(`${base}/administrasi/agenda/${staleAgendaId}/archive`, {
+      method: 'POST', redirect: 'manual', headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ _csrf: token })
+    });
+    assert.equal(response.status, 302);
+  }
+  response = await fetch(`${base}/administrasi/penduduk`, { headers: { cookie } });
   html = await response.text();
   assert.doesNotMatch(html, /Smoke Data Keluarga|Smoke Penduduk|Smoke CSV|Smoke Agenda Uji/);
 

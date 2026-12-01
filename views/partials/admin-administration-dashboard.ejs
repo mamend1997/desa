@@ -1,0 +1,63 @@
+<section class="mb-7 flex flex-wrap items-end justify-between gap-4 border-b border-emerald-200 pb-5">
+  <div><p class="text-xs font-bold uppercase tracking-wide text-emerald-800">Sistem Digital Desa</p><h1 class="mt-1 text-2xl font-bold text-slate-900">Administrasi Desa</h1><p class="mt-1 text-sm text-slate-600">Ringkasan buku dan data kependudukan terkini.</p></div>
+  <a class="rounded bg-emerald-800 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-900" href="/administrasi/penduduk">Kelola penduduk <i class="fas fa-arrow-right ml-1" aria-hidden="true"></i></a>
+</section>
+
+<% const groups = [['Administrasi Umum', dashboard.general], ['Administrasi Penduduk', dashboard.population], ['Administrasi Keuangan', dashboard.finance], ['Administrasi Pembangunan', dashboard.development], ['Administrasi Kelembagaan', dashboard.institutions]]; %>
+<% groups.forEach((group, groupIndex) => { %>
+  <section class="mb-7" aria-labelledby="admin-stat-group-<%= groupIndex %>">
+    <div class="mb-3 flex items-center justify-between gap-3"><h2 id="admin-stat-group-<%= groupIndex %>" class="text-sm font-extrabold uppercase tracking-wide text-emerald-900"><%= group[0] %></h2><span class="h-px flex-1 bg-emerald-100"></span></div>
+    <div class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+      <% group[1].forEach(stat => { %><article class="min-h-24 border-l-4 border-emerald-700 bg-emerald-50 px-4 py-3 shadow-sm">
+        <strong class="block text-2xl font-extrabold leading-tight text-emerald-950"><%= Number(stat[1] || 0).toLocaleString('id-ID', { maximumFractionDigits: 2 }) %><% if (stat[2]) { %><span class="ml-1 text-xs font-bold"><%= stat[2] %></span><% } %></strong>
+        <span class="mt-1 block text-xs font-semibold text-slate-600"><%= stat[0] %></span>
+      </article><% }) %>
+    </div>
+  </section>
+<% }) %>
+
+<section class="mb-7 grid gap-5 xl:grid-cols-[minmax(260px,0.7fr)_minmax(0,1.3fr)]">
+  <article class="border border-slate-200 bg-white p-5">
+    <div class="mb-4"><h2 class="text-base font-bold text-slate-900">Komposisi Penduduk</h2><p class="mt-1 text-xs text-slate-500">Penduduk aktif berdasarkan jenis kelamin</p></div>
+    <div class="flex flex-wrap items-center justify-center gap-6 py-3">
+      <div class="h-40 w-40 rounded-full" role="img" aria-label="Laki-laki <%= dashboard.malePercent %> persen dan perempuan <%= dashboard.femalePercent %> persen" style="background: conic-gradient(#08744f 0 <%= dashboard.malePercent %>%, #94d3ad <%= dashboard.malePercent %>% 100%)">
+        <div class="m-5 flex h-[120px] w-[120px] flex-col items-center justify-center rounded-full bg-white text-center"><strong class="text-2xl text-slate-900"><%= Number(summary.total || 0).toLocaleString('id-ID') %></strong><span class="text-[10px] font-bold uppercase text-slate-500">Penduduk</span></div>
+      </div>
+      <ul class="space-y-3 text-sm">
+        <li class="flex items-center gap-2"><span class="h-3 w-3 rounded-sm bg-emerald-800"></span><span>Laki-laki</span><strong class="ml-auto pl-4"><%= Number(summary.laki_laki || 0).toLocaleString('id-ID') %></strong></li>
+        <li class="flex items-center gap-2"><span class="h-3 w-3 rounded-sm bg-emerald-300"></span><span>Perempuan</span><strong class="ml-auto pl-4"><%= Number(summary.perempuan || 0).toLocaleString('id-ID') %></strong></li>
+        <li class="border-t border-slate-100 pt-2 text-xs text-slate-500">Komposisi dihitung dari data aktif.</li>
+      </ul>
+    </div>
+  </article>
+  <article class="border border-slate-200 bg-white p-5">
+    <div class="mb-4 flex flex-wrap items-end justify-between gap-2"><div><h2 class="text-base font-bold text-slate-900">Piramida Penduduk</h2><p class="mt-1 text-xs text-slate-500">Kelompok umur dan jenis kelamin</p></div><div class="flex gap-4 text-xs font-semibold"><span><i class="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-emerald-800"></i>Laki-laki</span><span><i class="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-emerald-300"></i>Perempuan</span></div></div>
+    <div class="space-y-1.5">
+      <% dashboard.pyramid.slice().reverse().forEach(row => { %><div class="grid grid-cols-[1fr_42px_1fr] items-center gap-2 text-[10px]">
+        <div class="flex h-3 justify-end"><span class="h-full rounded-l-sm bg-emerald-800" style="width:<%= Math.max(row.laki_laki ? 2 : 0, row.laki_laki / dashboard.maxAgeCount * 100) %>%"></span></div>
+        <span class="text-center font-semibold text-slate-500"><%= row.label %></span>
+        <div class="flex h-3"><span class="h-full rounded-r-sm bg-emerald-300" style="width:<%= Math.max(row.perempuan ? 2 : 0, row.perempuan / dashboard.maxAgeCount * 100) %>%"></span></div>
+      </div><% }) %>
+    </div>
+    <div class="mt-5 grid gap-2 border-t border-slate-100 pt-4 text-xs text-slate-600 sm:grid-cols-3">
+      <p><strong class="block text-slate-900"><%= Number(summary.total || 0).toLocaleString('id-ID') %></strong>Penduduk aktif</p>
+      <p><strong class="block text-slate-900"><%= Number(summary.kepala_keluarga || 0).toLocaleString('id-ID') %></strong>Kepala keluarga</p>
+      <p><strong class="block text-slate-900"><%= dashboard.pyramid.reduce((sum, row) => sum + row.laki_laki + row.perempuan, 0).toLocaleString('id-ID') %></strong>Memiliki data tanggal lahir</p>
+    </div>
+  </article>
+</section>
+
+<section class="border-t border-slate-200 pt-5">
+  <h2 class="mb-3 text-sm font-extrabold uppercase tracking-wide text-emerald-900">Akses Buku Administrasi</h2>
+  <div class="flex flex-wrap gap-2"><% books.forEach(group => group.books.forEach(book => { %><a class="rounded border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-emerald-600 hover:text-emerald-900" href="<%= book.href || `/administrasi/buku/${book.key}` %>"><%= book.label %></a><% })) %><a class="rounded border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-emerald-600" href="/administrasi/klasifikasi">Klasifikasi Data Penduduk</a><a class="rounded border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-emerald-600" href="/administrasi/prodeskel">Sinkronisasi PRODESKEL</a></div>
+</section>
+
+<section class="mt-7 border-t border-slate-200 pt-5">
+  <div class="mb-3 flex items-center justify-between gap-3"><h2 class="text-sm font-extrabold uppercase tracking-wide text-emerald-900">Surat Tercatat Terbaru</h2><a class="text-xs font-bold text-emerald-800" href="/administrasi/penduduk#agenda-surat">Buka register</a></div>
+  <div class="overflow-x-auto border border-slate-200 bg-white"><table class="w-full min-w-[760px] text-left text-sm"><thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="p-3">Nomor agenda</th><th class="p-3">Arah</th><th class="p-3">Nomor surat</th><th class="p-3">Tanggal</th><th class="p-3">Perihal</th><th class="p-3 print:hidden">Aksi</th></tr></thead><tbody class="divide-y divide-slate-100"><% agendas.slice(0, 8).forEach(agenda => { %><tr><td class="p-3 font-mono"><%= agenda.nomor_agenda %></td><td class="p-3"><%= agenda.arah === 'masuk' ? 'Masuk' : 'Keluar' %></td><td class="p-3"><%= agenda.nomor_surat || '-' %></td><td class="p-3"><%= agenda.tanggal_surat || agenda.tanggal_terima || '-' %></td><td class="p-3"><%= agenda.perihal %></td><td class="p-3 print:hidden"><form method="post" action="/administrasi/agenda/<%= agenda.id %>/archive"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="text-xs font-bold text-red-700" type="submit" data-confirm-delete>Arsip</button></form></td></tr><% }) %><% if (!agendas.length) { %><tr><td class="p-4 text-slate-500" colspan="6">Belum ada surat tercatat.</td></tr><% } %></tbody></table></div>
+</section>
+
+<section class="mt-7 grid gap-5 xl:grid-cols-2">
+  <article class="min-w-0 border border-slate-200 bg-white p-5"><div class="mb-3 flex items-center justify-between gap-2"><h2 class="text-sm font-extrabold uppercase tracking-wide text-emerald-900">Data keluarga terbaru</h2><a class="text-xs font-bold text-emerald-800" href="/administrasi/penduduk">Kelola semua</a></div><div class="overflow-x-auto"><table class="w-full min-w-[560px] text-left text-sm"><thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="p-2">No. KK</th><th class="p-2">Kepala keluarga</th><th class="p-2">Dusun</th><th class="p-2 print:hidden">Aksi</th></tr></thead><tbody class="divide-y divide-slate-100"><% families.slice(0, 10).forEach(family => { %><tr><td class="p-2 font-mono"><%= family.no_kk %></td><td class="p-2"><%= family.kepala_keluarga || '-' %></td><td class="p-2"><%= family.dusun || '-' %></td><td class="p-2 print:hidden"><a class="text-xs font-bold text-emerald-800" href="/administrasi/keluarga/<%= family.id %>/edit">Edit</a></td></tr><% }) %><% if (!families.length) { %><tr><td class="p-3 text-slate-500" colspan="4">Belum ada data keluarga.</td></tr><% } %></tbody></table></div></article>
+  <article class="min-w-0 border border-slate-200 bg-white p-5"><div class="mb-3 flex items-center justify-between gap-2"><h2 class="text-sm font-extrabold uppercase tracking-wide text-emerald-900">Penduduk terbaru</h2><a class="text-xs font-bold text-emerald-800" href="/administrasi/penduduk">Kelola semua</a></div><div class="overflow-x-auto"><table class="w-full min-w-[560px] text-left text-sm"><thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="p-2">NIK</th><th class="p-2">Nama</th><th class="p-2">Status</th><th class="p-2 print:hidden">Aksi</th></tr></thead><tbody class="divide-y divide-slate-100"><% residents.slice(0, 10).forEach(resident => { %><tr><td class="p-2 font-mono"><%= resident.nik %></td><td class="p-2"><%= resident.nama_lengkap %></td><td class="p-2"><%= resident.status_kependudukan %></td><td class="p-2 print:hidden"><a class="text-xs font-bold text-emerald-800" href="/administrasi/penduduk/<%= resident.id %>/edit">Edit</a></td></tr><% }) %><% if (!residents.length) { %><tr><td class="p-3 text-slate-500" colspan="4">Belum ada data penduduk.</td></tr><% } %></tbody></table></div></article>
+</section>

@@ -1,0 +1,31 @@
+<section class="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-emerald-200 pb-4">
+  <div><p class="text-xs font-bold uppercase text-emerald-800"><%= book.category %></p><h1 class="mt-1 text-2xl font-bold text-slate-900"><%= book.label %></h1><p class="mt-1 text-sm text-slate-500"><%= records.length.toLocaleString('id-ID') %> data ditampilkan</p></div>
+  <div class="flex gap-2 print:hidden"><a class="rounded border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700" href="/administrasi/buku/<%= book.key %>/export.csv"><i class="fas fa-download mr-1" aria-hidden="true"></i>CSV</a><button class="rounded border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700" type="button" data-print-page title="Cetak buku"><i class="fas fa-print" aria-hidden="true"></i><span class="sr-only">Cetak</span></button></div>
+</section>
+
+<section class="mb-6 grid gap-5 xl:grid-cols-[340px_minmax(0,1fr)]">
+  <form class="h-fit border border-slate-200 bg-white p-5 print:hidden" method="post" action="/administrasi/buku/<%= book.key %><%= editableRecord ? `/${editableRecord.id}` : '' %>">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="mb-4 flex items-center justify-between gap-2"><h2 class="text-base font-bold"><%= editableRecord ? 'Edit data buku' : 'Tambah data' %></h2><% if (editableRecord) { %><a class="text-xs font-bold text-emerald-800" href="/administrasi/buku/<%= book.key %>">Batal</a><% } %></div>
+    <div class="space-y-3">
+      <% book.fields.forEach(field => { const current = editableRecord?.data?.[field[0]] ?? ''; %><label class="block text-xs font-bold text-slate-700"><%= field[1] %>
+        <% if (field[2] === 'textarea') { %><textarea class="form-control mt-1" name="<%= field[0] %>" rows="3"><%= current %></textarea>
+        <% } else if (field[2] === 'select') { %><select class="form-control mt-1" name="<%= field[0] %>"><option value="">Pilih</option><% field[3].forEach(option => { %><option value="<%= option %>" <%= current === option ? 'selected' : '' %>><%= option %></option><% }) %></select>
+        <% } else { %><input class="form-control mt-1" type="<%= field[2] === 'number' || field[2] === 'date' ? field[2] : 'text' %>" name="<%= field[0] %>" value="<%= current %>" <%= field[2] === 'number' ? 'step="any"' : '' %>> <% } %>
+      </label><% }) %>
+    </div>
+    <button class="mt-4 rounded bg-emerald-800 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-900" type="submit"><%= editableRecord ? 'Simpan perubahan' : 'Tambah' %></button>
+  </form>
+
+  <section class="min-w-0 border border-slate-200 bg-white p-5">
+    <form class="mb-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_180px_auto] print:hidden" method="get" action="/administrasi/buku/<%= book.key %>">
+      <input class="form-control" name="q" value="<%= searchTerm %>" placeholder="Cari data buku">
+      <% if (book.fields.some(field => field[0] === 'status')) { %><select class="form-control" name="status"><option value="">Semua status</option><% [...new Set(records.map(record => record.data.status).filter(Boolean))].forEach(status => { %><option value="<%= status %>" <%= statusFilter === status ? 'selected' : '' %>><%= status %></option><% }) %></select><% } else { %><span></span><% } %>
+      <button class="rounded bg-slate-800 px-4 py-2 text-sm font-bold text-white" type="submit">Cari</button>
+    </form>
+    <div class="overflow-x-auto"><table class="w-full min-w-[720px] text-left text-sm"><thead class="bg-emerald-50 text-xs uppercase text-emerald-950"><tr><th class="p-3">No.</th><% book.fields.forEach(field => { %><th class="p-3"><%= field[1] %></th><% }) %><th class="p-3 print:hidden">Aksi</th></tr></thead><tbody class="divide-y divide-slate-100">
+      <% records.forEach((record, index) => { %><tr><td class="p-3 text-slate-500"><%= index + 1 %></td><% book.fields.forEach(field => { %><td class="max-w-xs p-3"><%= record.data[field[0]] || '-' %></td><% }) %><td class="p-3 print:hidden"><div class="flex gap-3"><a class="text-xs font-bold text-emerald-800" href="/administrasi/buku/<%= book.key %>?edit=<%= record.id %>">Edit</a><form method="post" action="/administrasi/buku/<%= book.key %>/<%= record.id %>/archive"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="text-xs font-bold text-red-700" type="submit" data-confirm-delete>Hapus</button></form></div></td></tr><% }) %>
+      <% if (!records.length) { %><tr><td class="p-5 text-center text-sm text-slate-500" colspan="<%= book.fields.length + 2 %>">Belum ada data pada buku ini.</td></tr><% } %>
+    </tbody></table></div>
+  </section>
+</section>

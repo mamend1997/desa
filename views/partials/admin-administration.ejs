@@ -1,3 +1,4 @@
+<section class="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-emerald-200 pb-4 print:hidden"><div><p class="text-xs font-bold uppercase text-emerald-800">Administrasi Penduduk</p><h1 class="mt-1 text-2xl font-bold text-slate-900">Buku Induk Penduduk</h1></div><button class="rounded border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700" type="button" data-print-page title="Cetak buku induk"><i class="fas fa-print" aria-hidden="true"></i><span class="ml-2">Cetak</span></button></section>
 <section class="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
   <article class="border border-slate-200 bg-white p-4"><p class="text-xs font-bold uppercase text-slate-500">Penduduk aktif</p><strong class="mt-1 block text-2xl"><%= Number(summary.total || 0).toLocaleString('id-ID') %></strong></article>
   <article class="border border-slate-200 bg-white p-4"><p class="text-xs font-bold uppercase text-slate-500">Laki-laki</p><strong class="mt-1 block text-2xl"><%= Number(summary.laki_laki || 0).toLocaleString('id-ID') %></strong></article>
@@ -46,7 +47,7 @@
     <button class="mt-4 rounded bg-desa-green px-4 py-2.5 text-sm font-bold text-white" type="submit"><%= editableResident ? 'Simpan perubahan' : 'Simpan penduduk' %></button>
   </form>
 </section>
-<section class="mt-6 border border-slate-200 bg-white p-5">
+<section id="agenda-surat" class="mt-6 border border-slate-200 bg-white p-5">
   <div class="mb-4"><h2 class="text-lg font-bold">Buku agenda surat</h2><p class="mt-1 text-sm text-slate-500">Nomor agenda berikutnya dibuat otomatis untuk surat masuk dan keluar.</p></div>
   <form class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" method="post" action="/administrasi/agenda" enctype="multipart/form-data"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <label class="text-xs font-bold">Arah surat<select class="form-control mt-1" name="arah"><option value="masuk">Surat masuk</option><option value="keluar">Surat keluar</option></select></label>

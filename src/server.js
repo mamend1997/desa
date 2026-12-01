@@ -42,6 +42,50 @@ const knexConfig = client === 'mysql2'
     };
 const db = knexFactory(knexConfig);
 
+const administrationBooks = [
+  { category: 'Umum', books: [
+    { key: 'peraturan-desa', label: 'Buku Peraturan di Desa', fields: [['nomor', 'Nomor peraturan'], ['tanggal', 'Tanggal', 'date'], ['tentang', 'Tentang', 'textarea'], ['status', 'Status']] },
+    { key: 'keputusan-kades', label: 'Buku Keputusan Kepala Desa', fields: [['nomor', 'Nomor keputusan'], ['tanggal', 'Tanggal', 'date'], ['tentang', 'Tentang', 'textarea'], ['status', 'Status']] },
+    { key: 'inventaris-desa', label: 'Buku Inventaris dan Kekayaan Desa', fields: [['kode', 'Kode barang'], ['nama', 'Nama barang'], ['asal', 'Asal barang'], ['tanggal', 'Tanggal perolehan', 'date'], ['nilai', 'Nilai aset', 'number'], ['keterangan', 'Keterangan', 'textarea']] },
+    { key: 'aparat-desa', label: 'Buku Aparat Pemerintah Desa', fields: [['nama', 'Nama aparat'], ['jabatan', 'Jabatan'], ['nip', 'NIP'], ['tanggal-mulai', 'Tanggal mulai', 'date'], ['status', 'Status']] },
+    { key: 'tanah-kas-desa', label: 'Buku Tanah Kas Desa', fields: [['nomor', 'Nomor bidang'], ['lokasi', 'Lokasi'], ['luas_m2', 'Luas (m²)', 'number'], ['peruntukan', 'Peruntukan'], ['status', 'Status']] },
+    { key: 'tanah-desa', label: 'Buku Tanah di Desa', fields: [['nomor', 'Nomor bidang'], ['nama', 'Nama pemilik'], ['lokasi', 'Lokasi'], ['luas_m2', 'Luas (m²)', 'number'], ['jenis', 'Jenis hak']] },
+    { key: 'agenda', label: 'Buku Agenda', fields: [['nomor', 'Nomor agenda'], ['tanggal', 'Tanggal', 'date'], ['jenis', 'Jenis agenda'], ['uraian', 'Uraian', 'textarea'], ['keterangan', 'Keterangan']] },
+    { key: 'ekspedisi', label: 'Buku Ekspedisi', fields: [['nomor', 'Nomor surat'], ['tanggal', 'Tanggal kirim', 'date'], ['tujuan', 'Tujuan'], ['perihal', 'Perihal'], ['penerima', 'Penerima']] },
+    { key: 'lembaran-desa', label: 'Buku Lembaran Desa dan Berita Desa', fields: [['nomor', 'Nomor'], ['tanggal', 'Tanggal', 'date'], ['judul', 'Judul'], ['jenis', 'Jenis dokumen'], ['keterangan', 'Keterangan', 'textarea']] }
+  ] },
+  { category: 'Penduduk', books: [
+    { key: 'induk-penduduk', label: 'Buku Induk Penduduk', href: '/administrasi/penduduk', fields: [] },
+    { key: 'mutasi-penduduk', label: 'Buku Mutasi Penduduk Desa', fields: [['nik', 'NIK'], ['nama', 'Nama penduduk'], ['jenis', 'Jenis mutasi', 'select', ['Datang', 'Pindah', 'Lahir', 'Meninggal']], ['tanggal', 'Tanggal mutasi', 'date'], ['alamat', 'Alamat tujuan / asal'], ['keterangan', 'Keterangan', 'textarea']] },
+    { key: 'rekap-penduduk', label: 'Buku Rekapitulasi Jumlah Penduduk', fields: [['periode', 'Periode'], ['laki_laki', 'Laki-laki', 'number'], ['perempuan', 'Perempuan', 'number'], ['jumlah_kk', 'Jumlah KK', 'number'], ['keterangan', 'Keterangan', 'textarea']] },
+    { key: 'penduduk-sementara', label: 'Buku Penduduk Sementara', fields: [['nik', 'NIK / identitas'], ['nama', 'Nama'], ['tanggal-masuk', 'Tanggal masuk', 'date'], ['tanggal-keluar', 'Tanggal keluar', 'date'], ['alamat-asal', 'Alamat asal'], ['tujuan', 'Tujuan kedatangan']] },
+    { key: 'ktp-kk', label: 'Buku KTP dan Buku KK', fields: [['nik', 'NIK'], ['no_kk', 'Nomor KK'], ['nama', 'Nama kepala keluarga'], ['jenis', 'Jenis dokumen', 'select', ['KTP', 'KK']], ['tanggal', 'Tanggal pengajuan', 'date'], ['status', 'Status']] }
+  ] },
+  { category: 'Keuangan', books: [
+    { key: 'apb-desa', label: 'Buku APB Desa', fields: [['tahun', 'Tahun', 'number'], ['kode', 'Kode rekening'], ['uraian', 'Uraian'], ['jenis', 'Jenis', 'select', ['Pendapatan', 'Belanja', 'Pembiayaan']], ['nilai', 'Nilai (Rp)', 'number']] },
+    { key: 'rab-desa', label: 'Buku Rencana Anggaran Biaya', fields: [['nomor', 'Nomor RAB'], ['kegiatan', 'Kegiatan'], ['tahun', 'Tahun', 'number'], ['volume', 'Volume'], ['nilai', 'Nilai (Rp)', 'number'], ['keterangan', 'Keterangan', 'textarea']] },
+    { key: 'kas-kegiatan', label: 'Buku Kas Pembantu Kegiatan', fields: [['tanggal', 'Tanggal', 'date'], ['kegiatan', 'Kegiatan'], ['uraian', 'Uraian'], ['penerimaan', 'Penerimaan (Rp)', 'number'], ['pengeluaran', 'Pengeluaran (Rp)', 'number']] },
+    { key: 'kas-umum', label: 'Buku Kas Umum', fields: [['tanggal', 'Tanggal', 'date'], ['nomor', 'Nomor bukti'], ['uraian', 'Uraian'], ['penerimaan', 'Penerimaan (Rp)', 'number'], ['pengeluaran', 'Pengeluaran (Rp)', 'number']] },
+    { key: 'kas-pembantu', label: 'Buku Kas Pembantu', fields: [['tanggal', 'Tanggal', 'date'], ['jenis', 'Jenis kas'], ['uraian', 'Uraian'], ['penerimaan', 'Penerimaan (Rp)', 'number'], ['pengeluaran', 'Pengeluaran (Rp)', 'number']] },
+    { key: 'bank-desa', label: 'Buku Bank Desa', fields: [['tanggal', 'Tanggal', 'date'], ['bank', 'Nama bank'], ['nomor_rekening', 'Nomor rekening'], ['uraian', 'Uraian'], ['debit', 'Debit (Rp)', 'number'], ['kredit', 'Kredit (Rp)', 'number']] }
+  ] },
+  { category: 'Pembangunan', books: [
+    { key: 'rkp-desa', label: 'Buku Rencana Kerja Pembangunan', fields: [['tahun', 'Tahun', 'number'], ['nama', 'Nama kegiatan'], ['lokasi', 'Lokasi'], ['volume', 'Volume'], ['nilai', 'Anggaran (Rp)', 'number'], ['status', 'Status']] },
+    { key: 'kegiatan-pembangunan', label: 'Buku Kegiatan Pembangunan', fields: [['tanggal', 'Tanggal', 'date'], ['nama', 'Nama kegiatan'], ['lokasi', 'Lokasi'], ['pelaksana', 'Pelaksana'], ['nilai', 'Anggaran (Rp)', 'number'], ['status', 'Status']] },
+    { key: 'hasil-pembangunan', label: 'Buku Inventaris Hasil-Hasil Pembangunan', fields: [['nama', 'Nama hasil pembangunan'], ['tahun', 'Tahun', 'number'], ['lokasi', 'Lokasi'], ['nilai', 'Nilai aset (Rp)', 'number'], ['kondisi', 'Kondisi']] },
+    { key: 'kpm-desa', label: 'Buku Kader Pemberdayaan Masyarakat', fields: [['nama', 'Nama kader'], ['nik', 'NIK'], ['dusun', 'Dusun'], ['bidang', 'Bidang pemberdayaan'], ['kontak', 'Kontak'], ['status', 'Status']] }
+  ] },
+  { category: 'Kelembagaan', books: [
+    { key: 'lembaga-desa', label: 'Lembaga Desa', fields: [['nama', 'Nama lembaga'], ['ketua', 'Ketua'], ['alamat', 'Alamat'], ['jumlah_anggota', 'Jumlah anggota', 'number'], ['status', 'Status']] },
+    { key: 'anggota-pkk', label: 'Anggota PKK', fields: [['nama', 'Nama anggota'], ['jabatan', 'Jabatan'], ['pokja', 'Kelompok kerja'], ['dusun', 'Dusun'], ['kontak', 'Kontak']] },
+    { key: 'anggota-bpd', label: 'Anggota BPD', fields: [['nama', 'Nama anggota'], ['jabatan', 'Jabatan'], ['periode', 'Periode'], ['dusun', 'Dusun'], ['kontak', 'Kontak']] },
+    { key: 'keputusan-bpd', label: 'Keputusan BPD', fields: [['nomor', 'Nomor keputusan'], ['tanggal', 'Tanggal', 'date'], ['tentang', 'Tentang', 'textarea'], ['status', 'Status']] },
+    { key: 'kegiatan-bpd', label: 'Kegiatan BPD', fields: [['tanggal', 'Tanggal', 'date'], ['nama', 'Nama kegiatan'], ['tempat', 'Tempat'], ['peserta', 'Jumlah peserta', 'number'], ['keterangan', 'Keterangan', 'textarea']] },
+    { key: 'agenda-bpd', label: 'Agenda BPD', fields: [['tanggal', 'Tanggal', 'date'], ['agenda', 'Agenda'], ['tempat', 'Tempat'], ['peserta', 'Peserta'], ['status', 'Status']] }
+  ] }
+];
+const administrationBookMap = new Map(administrationBooks.flatMap(group => group.books.map(book => [book.key, { ...book, category: group.category }])));
+
 const resources = {
   sambutan: { label: 'Sambutan Kades', singular: 'Sambutan', singleton: true, fields: [
     { key: 'title', label: 'Judul', required: true }, { key: 'nama', label: 'Nama Kepala Desa', required: true },
@@ -603,6 +647,13 @@ async function initDb() {
       table.unique(['arah', 'nomor_agenda']);
     });
   }
+  if (!await db.schema.hasTable('administration_records')) {
+    await db.schema.createTable('administration_records', table => {
+      table.increments('id').primary(); table.string('book_key', 80).notNullable().index();
+      table.text('record_data').notNullable(); table.integer('created_by').unsigned().nullable();
+      table.timestamp('created_at').defaultTo(db.fn.now()); table.timestamp('updated_at').defaultTo(db.fn.now()); table.timestamp('deleted_at').nullable();
+    });
+  }
   if (!await db.schema.hasTable('pbb_sppt')) {
     await db.schema.createTable('pbb_sppt', table => {
       table.increments('id').primary(); table.integer('penduduk_id').unsigned().nullable().index();
@@ -890,6 +941,59 @@ async function getPopulationSummary() {
     pendidikan: education.map(row => ({ label: row.label, total: Number(row.total || 0) })),
     status_perkawinan: marital.map(row => ({ label: row.label, total: Number(row.total || 0) }))
   };
+}
+
+function parseAdministrationRecord(record) {
+  try { return JSON.parse(record.record_data || '{}'); } catch (_error) { return {}; }
+}
+
+async function getAdministrationDashboard(summary) {
+  const [records, temporary, agendaCount, residents] = await Promise.all([
+    db('administration_records').whereNull('deleted_at').select('book_key', 'record_data'),
+    db('penduduk').where({ status_kependudukan: 'sementara' }).whereNull('deleted_at').count({ total: '*' }).first(),
+    db('agenda_surat').whereNull('deleted_at').count({ total: '*' }).first(),
+    db('penduduk').where({ status_kependudukan: 'aktif', status_hidup: 'hidup' }).whereNull('deleted_at').whereNotNull('tanggal_lahir').select('jenis_kelamin', 'tanggal_lahir')
+  ]);
+  const counts = new Map();
+  const totals = new Map();
+  records.forEach(record => {
+    counts.set(record.book_key, (counts.get(record.book_key) || 0) + 1);
+    const data = parseAdministrationRecord(record);
+    for (const field of ['luas_m2', 'nilai']) {
+      const amount = Number(data[field]);
+      if (Number.isFinite(amount)) totals.set(`${record.book_key}:${field}`, (totals.get(`${record.book_key}:${field}`) || 0) + amount);
+    }
+  });
+  const value = key => counts.get(key) || 0;
+  const amount = (key, field) => totals.get(`${key}:${field}`) || 0;
+  const general = [
+    ['Peraturan Desa', value('peraturan-desa')], ['Keputusan Kepala Desa', value('keputusan-kades')], ['Inventaris Desa', value('inventaris-desa')],
+    ['Aparat Pemerintah Desa', value('aparat-desa')], ['Buku Agenda', value('agenda')], ['Surat Tercatat', Number(agendaCount.total || 0)],
+    ['Lembaran & Berita Desa', value('lembaran-desa')], ['Tanah Kas Desa', amount('tanah-kas-desa', 'luas_m2'), 'm²'], ['Luas Tanah Desa', amount('tanah-desa', 'luas_m2'), 'm²']
+  ];
+  const population = [
+    ['Jumlah Total Penduduk', summary.total], ['Laki-Laki', summary.laki_laki], ['Perempuan', summary.perempuan],
+    ['Kepala Keluarga', summary.kepala_keluarga], ['Penduduk Sementara', Number(temporary.total || 0) + value('penduduk-sementara')], ['Mutasi Penduduk', summary.pindah]
+  ];
+  const finance = [['APB Desa', value('apb-desa')], ['RAB Desa', value('rab-desa')], ['Kas Kegiatan', value('kas-kegiatan')], ['Kas Umum', value('kas-umum')], ['Kas Pembantu', value('kas-pembantu')], ['Buku Bank Desa', value('bank-desa')]];
+  const development = [['RKP Desa', value('rkp-desa')], ['Kegiatan Desa', value('kegiatan-pembangunan')], ['KPM Desa', value('kpm-desa')]];
+  const institutions = [['Lembaga Desa', value('lembaga-desa')], ['Anggota PKK', value('anggota-pkk')], ['Anggota BPD', value('anggota-bpd')], ['Keputusan BPD', value('keputusan-bpd')], ['Kegiatan BPD', value('kegiatan-bpd')], ['Agenda BPD', value('agenda-bpd')]];
+  const ageLabels = ['0-4', '5-9', '10-14', '15-19', '20-24', '25-29', '30-34', '35-39', '40-44', '45-49', '50-54', '55-59', '60-64', '65-69', '70-74', '75+'];
+  const pyramid = ageLabels.map(label => ({ label, laki_laki: 0, perempuan: 0 }));
+  const today = new Date();
+  residents.forEach(resident => {
+    const birth = new Date(`${String(resident.tanggal_lahir).slice(0, 10)}T00:00:00`);
+    if (Number.isNaN(birth.getTime())) return;
+    let age = today.getFullYear() - birth.getFullYear();
+    if (today.getMonth() < birth.getMonth() || (today.getMonth() === birth.getMonth() && today.getDate() < birth.getDate())) age -= 1;
+    if (age < 0) return;
+    const band = pyramid[Math.min(Math.floor(age / 5), pyramid.length - 1)];
+    if (resident.jenis_kelamin === 'L') band.laki_laki += 1;
+    if (resident.jenis_kelamin === 'P') band.perempuan += 1;
+  });
+  const malePercent = summary.total ? Math.round((summary.laki_laki / summary.total) * 100) : 50;
+  const maxAgeCount = Math.max(1, ...pyramid.flatMap(row => [row.laki_laki, row.perempuan]));
+  return { general, population, finance, development, institutions, pyramid, malePercent, femalePercent: 100 - malePercent, maxAgeCount, records: counts };
 }
 
 const app = express();
@@ -1334,16 +1438,109 @@ app.get('/administrasi', requirePermission('administrasi.read'), async (req, res
     if (statusFilter) residentQuery.andWhere('p.status_kependudukan', statusFilter);
     if (areaFilter) residentQuery.andWhere(query => query.where('p.dusun', 'like', `%${areaFilter}%`).orWhere('p.rt', 'like', `%${areaFilter}%`).orWhere('p.rw', 'like', `%${areaFilter}%`));
     const [families, residents, summary, agendas] = await Promise.all([
-      db('keluarga').whereNull('deleted_at').orderBy('no_kk').limit(1000),
-      residentQuery.orderBy('p.nama_lengkap').limit(500),
+      db('keluarga').whereNull('deleted_at').orderBy('id', 'desc').limit(1000),
+      residentQuery.orderBy('p.id', 'desc').limit(500),
       getPopulationSummary(),
       db('agenda_surat').whereNull('deleted_at').orderBy('created_at', 'desc').limit(200)
     ]);
+    const dashboard = await getAdministrationDashboard(summary);
     res.render('admin-administration', {
-      page: 'digital-administration', pageTitle: 'Administrasi Desa', resourceType: '',
+      page: 'digital-administration', pageTitle: 'Administrasi Desa', resourceType: '', mode: 'dashboard', dashboard,
+      books: administrationBooks,
       families, residents, summary, agendas, searchTerm, statusFilter, areaFilter,
       editableFamily: null, editableResident: null, csrfToken: res.locals.csrfToken
     });
+  } catch (error) { next(error); }
+});
+
+app.get('/administrasi/penduduk', requirePermission('administrasi.read'), async (req, res, next) => {
+  try {
+    const searchTerm = String(req.query.q || '').trim().slice(0, 100);
+    const statusFilter = String(req.query.status || '').trim().slice(0, 20);
+    const areaFilter = String(req.query.area || '').trim().slice(0, 100);
+    const residentQuery = db('penduduk as p').leftJoin('keluarga as k', 'p.keluarga_id', 'k.id').select('p.*', 'k.kepala_keluarga as kepala_keluarga').whereNull('p.deleted_at');
+    if (searchTerm) {
+      const pattern = `%${searchTerm}%`;
+      residentQuery.andWhere(query => query.where('p.nik', 'like', pattern).orWhere('p.nama_lengkap', 'like', pattern).orWhere('p.no_kk', 'like', pattern));
+    }
+    if (statusFilter) residentQuery.andWhere('p.status_kependudukan', statusFilter);
+    if (areaFilter) residentQuery.andWhere(query => query.where('p.dusun', 'like', `%${areaFilter}%`).orWhere('p.rt', 'like', `%${areaFilter}%`).orWhere('p.rw', 'like', `%${areaFilter}%`));
+    const [families, residents, summary, agendas] = await Promise.all([
+      db('keluarga').whereNull('deleted_at').orderBy('no_kk').limit(1000), residentQuery.orderBy('p.nama_lengkap').limit(500),
+      getPopulationSummary(), db('agenda_surat').whereNull('deleted_at').orderBy('created_at', 'desc').limit(200)
+    ]);
+    res.render('admin-administration', {
+      pageTitle: 'Buku Induk Penduduk', mode: 'residents', books: administrationBooks,
+      families, residents, summary, agendas, searchTerm, statusFilter, areaFilter,
+      editableFamily: null, editableResident: null, csrfToken: res.locals.csrfToken
+    });
+  } catch (error) { next(error); }
+});
+
+app.get('/administrasi/klasifikasi', requirePermission('administrasi.read'), async (req, res, next) => {
+  try {
+    const dimension = ['agama', 'pendidikan', 'pekerjaan', 'status_perkawinan', 'jenis_kelamin', 'dusun', 'rt', 'rw', 'umur'].includes(String(req.query.by || '')) ? String(req.query.by) : 'agama';
+    const filter = String(req.query.q || '').trim().slice(0, 100);
+    let rows;
+    if (dimension === 'umur') {
+      const residents = await db('penduduk').where({ status_kependudukan: 'aktif', status_hidup: 'hidup' }).whereNull('deleted_at').whereNotNull('tanggal_lahir').select('tanggal_lahir');
+      const ageCounts = new Map();
+      const today = new Date();
+      residents.forEach(resident => {
+        const birth = new Date(`${String(resident.tanggal_lahir).slice(0, 10)}T00:00:00`);
+        if (Number.isNaN(birth.getTime())) return;
+        let age = today.getFullYear() - birth.getFullYear();
+        if (today.getMonth() < birth.getMonth() || (today.getMonth() === birth.getMonth() && today.getDate() < birth.getDate())) age -= 1;
+        if (age < 0) return;
+        const label = age >= 75 ? '75+' : `${Math.floor(age / 5) * 5}-${Math.floor(age / 5) * 5 + 4}`;
+        ageCounts.set(label, (ageCounts.get(label) || 0) + 1);
+      });
+      rows = [...ageCounts].map(([label, total]) => ({ label, total })).filter(row => !filter || row.label.includes(filter)).sort((a, b) => Number.parseInt(a.label, 10) - Number.parseInt(b.label, 10));
+    } else {
+      const query = db('penduduk').where({ status_kependudukan: 'aktif', status_hidup: 'hidup' }).whereNull('deleted_at').whereNotNull(dimension).whereNot(dimension, '');
+      if (filter) query.andWhere(dimension, 'like', `%${filter}%`);
+      rows = await query.select(`${dimension} as label`).count({ total: '*' }).groupBy(dimension).orderBy(dimension);
+    }
+    const summary = await getPopulationSummary();
+    res.render('admin-administration', { pageTitle: 'Klasifikasi Data Penduduk', mode: 'classification', books: administrationBooks, summary, classification: rows, dimension, filter, csrfToken: res.locals.csrfToken });
+  } catch (error) { next(error); }
+});
+
+app.get('/administrasi/prodeskel', requirePermission('administrasi.read'), async (req, res) => {
+  const summary = await getPopulationSummary();
+  res.render('admin-administration', { pageTitle: 'Sinkronisasi PRODESKEL', mode: 'prodeskel', books: administrationBooks, summary, csrfToken: res.locals.csrfToken });
+});
+
+app.get('/administrasi/buku/:key/export.csv', requirePermission('administrasi.read'), async (req, res, next) => {
+  try {
+    const book = administrationBookMap.get(req.params.key);
+    if (!book || !book.fields.length) return res.status(404).send('Buku administrasi tidak ditemukan.');
+    const records = await db('administration_records').where({ book_key: book.key }).whereNull('deleted_at').orderBy('id');
+    const escape = value => `"${String(value ?? '').replace(/"/g, '""')}"`;
+    const lines = [book.fields.map(([, label]) => escape(label)).join(','), ...records.map(record => {
+      const data = parseAdministrationRecord(record);
+      return book.fields.map(([key]) => escape(data[key])).join(',');
+    })];
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${book.key}.csv"`);
+    res.send(`\uFEFF${lines.join('\r\n')}`);
+  } catch (error) { next(error); }
+});
+
+app.get('/administrasi/buku/:key', requirePermission('administrasi.read'), async (req, res, next) => {
+  try {
+    const book = administrationBookMap.get(req.params.key);
+    if (!book) return res.status(404).send('Buku administrasi tidak ditemukan.');
+    if (book.href) return res.redirect(book.href);
+    const searchTerm = String(req.query.q || '').trim().slice(0, 100).toLocaleLowerCase('id-ID');
+    const statusFilter = String(req.query.status || '').trim().slice(0, 80);
+    const stored = await db('administration_records').where({ book_key: book.key }).whereNull('deleted_at').orderBy('id', 'desc').limit(1000);
+    const records = stored.map(record => ({ ...record, data: parseAdministrationRecord(record) })).filter(record => {
+      const matchesSearch = !searchTerm || Object.values(record.data).some(value => String(value ?? '').toLocaleLowerCase('id-ID').includes(searchTerm));
+      return matchesSearch && (!statusFilter || String(record.data.status || '') === statusFilter);
+    });
+    const editableRecord = req.query.edit ? records.find(record => Number(record.id) === Number(req.query.edit)) || null : null;
+    res.render('admin-administration', { pageTitle: book.label, mode: 'book', books: administrationBooks, book, records, editableRecord, searchTerm: req.query.q || '', statusFilter, csrfToken: res.locals.csrfToken });
   } catch (error) { next(error); }
 });
 
@@ -1357,7 +1554,7 @@ app.get('/administrasi/keluarga/:id/edit', requirePermission('administrasi.read'
       getPopulationSummary(),
       db('agenda_surat').whereNull('deleted_at').orderBy('created_at', 'desc').limit(200)
     ]);
-    res.render('admin-administration', { pageTitle: 'Edit Data Keluarga', families, residents, summary, agendas, editableFamily, editableResident: null, searchTerm: '', statusFilter: '', areaFilter: '', csrfToken: res.locals.csrfToken });
+    res.render('admin-administration', { pageTitle: 'Edit Data Keluarga', mode: 'residents', books: administrationBooks, families, residents, summary, agendas, editableFamily, editableResident: null, searchTerm: '', statusFilter: '', areaFilter: '', csrfToken: res.locals.csrfToken });
   } catch (error) { next(error); }
 });
 
@@ -1371,7 +1568,7 @@ app.get('/administrasi/penduduk/:id/edit', requirePermission('administrasi.read'
       getPopulationSummary(),
       db('agenda_surat').whereNull('deleted_at').orderBy('created_at', 'desc').limit(200)
     ]);
-    res.render('admin-administration', { pageTitle: 'Edit Data Penduduk', families, residents, summary, agendas, editableFamily: null, editableResident, searchTerm: '', statusFilter: '', areaFilter: '', csrfToken: res.locals.csrfToken });
+    res.render('admin-administration', { pageTitle: 'Edit Data Penduduk', mode: 'residents', books: administrationBooks, families, residents, summary, agendas, editableFamily: null, editableResident, searchTerm: '', statusFilter: '', areaFilter: '', csrfToken: res.locals.csrfToken });
   } catch (error) { next(error); }
 });
 
@@ -1454,6 +1651,75 @@ async function saveResident(req, res, next, id = null) {
     res.redirect('/administrasi');
   } catch (error) { next(error); }
 }
+
+async function syncMutationResident(nik) {
+  if (!/^\d{16}$/.test(String(nik || ''))) return;
+  const rows = await db('administration_records').where({ book_key: 'mutasi-penduduk' }).whereNull('deleted_at').orderBy('id', 'desc').limit(1000);
+  const latest = rows.map(parseAdministrationRecord).find(record => record.nik === nik);
+  const resident = await db('penduduk').where({ nik }).whereNull('deleted_at').first();
+  if (!resident) return;
+  await db('penduduk').where({ id: resident.id }).update({
+    status_kependudukan: latest?.jenis === 'Pindah' ? 'pindah' : 'aktif',
+    status_hidup: latest?.jenis === 'Meninggal' ? 'meninggal' : 'hidup', updated_at: db.fn.now()
+  });
+}
+
+async function saveAdministrationRecord(req, res, next, id = null) {
+  try {
+    const book = administrationBookMap.get(req.params.key);
+    if (!book || !book.fields.length) return res.status(404).send('Buku administrasi tidak ditemukan.');
+    const previous = id ? await db('administration_records').where({ id, book_key: book.key }).whereNull('deleted_at').first() : null;
+    if (id && !previous) return res.status(404).send('Data buku tidak ditemukan.');
+    const data = {};
+    for (const [key, , type, options] of book.fields) {
+      const raw = String(req.body[key] || '').trim().slice(0, 2000);
+      if (type === 'number' && raw && !Number.isFinite(Number(raw))) {
+        flash(req, 'Nilai angka tidak valid.');
+        return res.redirect(`/administrasi/buku/${book.key}`);
+      }
+      if (type === 'select' && raw && !options.includes(raw)) {
+        flash(req, 'Pilihan data tidak valid.');
+        return res.redirect(`/administrasi/buku/${book.key}`);
+      }
+      if (type === 'date' && raw && (!/^\d{4}-\d{2}-\d{2}$/.test(raw) || Number.isNaN(Date.parse(raw)))) {
+        flash(req, 'Tanggal tidak valid.');
+        return res.redirect(`/administrasi/buku/${book.key}`);
+      }
+      data[key] = type === 'number' && raw ? Number(raw) : raw;
+    }
+    if (!Object.values(data).some(value => value !== '' && value !== null)) {
+      flash(req, 'Isi setidaknya satu kolom sebelum menyimpan.');
+      return res.redirect(`/administrasi/buku/${book.key}`);
+    }
+    const values = { record_data: JSON.stringify(data), updated_at: db.fn.now() };
+    if (id) await db('administration_records').where({ id }).update(values);
+    else await db('administration_records').insert({ book_key: book.key, ...values, created_by: req.session.admin?.id || null });
+    if (book.key === 'mutasi-penduduk') {
+      const oldNik = previous ? parseAdministrationRecord(previous).nik : '';
+      await syncMutationResident(oldNik);
+      await syncMutationResident(data.nik);
+    }
+    await recordActivity(req, 'Administrasi', id ? 'ubah' : 'tambah', `${id ? 'Memperbarui' : 'Menambahkan'} data: ${book.label}`);
+    flash(req, id ? 'Data buku berhasil diperbarui.' : 'Data buku berhasil ditambahkan.');
+    res.redirect(`/administrasi/buku/${book.key}`);
+  } catch (error) { next(error); }
+}
+
+app.post('/administrasi/buku/:key', requirePermission('administrasi.write'), verifyCsrf, (req, res, next) => saveAdministrationRecord(req, res, next));
+app.post('/administrasi/buku/:key/:id', requirePermission('administrasi.write'), verifyCsrf, (req, res, next) => saveAdministrationRecord(req, res, next, Number(req.params.id)));
+app.post('/administrasi/buku/:key/:id/archive', requirePermission('administrasi.write'), verifyCsrf, async (req, res, next) => {
+  try {
+    const book = administrationBookMap.get(req.params.key);
+    if (!book) return res.status(404).send('Buku administrasi tidak ditemukan.');
+    const record = await db('administration_records').where({ id: req.params.id, book_key: book.key }).whereNull('deleted_at').first();
+    if (!record) return res.status(404).send('Data buku tidak ditemukan.');
+    await db('administration_records').where({ id: record.id }).update({ deleted_at: db.fn.now(), updated_at: db.fn.now() });
+    if (book.key === 'mutasi-penduduk') await syncMutationResident(parseAdministrationRecord(record).nik);
+    await recordActivity(req, 'Administrasi', 'hapus', `Menghapus data: ${book.label}`);
+    flash(req, 'Data buku berhasil dihapus.');
+    res.redirect(`/administrasi/buku/${book.key}`);
+  } catch (error) { next(error); }
+});
 
 app.post('/administrasi/keluarga', requirePermission('administrasi.write'), verifyCsrf, (req, res, next) => saveFamily(req, res, next));
 app.post('/administrasi/keluarga/:id', requirePermission('administrasi.write'), verifyCsrf, (req, res, next) => saveFamily(req, res, next, Number(req.params.id)));
