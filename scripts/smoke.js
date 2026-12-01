@@ -212,6 +212,7 @@ async function run() {
     assert.match(html, /id="gate-profile-modal"/);
     assert.match(html, /action="\/admin\/logout"/);
     assert.match(html, /class="admin-module-portal"/);
+    assert.doesNotMatch(html, /class="admin-module-brand" href="\//, `${route} brand should not navigate to the public homepage`);
     assert.match(html, /fa-th-large/);
     assert.match(html, /data-gate-avatar/);
     assert.doesNotMatch(html, /aria-label="Navigasi sistem"/, `${route} should not show the old global module-link row`);
@@ -228,6 +229,8 @@ async function run() {
     return html.match(new RegExp(`<select[^>]*name="${field}"[\\s\\S]*?<option value="([^"]+)"[^>]*selected`))?.[1] || '';
   };
   const taxSettingsValues = Object.fromEntries(['bapenda_address', 'nop_prefix', 'active_year', 'njkp_percent', 'minimum_receipt', 'deadline', 'monthly_fine_percent', 'max_fine_months'].map(field => [field, currentTaxSetting(field)]));
+  const originalMinimumReceipt = taxSettingsValues.minimum_receipt;
+  taxSettingsValues.minimum_receipt = '3000000';
   response = await fetch(`${base}/admin/perpajakan/settings`, {
     method: 'POST', redirect: 'manual', headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ _csrf: token, ...taxSettingsValues })
@@ -237,6 +240,14 @@ async function run() {
   html = await response.text();
   assert.match(html, /class="module-flash tax-notice"/);
   assert.match(html, new RegExp(`name="nop_prefix" value="${taxSettingsValues.nop_prefix}"`));
+  const savedMinimumReceipt = html.match(/name="minimum_receipt"[^>]*value="([^"]*)"/)?.[1] || '';
+  assert.equal(savedMinimumReceipt, '3000000', `minimum receipt should save the formatted browser value as digits; got ${savedMinimumReceipt}`);
+  taxSettingsValues.minimum_receipt = originalMinimumReceipt;
+  response = await fetch(`${base}/admin/perpajakan/settings`, {
+    method: 'POST', redirect: 'manual', headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ _csrf: token, ...taxSettingsValues })
+  });
+  assert.equal(response.status, 302);
   assert.doesNotMatch(html, /Desain Kop Cetak|data-add-header-line|name="print_header_design"/);
   response = await fetch(`${base}/admin/pengaturan?tab=print-header`, { headers: { cookie } });
   html = await response.text();
@@ -270,7 +281,11 @@ async function run() {
   assert.doesNotMatch(html, /title="Refresh"/);
   response = await fetch(`${base}/admin/perpajakan?tab=dhkp`, { headers: { cookie } });
   html = await response.text();
-  assert.equal((html.match(/Daftar Himpunan Ketetapan Pajak dan Pembayaran \(DHKP\)/g) || []).length, 2);
+  assert.equal((html.match(/Daftar Himpunan Ketetapan Pajak dan Pembayaran \(DHKP\)/g) || []).length, 1);
+  assert.match(html, /data-toggle-tax-sidebar/);
+  assert.match(html, /name="luas_bangunan"[^>]*required/);
+  assert.match(html, /id="tax-field-map"[^>]*tabindex="0"/);
+  assert.match(html, /<i class="fas fa-save"><\/i>Simpan/);
   const staleTaxIds = (html.match(/<tr\b[\s\S]*?<\/tr>/g) || [])
     .filter(row => row.includes('Smoke Tax Dashboard'))
     .map(row => row.match(/action="\/admin\/perpajakan\/(\d+)\/archive/)?.[1])
@@ -283,7 +298,11 @@ async function run() {
   }
   response = await fetch(`${base}/admin/perpajakan?tab=sppt`, { headers: { cookie } });
   html = await response.text();
-  assert.equal((html.match(/Surat Pemberitahuan Pajak Terutang \(SPPT\)/g) || []).length, 2);
+  assert.equal((html.match(/Surat Pemberitahuan Pajak Terutang \(SPPT\)/g) || []).length, 1);
+  assert.match(html, /export\.xlsx\?type=sppt/);
+  response = await fetch(`${base}/admin/perpajakan?tab=weekly`, { headers: { cookie } });
+  html = await response.text();
+  assert.match(html, /export\.xlsx\?type=weekly/);
   response = await fetch(`${base}/admin/perpajakan?tab=beranda&year=2099`, { headers: { cookie } });
   html = await response.text();
   assert.match(html, /tax-empty-state/);
@@ -303,6 +322,14 @@ async function run() {
   html = await response.text();
   const taxRecordId = html.match(new RegExp(`${taxTestNop}[\\s\\S]*?action="/admin/perpajakan/(\\d+)/archive`))?.[1];
   assert.ok(taxRecordId, 'temporary DHKP record should be listed for cleanup');
+  for (const exportType of ['dhkp', 'sppt', 'weekly']) {
+    response = await fetch(`${base}/admin/perpajakan/export.xlsx?type=${exportType}&year=${taxTestYear}`, { headers: { cookie } });
+    assert.equal(response.status, 200, `${exportType} Excel export should succeed`);
+    assert.match(response.headers.get('content-type'), /application\/vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet/);
+    assert.match(response.headers.get('content-disposition'), new RegExp(`${exportType === 'weekly' ? 'laporan-mingguan' : exportType}-${taxTestYear}\\.xlsx`));
+    const workbookBytes = Buffer.from(await response.arrayBuffer());
+    assert.equal(workbookBytes.subarray(0, 2).toString(), 'PK', `${exportType} export should be an XLSX workbook`);
+  }
   response = await fetch(`${base}/admin/perpajakan/${taxRecordId}/archive`, {
     method: 'POST', redirect: 'manual', headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ _csrf: token })
   });

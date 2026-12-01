@@ -3,14 +3,14 @@
   <form class="tax-modal-form" method="post" action="/admin/perpajakan/settings">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <div class="tax-settings-grid tax-settings-grid-reference">
-      <label class="tax-settings-address">Alamat Bapenda Kabupaten Ciamis <span class="tax-required">*</span><input class="tax-control" name="bapenda_address" value="<%= settings.bapendaAddress %>" maxlength="255" required></label>
-      <label>Kode Awal NOP <span class="tax-required">*</span><input class="tax-control" name="nop_prefix" value="<%= settings.nopPrefix %>" maxlength="40" pattern="[0-9][0-9.-]{2,39}" required></label>
-      <label>Tahun Pajak <span class="tax-required">*</span><select class="tax-control" name="active_year" required><% yearOptions.forEach(yearOption => { %><option value="<%= yearOption %>" <%= String(yearOption) === String(settings.activeYear) ? 'selected' : '' %>><%= yearOption %></option><% }) %></select></label>
-      <label>Nilai Jual Kena Pajak <span class="tax-required">*</span><div class="tax-setting-unit"><input class="tax-control" name="njkp_percent" type="number" min="0.01" max="100" step="0.1" value="<%= settings.njkpPercent %>" required><span>%</span></div></label>
-      <label>Batas Bawah Penerimaan PBB-P2 <span class="tax-required">*</span><div class="tax-setting-unit"><span>Rp</span><input class="tax-control" name="minimum_receipt" type="number" min="0" step="1" value="<%= settings.minimumReceipt %>" required></div></label>
-      <label>Deadline Pelunasan PBB-P2 <span class="tax-required">*</span><input class="tax-control" name="deadline" type="date" value="<%= settings.deadline %>" required></label>
-      <label>Persentase Denda Tunggakan <span class="tax-required">*</span><div class="tax-setting-unit"><input class="tax-control" name="monthly_fine_percent" type="number" min="0" max="100" step="0.1" value="<%= settings.finePercent %>" required><span>%</span></div></label>
-      <label>Denda Tunggakan Maksimal <span class="tax-required">*</span><div class="tax-setting-unit"><input class="tax-control" name="max_fine_months" type="number" min="1" max="1200" step="1" value="<%= settings.maxFineMonths %>" required><span>Bulan</span></div></label>
+      <label class="tax-settings-address">Alamat Bapenda Kabupaten Ciamis<input class="tax-control" name="bapenda_address" value="<%= settings.bapendaAddress %>" maxlength="255" required></label>
+      <label>Kode Awal NOP<input class="tax-control" name="nop_prefix" value="<%= settings.nopPrefix %>" maxlength="40" pattern="[0-9][0-9.-]{2,39}" required></label>
+      <label>Tahun Pajak<select class="tax-control" name="active_year" required><% yearOptions.forEach(yearOption => { %><option value="<%= yearOption %>" <%= String(yearOption) === String(settings.activeYear) ? 'selected' : '' %>><%= yearOption %></option><% }) %></select></label>
+      <label>Nilai Jual Kena Pajak<div class="tax-setting-unit"><input class="tax-control" name="njkp_percent" type="number" min="0.01" max="100" step="0.1" value="<%= settings.njkpPercent %>" required><span>%</span></div></label>
+      <label>Batas Bawah Penerimaan PBB-P2<div class="tax-setting-unit"><span>Rp</span><input class="tax-control" name="minimum_receipt" type="number" min="0" step="1" value="<%= settings.minimumReceipt %>" required></div></label>
+      <label>Deadline Pelunasan PBB-P2<input class="tax-control" name="deadline" type="date" value="<%= settings.deadline %>" required></label>
+      <label>Persentase Denda Tunggakan<div class="tax-setting-unit"><input class="tax-control" name="monthly_fine_percent" type="number" min="0" max="100" step="0.1" value="<%= settings.finePercent %>" required><span>%</span></div></label>
+      <label>Denda Tunggakan Maksimal<div class="tax-setting-unit"><input class="tax-control" name="max_fine_months" type="number" min="1" max="1200" step="1" value="<%= settings.maxFineMonths %>" required><span>Bulan</span></div></label>
     </div>
     <div class="tax-modal-footer"><button class="tax-button" type="submit"><i class="fas fa-save" aria-hidden="true"></i>Simpan Pengaturan</button></div>
   </form>

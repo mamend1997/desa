@@ -1,6 +1,27 @@
 (function(){
   const closeAll = () => document.querySelectorAll('.tax-modal').forEach(modal => { modal.hidden = true; });
-  const rupiahFields = ['faktor_pengurang', 'njop_bumi', 'njop_bangunan', 'njop_tidak_kena_pajak', 'dibayar_tanpa_denda'];
+  const taxShell = document.querySelector('.tax-shell');
+  const sidebarToggle = document.querySelector('[data-toggle-tax-sidebar]');
+  const setSidebarCollapsed = collapsed => {
+    taxShell?.classList.toggle('tax-sidebar-collapsed', collapsed);
+    if (!sidebarToggle) return;
+    sidebarToggle.setAttribute('aria-expanded', String(!collapsed));
+    sidebarToggle.setAttribute('aria-label', collapsed ? 'Perluas sidebar' : 'Ciutkan sidebar');
+    sidebarToggle.title = collapsed ? 'Perluas sidebar' : 'Ciutkan sidebar';
+    sidebarToggle.innerHTML = `<i class="fas ${collapsed ? 'fa-angle-double-right' : 'fa-angle-double-left'}" aria-hidden="true"></i>`;
+  };
+  if (taxShell && sidebarToggle) {
+    let collapsed = false;
+    try { collapsed = localStorage.getItem('tax-sidebar-collapsed') === 'true'; } catch (_) {}
+    setSidebarCollapsed(collapsed);
+    sidebarToggle.addEventListener('click', () => {
+      collapsed = !taxShell.classList.contains('tax-sidebar-collapsed');
+      setSidebarCollapsed(collapsed);
+      try { localStorage.setItem('tax-sidebar-collapsed', String(collapsed)); } catch (_) {}
+    });
+  }
+
+  const rupiahFields = ['faktor_pengurang', 'njop_bumi', 'njop_bangunan', 'njop_tidak_kena_pajak', 'dibayar_tanpa_denda', 'minimum_receipt'];
   const formatRupiah = value => {
     const digits = String(value || '').replace(/\D/g, '');
     return digits ? Number(digits).toLocaleString('id-ID') : '';
@@ -63,6 +84,41 @@
       firstPanel.hidden = false;
     }
     dhkpModal.querySelectorAll('[data-tax-panel]:not([data-tax-panel="dhkp-data"])').forEach(panel => { panel.hidden = true; });
+
+    const dhkpForm = document.getElementById('tax-dhkp-form');
+    if (dhkpForm) {
+      dhkpForm.noValidate = true;
+      dhkpForm.addEventListener('submit', event => {
+        const invalidField = [...dhkpForm.querySelectorAll('input, select, textarea')].find(field => !field.validity.valid);
+        const polygonInput = document.getElementById('tax-coordinate-polygon');
+        const missingLocation = !invalidField && !String(polygonInput?.value || '').trim();
+        if (!invalidField && !missingLocation) return;
+
+        event.preventDefault();
+        const tabName = invalidField?.closest('[data-tax-panel]')?.dataset.taxPanel || 'dhkp-map';
+        const tabButton = dhkpModal.querySelector(`[data-tax-tab="${tabName}"]`);
+        tabButton?.click();
+
+        const notice = document.createElement('p');
+        notice.className = 'module-flash tax-notice';
+        notice.setAttribute('role', 'alert');
+        notice.setAttribute('aria-live', 'assertive');
+        notice.textContent = invalidField
+          ? 'Lengkapi field wajib pada tab ini sebelum menyimpan.'
+          : 'Tentukan lokasi objek pajak pada peta sebelum menyimpan.';
+        document.body.append(notice);
+        window.setTimeout(() => {
+          notice.classList.add('is-leaving');
+          window.setTimeout(() => notice.remove(), 250);
+        }, 1750);
+
+        requestAnimationFrame(() => {
+          const target = invalidField || document.getElementById('tax-field-map');
+          target?.focus({ preventScroll: true });
+          target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        });
+      });
+    }
   }
 
   document.querySelectorAll('[data-open-payment]').forEach(button => {

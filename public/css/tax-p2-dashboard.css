@@ -139,3 +139,21 @@
 
 html.tax-workspace-document, body.tax-workspace { scrollbar-width: none; -ms-overflow-style: none; }
 html.tax-workspace-document::-webkit-scrollbar, body.tax-workspace::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.tax-shell { transition:grid-template-columns .2s ease; }
+.tax-sidebar-brand { justify-content:space-between; }
+.tax-sidebar-toggle { width:32px;height:32px;display:grid;flex:0 0 auto;place-items:center;border:1px solid rgba(255,255,255,.28);border-radius:5px;background:rgba(255,255,255,.08);color:#fff;cursor:pointer; }
+.tax-sidebar-toggle:hover { background:rgba(255,255,255,.16); }
+.tax-map:focus-visible { outline:3px solid #f5c451;outline-offset:2px; }
+@media(min-width:901px) {
+  .tax-shell.tax-sidebar-collapsed { grid-template-columns:64px minmax(0,1fr); }
+  .tax-shell.tax-sidebar-collapsed .tax-sidebar-brand { justify-content:center;padding:0 6px; }
+  .tax-shell.tax-sidebar-collapsed .tax-sidebar-brand>div { display:none; }
+  .tax-shell.tax-sidebar-collapsed .tax-sidebar-toggle { width:40px; }
+  .tax-shell.tax-sidebar-collapsed .tax-sidebar-nav { padding-inline:6px; }
+  .tax-shell.tax-sidebar-collapsed .tax-sidebar-nav a { justify-content:center;gap:0;padding-inline:0;font-size:0; }
+  .tax-shell.tax-sidebar-collapsed .tax-sidebar-nav a i { font-size:14px; }
+  .tax-shell.tax-sidebar-collapsed .tax-sidebar-footer { left:6px;right:6px; }
+  .tax-shell.tax-sidebar-collapsed .tax-sidebar-footer a,
+  .tax-shell.tax-sidebar-collapsed .tax-sidebar-footer button { gap:0;padding-inline:0;font-size:0; }
+  .tax-shell.tax-sidebar-collapsed .tax-sidebar-footer i { font-size:14px; }
+}

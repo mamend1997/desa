@@ -2290,11 +2290,11 @@ app.post('/admin/perpajakan/settings', requirePermission('perpajakan.write'), ve
     const deadline = String(req.body.deadline || '').trim();
     const finePercent = Number(String(req.body.monthly_fine_percent || '').replace(',', '.'));
     const njkpPercent = Number(String(req.body.njkp_percent || '').replace(',', '.'));
-    const minimumReceipt = Number(String(req.body.minimum_receipt || '').replace(',', '.'));
+    const minimumReceipt = parsePbbCurrency(req.body.minimum_receipt);
     const maxFineMonths = Number(req.body.max_fine_months);
     const bapendaAddress = String(req.body.bapenda_address || '').trim().slice(0, 255);
     const nopPrefix = String(req.body.nop_prefix || '').trim().slice(0, 40);
-    const deadlineDate = new Date(`${deadline}T00:00:00`);
+    const deadlineDate = new Date(`${deadline}T00:00:00Z`);
     if (!/^\d{4}$/.test(activeYear) || Number(activeYear) < 2000 || Number(activeYear) > 2100
       || !/^\d{4}-\d{2}-\d{2}$/.test(deadline) || Number.isNaN(deadlineDate.getTime())
       || deadlineDate.toISOString().slice(0, 10) !== deadline
@@ -2394,6 +2394,7 @@ app.get('/admin/perpajakan/export.xlsx', requirePermission('perpajakan.read'), a
   try {
     const settings = await getPbbSettings();
     const year = String(req.query.year || settings.activeYear);
+    const type = ['sppt', 'weekly'].includes(String(req.query.type)) ? String(req.query.type) : 'dhkp';
     const builder = db('pbb_sppt').whereNull('deleted_at').where({ tahun_pajak: Number(year) });
     const dusun = String(req.query.dusun || '').trim().slice(0, 100);
     const blok = String(req.query.blok || '').trim().slice(0, 40);
@@ -2404,35 +2405,90 @@ app.get('/admin/perpajakan/export.xlsx', requirePermission('perpajakan.read'), a
     const rows = await builder.orderBy('dusun').orderBy('nomor_blok').orderBy('nop').limit(3000);
     const workbook = new ExcelJS.Workbook();
     workbook.creator = 'Desa Panyingkiran';
-    const sheet = workbook.addWorksheet(`DHKP ${year}`, { views: [{ state: 'frozen', ySplit: 1 }] });
-    sheet.columns = [
-      { header: 'No', key: 'no', width: 7 }, { header: 'NOP', key: 'nop', width: 25 },
-      { header: 'Nama Wajib Pajak', key: 'nama', width: 30 }, { header: 'Nomor Bidang', key: 'bidang', width: 18 },
-      { header: 'Nomor Blok', key: 'blok', width: 18 }, { header: 'Buku', key: 'buku', width: 14 },
-      { header: 'Dusun', key: 'dusun', width: 20 }, { header: 'Tahun Pajak', key: 'tahun', width: 12 },
-      { header: 'Luas Bumi (m2)', key: 'luasBumi', width: 16 }, { header: 'Luas Bangunan (m2)', key: 'luasBangunan', width: 20 },
-      { header: 'NJOP Bumi (Rp)', key: 'njopBumi', width: 18 }, { header: 'NJOP Bangunan (Rp)', key: 'njopBangunan', width: 20 },
-      { header: 'NJOP Tidak Kena Pajak (Rp)', key: 'njopTkp', width: 26 }, { header: 'Faktor Pengurang (Rp)', key: 'faktor', width: 21 }, { header: 'NJKP (%)', key: 'njkp', width: 12 },
-      { header: 'PBB Terutang (Rp)', key: 'pokok', width: 19 }, { header: 'Dibayar (Rp)', key: 'paid', width: 17 },
-      { header: 'Status', key: 'status', width: 16 }
-    ];
+    const sheetName = type === 'sppt' ? `SPPT ${year}` : type === 'weekly' ? `Mingguan ${year}` : `DHKP ${year}`;
+    const sheet = workbook.addWorksheet(sheetName, { views: [{ state: 'frozen', ySplit: 1 }] });
+    if (type === 'weekly') {
+      sheet.columns = [
+        { header: 'No', key: 'no', width: 8 }, { header: 'Dusun', key: 'dusun', width: 24 },
+        { header: 'Tahun Pajak', key: 'year', width: 14 }, { header: 'Jumlah SPPT', key: 'count', width: 14 },
+        { header: 'PBB Terutang (Rp)', key: 'principal', width: 20 }, { header: 'Penerimaan (Rp)', key: 'paid', width: 20 },
+        { header: 'Sisa Pokok (Rp)', key: 'remaining', width: 20 }, { header: 'Realisasi (%)', key: 'realization', width: 16 }
+      ];
+      const byDusun = new Map();
+      rows.forEach(row => {
+        const name = row.dusun || 'Belum diisi';
+        const summary = byDusun.get(name) || { count: 0, principal: 0, paid: 0 };
+        const calculation = calculatePbb(row, settings);
+        summary.count += 1;
+        summary.principal += calculation.pokok;
+        summary.paid += calculation.paid;
+        byDusun.set(name, summary);
+      });
+      let index = 1;
+      for (const [dusun, summary] of byDusun) {
+        sheet.addRow({
+          no: index++, dusun, year, count: summary.count, principal: summary.principal,
+          paid: summary.paid, remaining: Math.max(0, summary.principal - summary.paid),
+          realization: summary.principal ? summary.paid / summary.principal * 100 : 0
+        });
+      }
+      const total = [...byDusun.values()].reduce((sum, summary) => ({
+        count: sum.count + summary.count, principal: sum.principal + summary.principal, paid: sum.paid + summary.paid
+      }), { count: 0, principal: 0, paid: 0 });
+      sheet.addRow({
+        dusun: 'JUMLAH', year, count: total.count, principal: total.principal, paid: total.paid,
+        remaining: Math.max(0, total.principal - total.paid), realization: total.principal ? total.paid / total.principal * 100 : 0
+      });
+      sheet.getColumn('realization').numFmt = '0.0';
+    } else if (type === 'sppt') {
+      sheet.columns = [
+        { header: 'No', key: 'no', width: 8 }, { header: 'NOP', key: 'nop', width: 25 },
+        { header: 'Nama Wajib Pajak', key: 'name', width: 30 }, { header: 'Buku DHKP', key: 'book', width: 14 },
+        { header: 'Nomor Bidang', key: 'field', width: 18 }, { header: 'Blok', key: 'block', width: 18 },
+        { header: 'Dusun', key: 'dusun', width: 20 }, { header: 'Tahun Pajak', key: 'year', width: 14 },
+        { header: 'PBB Terutang (Rp)', key: 'principal', width: 20 }, { header: 'Denda (Rp)', key: 'fine', width: 18 },
+        { header: 'Dibayar (Rp)', key: 'paid', width: 18 }, { header: 'Sisa Tagihan (Rp)', key: 'remaining', width: 20 },
+        { header: 'Tanggal Bayar', key: 'paymentDate', width: 18 }, { header: 'Status', key: 'status', width: 18 }
+      ];
+      rows.forEach((row, index) => {
+        const calculation = calculatePbb(row, settings);
+        sheet.addRow({
+          no: index + 1, nop: row.nop, name: row.nama_wajib_pajak, book: row.buku,
+          field: row.nomor_bidang, block: row.nomor_blok, dusun: row.dusun, year: row.tahun_pajak,
+          principal: calculation.pokok, fine: calculation.fine, paid: calculation.paid,
+          remaining: calculation.tunggakan, paymentDate: row.tanggal_bayar, status: calculation.isPaid ? 'Lunas' : 'Belum Bayar'
+        });
+      });
+    } else {
+      sheet.columns = [
+        { header: 'No', key: 'no', width: 7 }, { header: 'NOP', key: 'nop', width: 25 },
+        { header: 'Nama Wajib Pajak', key: 'nama', width: 30 }, { header: 'Nomor Bidang', key: 'bidang', width: 18 },
+        { header: 'Nomor Blok', key: 'blok', width: 18 }, { header: 'Buku', key: 'buku', width: 14 },
+        { header: 'Dusun', key: 'dusun', width: 20 }, { header: 'Tahun Pajak', key: 'tahun', width: 12 },
+        { header: 'Luas Bumi (m2)', key: 'luasBumi', width: 16 }, { header: 'Luas Bangunan (m2)', key: 'luasBangunan', width: 20 },
+        { header: 'NJOP Bumi (Rp)', key: 'njopBumi', width: 18 }, { header: 'NJOP Bangunan (Rp)', key: 'njopBangunan', width: 20 },
+        { header: 'NJOP Tidak Kena Pajak (Rp)', key: 'njopTkp', width: 26 }, { header: 'Faktor Pengurang (Rp)', key: 'faktor', width: 21 }, { header: 'NJKP (%)', key: 'njkp', width: 12 },
+        { header: 'PBB Terutang (Rp)', key: 'pokok', width: 19 }, { header: 'Dibayar (Rp)', key: 'paid', width: 17 },
+        { header: 'Status', key: 'status', width: 16 }
+      ];
+      rows.forEach((row, index) => {
+        const calculation = calculatePbb(row, settings);
+        sheet.addRow({
+          no: index + 1, nop: row.nop, nama: row.nama_wajib_pajak, bidang: row.nomor_bidang,
+          blok: row.nomor_blok, buku: row.buku, dusun: row.dusun, tahun: row.tahun_pajak,
+          luasBumi: Number(row.luas_bumi || 0), luasBangunan: Number(row.luas_bangunan || 0),
+          njopBumi: Number(row.njop_bumi || 0), njopBangunan: Number(row.njop_bangunan || 0),
+          njopTkp: Number(row.njop_tidak_kena_pajak || 0), faktor: Number(row.faktor_pengurang || 0), njkp: Number(row.njkp_percent ?? settings.njkpPercent),
+          pokok: calculation.pokok, paid: calculation.paid, status: calculation.isPaid ? 'Lunas' : 'Belum Bayar'
+        });
+      });
+    }
     sheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
     sheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF087D78' } };
-    rows.forEach((row, index) => {
-      const calc = calculatePbb(row, settings);
-      sheet.addRow({
-        no: index + 1, nop: row.nop, nama: row.nama_wajib_pajak, bidang: row.nomor_bidang,
-        blok: row.nomor_blok, buku: row.buku, dusun: row.dusun, tahun: row.tahun_pajak,
-        luasBumi: Number(row.luas_bumi || 0), luasBangunan: Number(row.luas_bangunan || 0),
-        njopBumi: Number(row.njop_bumi || 0), njopBangunan: Number(row.njop_bangunan || 0),
-        njopTkp: Number(row.njop_tidak_kena_pajak || 0), faktor: Number(row.faktor_pengurang || 0), njkp: Number(row.njkp_percent ?? settings.njkpPercent),
-        pokok: calc.pokok, paid: calc.paid, status: calc.isPaid ? 'Lunas' : 'Belum Bayar'
-      });
-    });
     sheet.autoFilter = { from: 'A1', to: `${String.fromCharCode(64 + sheet.columns.length)}1` };
     const buffer = await workbook.xlsx.writeBuffer();
     res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-      .attachment(`dhkp-${year}.xlsx`).send(Buffer.from(buffer));
+      .attachment(`${type === 'weekly' ? 'laporan-mingguan' : type}-${year}.xlsx`).send(Buffer.from(buffer));
   } catch (error) { next(error); }
 });
 app.get('/admin/perpajakan/export.csv', requirePermission('perpajakan.read'), async (req, res, next) => {
