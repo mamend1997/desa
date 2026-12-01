@@ -53,6 +53,18 @@ accountAvatarInput?.addEventListener('change', () => {
   reader.readAsDataURL(file);
 });
 
+const settingsLogoutModal = document.getElementById('settings-logout-modal');
+function setSettingsLogout(open) {
+  if (!settingsLogoutModal) return;
+  settingsLogoutModal.hidden = !open;
+  document.body.style.overflow = open ? 'hidden' : '';
+}
+document.getElementById('settings-open-logout')?.addEventListener('click', () => setSettingsLogout(true));
+document.querySelectorAll('#settings-logout-modal [data-close-settings-logout]:not(.settings-modal-backdrop)').forEach(button => {
+  button.addEventListener('click', () => setSettingsLogout(false));
+});
+document.querySelector('#settings-logout-modal .settings-modal-backdrop')?.addEventListener('click', () => setSettingsLogout(false));
+
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape') return;
   setModal(accountModal, false);
