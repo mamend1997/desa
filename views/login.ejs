@@ -21,7 +21,7 @@
       <p class="digital-portal-kicker">Akun operator</p>
       <h1 id="login-title">Masuk</h1>
       <% if (error) { %><p class="digital-login-error" role="alert"><%= error %></p><% } %>
-      <form method="post" action="/login" class="digital-login-form">
+      <form method="post" action="/admin/login" class="digital-login-form">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <input type="hidden" name="returnTo" value="<%= returnTo %>">
         <label>Username<input name="username" autocomplete="username" required autofocus></label>

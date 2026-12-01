@@ -1121,7 +1121,7 @@ function wantsJson(req) {
 function requireAdmin(req, res, next) {
   if (!req.session.admin) {
     if (wantsJson(req)) return res.status(401).json({ authenticated: false, error: 'Sesi login tidak aktif.' });
-    return res.redirect(`/login?returnTo=${encodeURIComponent(safeReturnTo(req.originalUrl))}`);
+    return res.redirect(`/admin?returnTo=${encodeURIComponent(safeReturnTo(req.originalUrl, '/gate/menu'))}`);
   }
   next();
 }
@@ -1129,7 +1129,7 @@ function requirePermission(permission) {
   return (req, res, next) => {
     if (!req.session.admin) {
       if (wantsJson(req)) return res.status(401).json({ authenticated: false, error: 'Sesi login tidak aktif.' });
-      return res.redirect(`/login?returnTo=${encodeURIComponent(safeReturnTo(req.originalUrl))}`);
+      return res.redirect(`/admin?returnTo=${encodeURIComponent(safeReturnTo(req.originalUrl, '/gate/menu'))}`);
     }
     if (!adminHasPermission(req.session.admin, permission)) return res.status(403).send('Akses tidak diizinkan.');
     next();
@@ -1192,7 +1192,6 @@ function bannerVideoInfo(value) {
   return { type: '', embed: '' };
 }
 
-app.get('/', (_req, res) => res.render('portal', { pageTitle: 'Sistem Digital Desa' }));
 
 app.get('/gate/menu', requireAdmin, (_req, res) => {
   res.render('gate-menu', { pageTitle: 'Menu Modul Desa' });
@@ -1972,7 +1971,7 @@ app.get('/admin/resepsionis/:id/:file', requirePermission('resepsionis.read'), a
   } catch (error) { next(error); }
 });
 
-app.get('/web-profil', async (_req, res, next) => {
+async function renderWebsiteHome(_req, res, next) {
   try {
     const [banners, greeting, news, potentials, tourism, products, budget, people, infographics, homeSections, homeBanner] = await Promise.all([
       getItems('banners', { published: true }), getItems('sambutan', { limit: 1 }),
@@ -1992,7 +1991,9 @@ app.get('/web-profil', async (_req, res, next) => {
       homeBannerImages: (() => { try { return Array.isArray(homeBanner?.banner_images) ? homeBanner.banner_images : JSON.parse(homeBanner?.banner_images || '[]'); } catch (_error) { return []; } })(),
       homeBannerEmbed: bannerVideoInfo(homeBanner?.video_url).embed, homeBannerType: bannerVideoInfo(homeBanner?.video_url).type });
   } catch (error) { next(error); }
-});
+}
+app.get('/', renderWebsiteHome);
+app.get('/web-profil', renderWebsiteHome);
 app.get('/api/population-summary', async (_req, res, next) => {
   try { res.json(await getPopulationSummary()); } catch (error) { next(error); }
 });
@@ -2456,18 +2457,16 @@ app.get('/api/session', (req, res) => {
 });
 app.get('/login', (req, res) => {
   const requested = String(req.query.returnTo || '').trim();
-  const returnTo = requested ? safeReturnTo(requested) : '/gate/menu';
-  if (req.session.admin) return res.redirect(returnTo);
-  res.render('login', { pageTitle: 'Masuk Sistem Digital Desa', error: null, returnTo });
+  res.redirect(`/admin?returnTo=${encodeURIComponent(requested ? safeReturnTo(requested, '/gate/menu') : '/gate/menu')}`);
 });
-app.get('/admin/login', (req, res) => res.redirect(`/login?returnTo=${encodeURIComponent(safeReturnTo(req.query.returnTo, '/gate/menu'))}`));
+app.get('/admin/login', (req, res) => res.redirect(`/admin?returnTo=${encodeURIComponent(safeReturnTo(req.query.returnTo, '/gate/menu'))}`));
 async function authenticateAdmin(req, res, next) {
   try {
     const username = String(req.body.username || '').trim();
     const password = String(req.body.password || '');
     const admin = await db('admins').where({ username }).first();
     if (!admin || !bcrypt.compareSync(password, admin.password_hash)) {
-      return res.status(401).render('login', { pageTitle: 'Masuk Sistem Digital Desa', error: 'Username atau kata sandi tidak sesuai.', returnTo: safeReturnTo(req.body.returnTo) });
+      return res.status(401).render('admin', { page: 'login', pageTitle: 'Masuk Admin', error: 'Username atau kata sandi tidak sesuai.', loginReturnTo: safeReturnTo(req.body.returnTo, '/gate/menu') });
     }
     const role = await db('admin_roles').where({ role_key: admin.role_key || 'superadmin' }).first();
     let permissions = ['*'];
@@ -2489,7 +2488,7 @@ app.post('/admin/login', loginLimiter, verifyCsrf, authenticateAdmin);
 app.post('/admin/logout', requireAdmin, verifyCsrf, (req, res, next) => req.session.destroy(error => {
   if (error) return next(error);
   res.clearCookie('panyingkiran.sid', { path: '/', httpOnly: true, sameSite: 'lax', secure: sessionCookieSecure });
-  res.redirect('/');
+  res.redirect('/admin');
 }));
 
 const pageBannerCategories = new Set(['umkm','galeri','visimisi','pemerintah','sotk','pembangunan','produk-hukum','informasi-publik','berita','wisata','potensi','home']);
@@ -3106,8 +3105,17 @@ app.post('/admin/apb/:category/:year/:sectionSlug', requireAdmin, verifyCsrf, as
   } catch (error) { next(error); }
 });
 
-app.get('/admin', requireAdmin, async (req, res, next) => {
-  if (!req.query.cms) return res.redirect('/gate/menu');
+app.get('/admin', (req, res, next) => {
+  if (!req.session.admin) {
+    const requested = String(req.query.returnTo || '').trim();
+    return res.render('admin', { page: 'login', pageTitle: 'Masuk Admin', error: null, loginReturnTo: requested ? safeReturnTo(requested, '/gate/menu') : '/gate/menu' });
+  }
+  if (req.query.cms === '1') return res.redirect('/admin/dashboard');
+  return res.redirect('/gate/menu');
+});
+
+async function renderCmsDashboard(req, res, next) {
+  if (!req.session.admin) return res.redirect('/admin?returnTo=%2Fadmin%2Fdashboard');
   try {
     const counts = {};
     for (const [key, config] of Object.entries(resources)) {
@@ -3121,7 +3129,8 @@ app.get('/admin', requireAdmin, async (req, res, next) => {
       completeness: Math.min(100, Math.round(([counts.sambutan, counts.profil, counts.pemerintah, counts.berita, counts.halaman].filter(row => Number(row.total) > 0).length / 5) * 100)),
       articleCount: articles, pageCount: pages, ppidTotal: await db('content_items').whereIn('kind', ['halaman', 'berita']).whereNull('deleted_at').count({ total: '*' }).first().then(row => Number(row?.total || 0)), csrfToken: res.locals.csrfToken });
   } catch (error) { next(error); }
-});
+}
+app.get('/admin/dashboard', requireAdmin, renderCmsDashboard);
 
 app.get('/admin/laporan', requireAdmin, async (req, res, next) => {
   try {

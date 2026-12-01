@@ -17,10 +17,10 @@ async function run() {
   let response = await fetch(`${base}/`);
   let html = await response.text();
   assert.equal(response.status, 200);
-  assert.match(html, /Sistem Digital Desa/);
-  assert.equal((html.match(/digital-portal-card/g) || []).length, 6);
-  for (const route of ['/administrasi', '/pelayanan', '/perpajakan', '/bansos', '/resepsionis', '/web-profil']) assert.match(html, new RegExp(`href="${route}"`));
-  console.log('PASS digital portal menu');
+  assert.match(html, /SISTEM INFORMASI DESA|Desa Panyingkiran/);
+  assert.match(html, /class="portal-home/);
+  assert.doesNotMatch(html, /<nav[^>]*digital-portal-grid/);
+  console.log('PASS public village homepage at /');
 
   response = await fetch(`${base}/web-profil`);
   html = await response.text();
@@ -65,7 +65,7 @@ async function run() {
   response = await fetch(`${base}/profil`);
   html = await response.text();
   assert.equal(response.status, 200);
-  assert.match(html, /href="\/web-profil">Beranda/);
+  assert.match(html, /href="\/">Beranda/);
   assert.doesNotMatch(html, /Sekilas Info|announcement-bar/);
   assert.doesNotMatch(html, /Kehidupan masyarakat tumbuh dari tradisi gotong royong/);
   assert.doesNotMatch(html, /Batas administratif terperinci dapat diperbarui/);
@@ -112,18 +112,21 @@ async function run() {
   console.log('PASS interactive village map page and Leaflet assets');
 
   response = await fetch(`${base}/admin`, { redirect: 'manual' });
+  assert.equal(response.status, 200);
+  assert.match(html = await response.text(), /Masuk ke panel|Masuk Admin|Username/);
+  response = await fetch(`${base}/gate/menu`, { redirect: 'manual' });
   assert.equal(response.status, 302);
-  assert.match(response.headers.get('location'), /\/login\?returnTo=/);
+  assert.match(response.headers.get('location'), /\/admin\?returnTo=/);
   response = await fetch(`${base}/administrasi`, { redirect: 'manual' });
   assert.equal(response.status, 302);
-  assert.match(response.headers.get('location'), /\/login\?returnTo=/);
+  assert.match(response.headers.get('location'), /\/admin\?returnTo=/);
   response = await fetch(`${base}/admin/pelayanan`, { redirect: 'manual' });
   assert.equal(response.status, 302);
-  assert.match(response.headers.get('location'), /\/login\?returnTo=/);
+  assert.match(response.headers.get('location'), /\/admin\?returnTo=/);
   response = await fetch(`${base}/admin/login`, { redirect: 'manual' });
   assert.equal(response.status, 302);
-  assert.match(response.headers.get('location'), /\/login\?returnTo=/);
-  response = await fetch(`${base}/login?returnTo=%2Fadmin`);
+  assert.match(response.headers.get('location'), /\/admin\?returnTo=/);
+  response = await fetch(`${base}/admin?returnTo=%2Fgate%2Fmenu`);
   html = await response.text();
   let cookie = sessionCookie(response);
   assert.equal(response.status, 200);
@@ -133,7 +136,7 @@ async function run() {
     body: new URLSearchParams({ _csrf: csrfToken(html), username: 'admin', password: 'barowa123' })
   });
   assert.equal(response.status, 302);
-  assert.ok(['/admin', '/gate/menu'].includes(response.headers.get('location')));
+  assert.equal(response.headers.get('location'), '/gate/menu');
   cookie = sessionCookie(response);
   assert.ok(cookie, 'login should issue an authenticated session cookie');
   console.log('PASS admin login and session cookie');
@@ -142,13 +145,13 @@ async function run() {
   html = await response.text();
   assert.equal(response.status, 200);
   assert.match(html, /Pilih modul desa/);
-  assert.match(html, /href="\/admin\?cms=1"[^>]*>[\s\S]*?Web Profil Desa/);
+  assert.match(html, /href="\/admin\/dashboard"[^>]*>[\s\S]*?Web Profil Desa/);
   console.log('PASS /gate/menu dashboard opens CMS Web Profil through /admin');
 
   response = await fetch(`${base}/admin`, { headers: { cookie }, redirect: 'manual' });
   assert.equal(response.status, 302);
   assert.equal(response.headers.get('location'), '/gate/menu');
-  response = await fetch(`${base}/admin?cms=1`, { headers: { cookie } });
+  response = await fetch(`${base}/admin/dashboard`, { headers: { cookie } });
   html = await response.text();
   assert.equal(response.status, 200);
   assert.match(html, /Akses cepat/);
@@ -435,11 +438,11 @@ async function run() {
     body: new URLSearchParams({ _csrf: token })
   });
   assert.equal(response.status, 302);
-  assert.equal(response.headers.get('location'), '/');
+  assert.equal(response.headers.get('location'), '/admin');
   assert.match(response.headers.get('set-cookie') || '', /panyingkiran\.sid=.*(?:Expires=|Max-Age=0)/i);
   response = await fetch(`${base}/admin`, { headers: { cookie }, redirect: 'manual' });
-  assert.equal(response.status, 302);
-  assert.match(response.headers.get('location'), /\/login\?returnTo=/);
+  assert.equal(response.status, 200);
+  assert.match(await response.text(), /Masuk ke panel|Masuk Admin|Username/);
   console.log('PASS centralized logout clears the session cookie');
 }
 

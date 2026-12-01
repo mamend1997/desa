@@ -18,8 +18,8 @@
       <div><p class="digital-portal-eyebrow">Sistem Digital Desa</p><p class="digital-portal-place">Panyingkiran <span>Ciamis, Jawa Barat</span></p></div>
     </header>
     <nav class="digital-quick-nav" aria-label="Navigasi sistem">
-      <a href="/">Portal</a><a href="/web-profil">Web Profil</a><a href="/administrasi">Administrasi</a><a href="/pelayanan">Pelayanan</a><a href="/perpajakan">Perpajakan</a><a href="/bansos">Bansos</a><a href="/resepsionis">Resepsionis</a>
-      <% if (admin) { %><form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button type="submit">Keluar <span aria-hidden="true">&#8594;</span></button></form><% } else { %><a href="/login?returnTo=<%= encodeURIComponent(module.path) %>">Masuk operator</a><% } %>
+      <a href="/">Portal</a><a href="/admin/dashboard">Web Profil</a><a href="/administrasi">Administrasi</a><a href="/pelayanan">Pelayanan</a><a href="/perpajakan">Perpajakan</a><a href="/bansos">Bansos</a><a href="/resepsionis">Resepsionis</a>
+      <% if (admin) { %><form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button type="submit">Keluar <span aria-hidden="true">&#8594;</span></button></form><% } else { %><a href="/admin?returnTo=<%= encodeURIComponent(module.path) %>">Masuk operator</a><% } %>
     </nav>
     <section class="module-placeholder" aria-labelledby="module-title">
       <p class="digital-portal-kicker">Modul Digital Desa</p>
@@ -28,7 +28,7 @@
       <p class="module-placeholder-description"><%= module.description %></p>
       <div class="module-placeholder-actions">
         <a class="module-primary-link" href="/">Kembali ke portal <span aria-hidden="true">&#8594;</span></a>
-        <a class="module-secondary-link" href="/web-profil">Buka Web Profil Desa</a>
+        <a class="module-secondary-link" href="/admin/dashboard">Buka Dashboard Web Profil</a>
       </div>
     </section>
     <footer class="digital-portal-footer"><span>Desa Panyingkiran</span><a href="/">Portal utama</a></footer>

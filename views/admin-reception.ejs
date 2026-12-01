@@ -18,7 +18,7 @@
         <div class="flex items-center gap-3"><span class="text-sm font-bold"><%= admin.username %></span><form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="module-button module-button-secondary" type="submit">Keluar <i class="fas fa-sign-out-alt" aria-hidden="true"></i></button></form></div>
       </div>
       <nav class="module-nav mt-3" aria-label="Navigasi sistem">
-        <% [['Portal','/'],['Menu Modul','/gate/menu'],['Web Profil','/admin'],['Administrasi','/administrasi'],['Pelayanan','/pelayanan'],['Perpajakan','/perpajakan'],['Bansos','/bansos'],['Resepsionis','/resepsionis'],['CMS','/admin?cms=1']].forEach(([label, href]) => { %><a href="<%= href %>"><%= label %></a><% }) %>
+        <% [['Portal','/'],['Menu Modul','/gate/menu'],['Web Profil','/admin/dashboard'],['Administrasi','/administrasi'],['Pelayanan','/pelayanan'],['Perpajakan','/perpajakan'],['Bansos','/bansos'],['Resepsionis','/resepsionis'],['CMS','/admin/dashboard']].forEach(([label, href]) => { %><a href="<%= href %>"><%= label %></a><% }) %>
       </nav>
     </div>
   </header>

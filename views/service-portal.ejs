@@ -19,8 +19,8 @@
       <div><p class="digital-portal-eyebrow">Pemerintah Desa</p><p class="digital-portal-place">Panyingkiran <span>Ciamis, Jawa Barat</span></p></div>
     </header>
     <nav class="digital-quick-nav" aria-label="Navigasi sistem">
-      <a href="/">Portal</a><a href="/web-profil">Web Profil</a><a href="/administrasi">Administrasi</a><a href="/pelayanan">Pelayanan</a><a href="/perpajakan">Perpajakan</a><a href="/bansos">Bansos</a><a href="/resepsionis">Resepsionis</a>
-      <% if (admin) { %><form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button type="submit">Keluar <span aria-hidden="true">&#8594;</span></button></form><a href="/admin/pelayanan">Antrean petugas</a><% } else { %><a href="/login?returnTo=%2Fadmin%2Fpelayanan">Masuk petugas</a><% } %>
+      <a href="/">Portal</a><a href="/admin/dashboard">Web Profil</a><a href="/administrasi">Administrasi</a><a href="/pelayanan">Pelayanan</a><a href="/perpajakan">Perpajakan</a><a href="/bansos">Bansos</a><a href="/resepsionis">Resepsionis</a>
+      <% if (admin) { %><form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button type="submit">Keluar <span aria-hidden="true">&#8594;</span></button></form><a href="/admin/pelayanan">Antrean petugas</a><% } else { %><a href="/admin?returnTo=%2Fadmin%2Fpelayanan">Masuk petugas</a><% } %>
     </nav>
     <section class="service-heading"><p class="digital-portal-kicker">Pelayanan warga</p><h1>Surat dan keterangan</h1><p>Ajukan keperluan atau cek perkembangan permohonan Anda.</p></section>
     <% if (submittedReference) { %><p class="service-success" role="status">Permohonan tercatat. Simpan nomor referensi <strong><%= submittedReference %></strong> untuk mengecek status.</p><% } %>
