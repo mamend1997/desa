@@ -486,6 +486,14 @@ async function initDb() {
   if (!await db.schema.hasColumn('admins', 'role_key')) {
     await db.schema.alterTable('admins', table => table.string('role_key', 40).notNullable().defaultTo('superadmin'));
   }
+  if (!await db.schema.hasColumn('admins', 'updated_at')) {
+    await db.schema.alterTable('admins', table => table.timestamp('updated_at').nullable());
+  }
+  for (const [column, length] of [['display_name', 160], ['email', 254], ['avatar_path', 255]]) {
+    if (!await db.schema.hasColumn('admins', column)) {
+      await db.schema.alterTable('admins', table => table.string(column, length).nullable());
+    }
+  }
   if (!await db.schema.hasTable('admin_roles')) {
     await db.schema.createTable('admin_roles', table => {
       table.string('role_key', 40).primary(); table.string('label', 100).notNullable();
@@ -1193,8 +1201,75 @@ function bannerVideoInfo(value) {
 }
 
 
-app.get('/gate/menu', requireAdmin, (_req, res) => {
-  res.render('gate-menu', { pageTitle: 'Menu Modul Desa' });
+app.get('/gate/menu', requireAdmin, async (req, res, next) => {
+  try {
+    const account = await db('admins').where({ id: req.session.admin.id }).first();
+    const profile = {
+      username: account?.username || req.session.admin.username,
+      display_name: account?.display_name || account?.username || req.session.admin.username,
+      email: account?.email || '',
+      avatar_path: account?.avatar_path || ''
+    };
+    req.session.admin = { ...req.session.admin, ...profile };
+    res.render('gate-menu', { pageTitle: 'Menu Modul Desa', profile, csrfToken: res.locals.csrfToken });
+  } catch (error) { next(error); }
+});
+app.post('/gate/profile', requireAdmin, upload.single('avatar'), verifyCsrf, async (req, res, next) => {
+  try {
+    const adminId = req.session.admin.id;
+    const current = await db('admins').where({ id: adminId }).first();
+    if (!current) return res.status(404).send('Akun tidak ditemukan.');
+
+    const displayName = String(req.body.display_name || '').trim().slice(0, 160);
+    const email = String(req.body.email || '').trim().slice(0, 254);
+    const username = String(req.body.username || '').trim().slice(0, 80);
+    if (!displayName || !username) {
+      if (req.file?.path) await fs.promises.unlink(req.file.path).catch(() => {});
+      flash(req, 'Nama akun dan nama pengguna wajib diisi.');
+      return res.redirect('/gate/menu');
+    }
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      if (req.file?.path) await fs.promises.unlink(req.file.path).catch(() => {});
+      flash(req, 'Format email akun tidak valid.');
+      return res.redirect('/gate/menu');
+    }
+    const duplicate = await db('admins').where({ username }).whereNot({ id: adminId }).first();
+    if (duplicate) {
+      if (req.file?.path) await fs.promises.unlink(req.file.path).catch(() => {});
+      flash(req, 'Nama pengguna sudah digunakan akun lain.');
+      return res.redirect('/gate/menu');
+    }
+
+    const passwordOld = String(req.body.password_old || '');
+    const passwordNew = String(req.body.password_new || '');
+    const passwordConfirm = String(req.body.password_confirm || '');
+    if (passwordNew || passwordConfirm || passwordOld) {
+      if (!passwordOld || !passwordNew || passwordNew !== passwordConfirm) {
+        if (req.file?.path) await fs.promises.unlink(req.file.path).catch(() => {});
+        flash(req, 'Password lama wajib diisi dan password baru harus sama dengan konfirmasi.');
+        return res.redirect('/gate/menu');
+      }
+      if (!bcrypt.compareSync(passwordOld, current.password_hash)) {
+        if (req.file?.path) await fs.promises.unlink(req.file.path).catch(() => {});
+        flash(req, 'Password lama tidak sesuai.');
+        return res.redirect('/gate/menu');
+      }
+      if (passwordNew.length < 8) {
+        if (req.file?.path) await fs.promises.unlink(req.file.path).catch(() => {});
+        flash(req, 'Password baru minimal 8 karakter.');
+        return res.redirect('/gate/menu');
+      }
+    }
+
+    const values = { username, display_name: displayName, email: email || null, updated_at: db.fn.now() };
+    if (req.file?.path) values.avatar_path = `/uploads/${path.basename(req.file.filename)}`;
+    if (passwordNew) values.password_hash = bcrypt.hashSync(passwordNew, 12);
+    await db('admins').where({ id: adminId }).update(values);
+
+    req.session.admin = { ...req.session.admin, username, display_name: displayName, email: email || '', avatar_path: values.avatar_path || req.session.admin.avatar_path || '' };
+    flash(req, 'Profil akun berhasil diperbarui.');
+    res.redirect('/gate/menu');
+  } catch (error) { next(error); }
 });
 
 app.get('/administrasi', requirePermission('administrasi.read'), async (req, res, next) => {
@@ -2474,7 +2549,7 @@ async function authenticateAdmin(req, res, next) {
     try { permissions = JSON.parse(role?.permissions || '["*"]'); } catch (_error) { permissions = []; }
     req.session.regenerate(error => {
       if (error) return next(error);
-      req.session.admin = { id: admin.id, username: admin.username, role_key: role?.role_key || 'superadmin', permissions: Array.isArray(permissions) ? permissions : [] };
+      req.session.admin = { id: admin.id, username: admin.username, display_name: admin.display_name || admin.username, email: admin.email || '', avatar_path: admin.avatar_path || '', role_key: role?.role_key || 'superadmin', permissions: Array.isArray(permissions) ? permissions : [] };
       req.session.csrfToken = crypto.randomBytes(32).toString('hex');
       req.session.cookie.maxAge = sessionMaxAge;
       req.session.save(saveError => {
