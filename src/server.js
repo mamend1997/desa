@@ -1812,7 +1812,12 @@ async function savePbbSppt(req, res, next, id = null) {
     res.redirect('/admin/perpajakan');
   } catch (error) { next(error); }
 }
-app.get('/perpajakan', (_req, res) => renderTaxPortal(res));
+app.get('/perpajakan', (req, res) => {
+  if (!req.session.admin) {
+    return res.redirect(`/admin?returnTo=${encodeURIComponent('/admin/perpajakan')}`);
+  }
+  res.redirect('/admin/perpajakan');
+});
 app.post('/perpajakan/cek', verifyCsrf, async (req, res, next) => {
   try {
     const search = String(req.body.q || '').trim().slice(0, 100);
