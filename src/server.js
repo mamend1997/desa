@@ -1135,7 +1135,7 @@ function requirePermission(permission) {
     next();
   };
 }
-function safeReturnTo(value, fallback = '/admin') {
+function safeReturnTo(value, fallback = '/gate/menu') {
   const target = String(value || '').trim();
   if (!target.startsWith('/') || target.startsWith('//') || target.includes('\\')) return fallback;
   const pathname = target.split(/[?#]/, 1)[0];
@@ -1193,6 +1193,10 @@ function bannerVideoInfo(value) {
 }
 
 app.get('/', (_req, res) => res.render('portal', { pageTitle: 'Sistem Digital Desa' }));
+
+app.get('/gate/menu', requireAdmin, (_req, res) => {
+  res.render('gate-menu', { pageTitle: 'Menu Modul Desa' });
+});
 
 app.get('/administrasi', requirePermission('administrasi.read'), async (req, res, next) => {
   try {

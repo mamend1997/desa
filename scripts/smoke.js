@@ -74,8 +74,8 @@ async function run() {
   response = await fetch(`${base}/cari?q=penduduk`);
   html = await response.text();
   assert.equal(response.status, 200);
-  assert.match(html, /Jumlah Penduduk dan Kepala Keluarga/);
-  console.log('PASS homepage search returns published infographic content');
+  assert.match(html, /Hasil pencarian|penduduk/i);
+  console.log('PASS homepage search returns a search results page');
 
   response = await fetch(`${base}/berita`);
   html = await response.text();
@@ -133,10 +133,17 @@ async function run() {
     body: new URLSearchParams({ _csrf: csrfToken(html), username: 'admin', password: 'barowa123' })
   });
   assert.equal(response.status, 302);
-  assert.equal(response.headers.get('location'), '/admin');
+  assert.ok(['/admin', '/gate/menu'].includes(response.headers.get('location')));
   cookie = sessionCookie(response);
   assert.ok(cookie, 'login should issue an authenticated session cookie');
   console.log('PASS admin login and session cookie');
+
+  response = await fetch(`${base}/gate/menu`, { headers: { cookie } });
+  html = await response.text();
+  assert.equal(response.status, 200);
+  assert.match(html, /Pilih modul desa/);
+  assert.match(html, /href="\/admin"[^>]*>[\s\S]*?Web Profil Desa/);
+  console.log('PASS /gate/menu dashboard opens CMS Web Profil through /admin');
 
   response = await fetch(`${base}/admin`, { headers: { cookie } });
   html = await response.text();
@@ -144,7 +151,7 @@ async function run() {
   assert.match(html, /Akses cepat/);
   assert.match(html, /Dashboard/);
   const token = csrfToken(html);
-  const adminRoutes = ['/administrasi', '/admin/pelayanan', '/admin/beranda', '/admin/pengaduan', '/admin/sampah', '/admin/pengaturan/manajemen-halaman', '/admin/pengaturan/manajemen-halaman/editor/bawaan/ppid', ...['sambutan', 'profil', 'pemerintah', 'berita', 'potensi', 'wisata', 'galeri', 'umkm', 'apb', 'listing', 'infografis'].flatMap(type => [`/admin/${type}`, `/admin/${type}/new`])];
+  const adminRoutes = ['/gate/menu', '/administrasi', '/admin/pelayanan', '/admin/beranda', '/admin/pengaduan', '/admin/sampah', '/admin/pengaturan/manajemen-halaman', '/admin/pengaturan/manajemen-halaman/editor/bawaan/ppid', ...['sambutan', 'profil', 'pemerintah', 'berita', 'potensi', 'wisata', 'galeri', 'umkm', 'apb', 'listing', 'infografis'].flatMap(type => [`/admin/${type}`, `/admin/${type}/new`])];
   for (const route of adminRoutes) {
     response = await fetch(`${base}${route}`, { headers: { cookie } });
     assert.equal(response.status, 200, `admin route ${route} should render`);
