@@ -144,8 +144,8 @@ async function run() {
   response = await fetch(`${base}/gate/menu`, { headers: { cookie } });
   html = await response.text();
   assert.equal(response.status, 200);
-  assert.match(html, /Pilih modul desa/);
-  assert.match(html, /href="\/admin\/dashboard"[^>]*>[\s\S]*?Web Profil Desa/);
+  assert.equal((html.match(/gate-menu-card/g) || []).length, 6);
+  assert.match(html, /href="\/admin\/dashboard"[^>]*>[\s\S]*?<strong>Web Profil Desa<\/strong>/);
   console.log('PASS /gate/menu dashboard opens CMS Web Profil through /admin');
 
   response = await fetch(`${base}/admin`, { headers: { cookie }, redirect: 'manual' });
