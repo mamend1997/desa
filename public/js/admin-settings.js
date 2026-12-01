@@ -69,4 +69,5 @@ document.addEventListener('keydown', event => {
   if (event.key !== 'Escape') return;
   setModal(accountModal, false);
   setModal(roleModal, false);
+  setSettingsLogout(false);
 });
