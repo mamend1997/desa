@@ -94,6 +94,26 @@
 .tax-workspace .tax-empty-state h4 { font-weight: 700; }
 .tax-workspace .tax-empty-secondary { font-weight: 600; }
 .tax-workspace .tax-table th { font-weight: 600; }
+.tax-settings-grid-reference { grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px 20px; }
+.tax-settings-grid-reference>label { min-width:0; align-content:start; color:#65756e; font-size:12px; font-weight:500; }
+.tax-settings-grid-reference .tax-settings-address { grid-column:span 3; }
+.tax-settings-grid-reference .tax-control { width:100%; min-width:0; height:36px; border:1px solid #e2c83f; border-radius:4px; background:#fff8c7; padding:0 12px; color:#45544d; font:inherit; font-size:12px; font-weight:400; }
+.tax-settings-grid-reference select.tax-control { padding-right:8px; }
+.tax-settings-grid-reference .tax-setting-unit { min-width:0; display:flex; align-items:stretch; }
+.tax-settings-grid-reference .tax-setting-unit>.tax-control { flex:1 1 auto; background:#d9f0ff; }
+.tax-settings-grid-reference .tax-setting-unit>span { min-width:38px; display:grid; flex:0 0 auto; place-items:center; border:1px solid #e4e9ef; background:#f4f6f9; padding:0 8px; color:#617168; font-size:12px; font-weight:400; }
+.tax-settings-grid-reference .tax-setting-unit>span:first-child { border-radius:4px 0 0 4px; }
+.tax-settings-grid-reference .tax-setting-unit>span:last-child { border-radius:0 4px 4px 0; }
+.tax-settings-grid-reference .tax-setting-unit>span:first-child+input { border-radius:0 4px 4px 0; }
+.tax-settings-grid-reference .tax-setting-unit>input:not(:first-child) { border-radius:0 4px 4px 0; }
+.tax-required { color:#dc5364; }
+.tax-print-settings { margin-top:18px; border-top:1px solid #e6ece9; padding-top:14px; }
+.tax-print-settings summary { width:max-content; cursor:pointer; color:#456256; font-size:12px; font-weight:600; }
+.tax-print-settings .tax-settings-grid { margin-top:14px; }
+.tax-print-settings .tax-settings-grid label { font-weight:500; }
+.tax-print-settings .tax-settings-grid input { height:36px; font-weight:400; }
+@media(max-width:1000px) { .tax-settings-grid-reference { grid-template-columns:repeat(2,minmax(0,1fr)); } .tax-settings-grid-reference .tax-settings-address { grid-column:span 2; } }
+@media(max-width:620px) { .tax-settings-grid-reference { grid-template-columns:1fr; gap:12px; } .tax-settings-grid-reference .tax-settings-address { grid-column:auto; } }
 
 @media (max-width: 900px) {
   .tax-page-heading { align-items: flex-start; }

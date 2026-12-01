@@ -700,6 +700,10 @@ async function initDb() {
     { setting_key: 'deadline', setting_value: `${new Date().getFullYear()}-08-31` },
     { setting_key: 'monthly_fine_percent', setting_value: '2' },
     { setting_key: 'njkp_percent', setting_value: '20' },
+    { setting_key: 'bapenda_address', setting_value: 'Jalan Suka Bumi' },
+    { setting_key: 'nop_prefix', setting_value: '35-24-040-009' },
+    { setting_key: 'minimum_receipt', setting_value: '3000' },
+    { setting_key: 'max_fine_months', setting_value: '24' },
     { setting_key: 'print_village', setting_value: 'Pemerintah Desa Panyingkiran' },
     { setting_key: 'print_subdistrict', setting_value: 'Kecamatan Ciamis' },
     { setting_key: 'print_regency', setting_value: 'Kabupaten Ciamis' }
@@ -1994,6 +1998,8 @@ async function getPbbSettings() {
   return {
     activeYear: String(values.active_year || new Date().getFullYear()), deadline: String(values.deadline || `${new Date().getFullYear()}-08-31`),
     finePercent: Number(values.monthly_fine_percent || 2), njkpPercent: Number(values.njkp_percent || 20),
+    bapendaAddress: values.bapenda_address || 'Jalan Suka Bumi', nopPrefix: values.nop_prefix || '35-24-040-009',
+    minimumReceipt: Number(values.minimum_receipt || 3000), maxFineMonths: Number(values.max_fine_months || 24),
     printVillage: values.print_village || 'Pemerintah Desa Panyingkiran', printSubdistrict: values.print_subdistrict || 'Kecamatan Ciamis', printRegency: values.print_regency || 'Kabupaten Ciamis'
   };
 }
@@ -2015,7 +2021,8 @@ function calculatePbb(row, settings, today = new Date()) {
     const deadlineYear = String(row.tahun_pajak || settings.activeYear);
     const deadline = settings.deadline && /^\d{4}-/.test(settings.deadline) ? new Date(`${deadlineYear}-${settings.deadline.slice(5)}`) : new Date(`${deadlineYear}-08-31`);
     if (today > deadline) {
-      lateMonths = Math.max(0, (today.getFullYear() - deadline.getFullYear()) * 12 + today.getMonth() - deadline.getMonth() + (today.getDate() > deadline.getDate() ? 1 : 0));
+      const elapsedMonths = Math.max(0, (today.getFullYear() - deadline.getFullYear()) * 12 + today.getMonth() - deadline.getMonth() + (today.getDate() > deadline.getDate() ? 1 : 0));
+      lateMonths = Math.min(elapsedMonths, Math.max(1, Number(settings.maxFineMonths || 24)));
       fine = Math.max(0, pokok * (settings.finePercent / 100) * lateMonths);
     }
   }
@@ -2159,7 +2166,49 @@ app.post('/admin/perpajakan/sppt/save', requirePermission('perpajakan.write'), v
 
 app.post('/admin/perpajakan/payment/:id', requirePermission('perpajakan.write'), verifyCsrf, async (req,res,next) => { try { const id=Number(req.params.id); const row=await db('pbb_sppt').where({id}).whereNull('deleted_at').first(); if(!row)return res.status(404).send('SPPT tidak ditemukan'); const settings=await getPbbSettings(); const calc=calculatePbb(row,settings); const paid=Number(req.body.amount || 0); if(paid<=0)return res.status(422).send('Nominal pembayaran harus lebih dari 0'); const remaining=Math.max(0,calc.pokok-calc.paid)+calc.fine; const applied=Math.min(paid,remaining); const finePaid=Math.min(applied,calc.fine); const pokokPaid=Math.max(0,applied-finePaid); await db.transaction(async trx=>{await trx('pbb_payments').insert({sppt_id:id,reference:`STTS-${new Date().getFullYear()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,payment_date:req.body.payment_date||new Date().toISOString().slice(0,10),pokok:pokokPaid,denda:finePaid,total:applied,note:String(req.body.note||'').slice(0,1000)||null,received_by:req.session.admin.id,created_at:db.fn.now()}); await trx('pbb_sppt').where({id}).update({jumlah_bayar:Number(row.jumlah_bayar||0)+pokokPaid,status:Math.max(0,Number(row.jumlah_pajak||calc.pokok)-Number(row.jumlah_bayar||0)-pokokPaid)<=0?'Lunas':'Belum Bayar',tanggal_bayar:req.body.payment_date||new Date().toISOString().slice(0,10),updated_at:db.fn.now()});}); await recordActivity(req,'Perpajakan','tambah',`Penerimaan PBB ${row.nop}`,{amount:applied}); flash(req,'Penerimaan pajak berhasil dicatat.'); res.redirect('/admin/perpajakan?tab=sppt'); }catch(error){next(error);} });
 
-app.post('/admin/perpajakan/settings', requirePermission('perpajakan.write'), verifyCsrf, async (req,res,next)=>{try{const entries={active_year:String(req.body.active_year||new Date().getFullYear()),deadline:String(req.body.deadline||''),monthly_fine_percent:String(req.body.monthly_fine_percent||'2'),njkp_percent:String(req.body.njkp_percent||'20'),print_village:String(req.body.print_village||''),print_subdistrict:String(req.body.print_subdistrict||''),print_regency:String(req.body.print_regency||'')};for(const [key,value] of Object.entries(entries))await db('pbb_settings').insert({setting_key:key,setting_value:value,updated_at:db.fn.now()}).onConflict('setting_key').merge({setting_value:value,updated_at:db.fn.now()});flash(req,'Pengaturan pajak diperbarui.');res.redirect('/admin/perpajakan?tab=settings');}catch(error){next(error)}});
+app.post('/admin/perpajakan/settings', requirePermission('perpajakan.write'), verifyCsrf, async (req, res, next) => {
+  try {
+    const activeYear = String(req.body.active_year || '').trim();
+    const deadline = String(req.body.deadline || '').trim();
+    const finePercent = Number(String(req.body.monthly_fine_percent || '').replace(',', '.'));
+    const njkpPercent = Number(String(req.body.njkp_percent || '').replace(',', '.'));
+    const minimumReceipt = Number(String(req.body.minimum_receipt || '').replace(',', '.'));
+    const maxFineMonths = Number(req.body.max_fine_months);
+    const bapendaAddress = String(req.body.bapenda_address || '').trim().slice(0, 255);
+    const nopPrefix = String(req.body.nop_prefix || '').trim().slice(0, 40);
+    const deadlineDate = new Date(`${deadline}T00:00:00`);
+    if (!/^\d{4}$/.test(activeYear) || Number(activeYear) < 2000 || Number(activeYear) > 2100
+      || !/^\d{4}-\d{2}-\d{2}$/.test(deadline) || Number.isNaN(deadlineDate.getTime())
+      || deadlineDate.toISOString().slice(0, 10) !== deadline
+      || !Number.isFinite(finePercent) || finePercent < 0 || finePercent > 100
+      || !Number.isFinite(njkpPercent) || njkpPercent <= 0 || njkpPercent > 100
+      || !Number.isFinite(minimumReceipt) || minimumReceipt < 0
+      || !Number.isInteger(maxFineMonths) || maxFineMonths < 1 || maxFineMonths > 1200
+      || !bapendaAddress || !/^[0-9][0-9.-]{2,39}$/.test(nopPrefix)) {
+      flash(req, 'Periksa kembali tahun pajak, alamat, kode NOP, tanggal, dan nilai pengaturan.');
+      return res.redirect('/admin/perpajakan?tab=settings');
+    }
+    const entries = {
+      active_year: activeYear,
+      deadline,
+      monthly_fine_percent: String(finePercent),
+      njkp_percent: String(njkpPercent),
+      bapenda_address: bapendaAddress,
+      nop_prefix: nopPrefix,
+      minimum_receipt: String(minimumReceipt),
+      max_fine_months: String(maxFineMonths),
+      print_village: String(req.body.print_village || '').trim().slice(0, 255),
+      print_subdistrict: String(req.body.print_subdistrict || '').trim().slice(0, 255),
+      print_regency: String(req.body.print_regency || '').trim().slice(0, 255)
+    };
+    for (const [key, value] of Object.entries(entries)) {
+      await db('pbb_settings').insert({ setting_key: key, setting_value: value, updated_at: db.fn.now() })
+        .onConflict('setting_key').merge({ setting_value: value, updated_at: db.fn.now() });
+    }
+    flash(req, 'Pengaturan pajak diperbarui.');
+    res.redirect('/admin/perpajakan?tab=settings');
+  } catch (error) { next(error); }
+});
 
 app.get('/admin/perpajakan/:id/edit', requirePermission('perpajakan.read'), async (req, res, next) => {
   try {
