@@ -2455,11 +2455,12 @@ app.get('/api/session', (req, res) => {
   return res.json({ authenticated: true, expiresAt: new Date(Date.now() + sessionMaxAge).toISOString(), admin: { id: req.session.admin.id, username: req.session.admin.username, role_key: req.session.admin.role_key } });
 });
 app.get('/login', (req, res) => {
-  const returnTo = safeReturnTo(req.query.returnTo);
+  const requested = String(req.query.returnTo || '').trim();
+  const returnTo = requested ? safeReturnTo(requested) : '/gate/menu';
   if (req.session.admin) return res.redirect(returnTo);
   res.render('login', { pageTitle: 'Masuk Sistem Digital Desa', error: null, returnTo });
 });
-app.get('/admin/login', (req, res) => res.redirect(`/login?returnTo=${encodeURIComponent(safeReturnTo(req.query.returnTo))}`));
+app.get('/admin/login', (req, res) => res.redirect(`/login?returnTo=${encodeURIComponent(safeReturnTo(req.query.returnTo, '/gate/menu'))}`));
 async function authenticateAdmin(req, res, next) {
   try {
     const username = String(req.body.username || '').trim();
@@ -2478,7 +2479,7 @@ async function authenticateAdmin(req, res, next) {
       req.session.cookie.maxAge = sessionMaxAge;
       req.session.save(saveError => {
         if (saveError) return next(saveError);
-        res.redirect(safeReturnTo(req.body.returnTo));
+        res.redirect(safeReturnTo(req.body.returnTo, '/gate/menu'));
       });
     });
   } catch (error) { next(error); }
@@ -3106,6 +3107,7 @@ app.post('/admin/apb/:category/:year/:sectionSlug', requireAdmin, verifyCsrf, as
 });
 
 app.get('/admin', requireAdmin, async (req, res, next) => {
+  if (!req.query.cms) return res.redirect('/gate/menu');
   try {
     const counts = {};
     for (const [key, config] of Object.entries(resources)) {

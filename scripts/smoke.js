@@ -142,10 +142,13 @@ async function run() {
   html = await response.text();
   assert.equal(response.status, 200);
   assert.match(html, /Pilih modul desa/);
-  assert.match(html, /href="\/admin"[^>]*>[\s\S]*?Web Profil Desa/);
+  assert.match(html, /href="\/admin\?cms=1"[^>]*>[\s\S]*?Web Profil Desa/);
   console.log('PASS /gate/menu dashboard opens CMS Web Profil through /admin');
 
-  response = await fetch(`${base}/admin`, { headers: { cookie } });
+  response = await fetch(`${base}/admin`, { headers: { cookie }, redirect: 'manual' });
+  assert.equal(response.status, 302);
+  assert.equal(response.headers.get('location'), '/gate/menu');
+  response = await fetch(`${base}/admin?cms=1`, { headers: { cookie } });
   html = await response.text();
   assert.equal(response.status, 200);
   assert.match(html, /Akses cepat/);
