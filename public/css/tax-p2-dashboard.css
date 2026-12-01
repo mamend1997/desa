@@ -125,3 +125,17 @@
   .tax-stat-grid { grid-template-columns: 1fr; gap: 10px; }
   .tax-stat { min-height: 105px; }
 }
+
+.tax-settings-grid-reference .tax-control {
+  border-color: #d3ded8;
+  background: #fff;
+  color: #344b40;
+}
+.tax-settings-grid-reference .tax-setting-unit > .tax-control { background: #fff; }
+.tax-settings-grid-reference .tax-control:focus-visible {
+  outline: 2px solid #148477;
+  outline-offset: 1px;
+}
+
+html.tax-workspace-document, body.tax-workspace { scrollbar-width: none; -ms-overflow-style: none; }
+html.tax-workspace-document::-webkit-scrollbar, body.tax-workspace::-webkit-scrollbar { display: none; width: 0; height: 0; }

@@ -12,14 +12,6 @@
       <label>Persentase Denda Tunggakan <span class="tax-required">*</span><div class="tax-setting-unit"><input class="tax-control" name="monthly_fine_percent" type="number" min="0" max="100" step="0.1" value="<%= settings.finePercent %>" required><span>%</span></div></label>
       <label>Denda Tunggakan Maksimal <span class="tax-required">*</span><div class="tax-setting-unit"><input class="tax-control" name="max_fine_months" type="number" min="1" max="1200" step="1" value="<%= settings.maxFineMonths %>" required><span>Bulan</span></div></label>
     </div>
-    <details class="tax-print-settings">
-      <summary>Identitas kop cetak</summary>
-      <div class="tax-settings-grid">
-        <label>Kop Desa<input class="tax-control" name="print_village" value="<%= settings.printVillage %>" maxlength="255"></label>
-        <label>Kop Kecamatan<input class="tax-control" name="print_subdistrict" value="<%= settings.printSubdistrict %>" maxlength="255"></label>
-        <label>Kop Kabupaten<input class="tax-control" name="print_regency" value="<%= settings.printRegency %>" maxlength="255"></label>
-      </div>
-    </details>
     <div class="tax-modal-footer"><button class="tax-button" type="submit"><i class="fas fa-save" aria-hidden="true"></i>Simpan Pengaturan</button></div>
   </form>
 </section>

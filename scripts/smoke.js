@@ -221,13 +221,13 @@ async function run() {
   for (const field of ['bapenda_address', 'nop_prefix', 'active_year', 'njkp_percent', 'minimum_receipt', 'deadline', 'monthly_fine_percent', 'max_fine_months']) {
     assert.match(html, new RegExp(`name="${field}"`), `tax settings should include ${field}`);
   }
-  assert.match(html, /Identitas kop cetak/);
+  assert.doesNotMatch(html, /Desain Kop Cetak|data-add-header-line|name="print_header_design"/);
   const currentTaxSetting = field => {
     const inputValue = html.match(new RegExp(`<input[^>]*name="${field}"[^>]*value="([^"]*)"`))?.[1];
     if (inputValue !== undefined) return inputValue;
     return html.match(new RegExp(`<select[^>]*name="${field}"[\\s\\S]*?<option value="([^"]+)"[^>]*selected`))?.[1] || '';
   };
-  const taxSettingsValues = Object.fromEntries(['bapenda_address', 'nop_prefix', 'active_year', 'njkp_percent', 'minimum_receipt', 'deadline', 'monthly_fine_percent', 'max_fine_months', 'print_village', 'print_subdistrict', 'print_regency'].map(field => [field, currentTaxSetting(field)]));
+  const taxSettingsValues = Object.fromEntries(['bapenda_address', 'nop_prefix', 'active_year', 'njkp_percent', 'minimum_receipt', 'deadline', 'monthly_fine_percent', 'max_fine_months'].map(field => [field, currentTaxSetting(field)]));
   response = await fetch(`${base}/admin/perpajakan/settings`, {
     method: 'POST', redirect: 'manual', headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ _csrf: token, ...taxSettingsValues })
@@ -235,12 +235,42 @@ async function run() {
   assert.equal(response.status, 302);
   response = await fetch(`${base}/admin/perpajakan?tab=settings`, { headers: { cookie } });
   html = await response.text();
+  assert.match(html, /class="module-flash tax-notice"/);
   assert.match(html, new RegExp(`name="nop_prefix" value="${taxSettingsValues.nop_prefix}"`));
+  assert.doesNotMatch(html, /Desain Kop Cetak|data-add-header-line|name="print_header_design"/);
+  response = await fetch(`${base}/admin/pengaturan?tab=print-header`, { headers: { cookie } });
+  html = await response.text();
+  assert.equal(response.status, 200);
+  assert.match(html, /Desain Kop Cetak/);
+  assert.match(html, /data-add-header-line/);
+  assert.equal((html.match(/data-header-line/g) || []).length, 5);
+  assert.match(html, /Dua garis: satu tebal, satu normal/);
+  const savedHeaderLines = [...html.matchAll(/<fieldset class="tax-header-line" data-header-line>([\s\S]*?)<\/fieldset>/g)].map(([, line]) => ({
+    text: line.match(/data-line-text maxlength="255" value="([^"]*)"/)?.[1] || '',
+    fontSize: Number(line.match(/data-line-size min="8" max="72" step="1" value="([^"]*)"/)?.[1] || 12),
+    bold: /data-line-bold[^>]*\bchecked\b/.test(line),
+    italic: /data-line-italic[^>]*\bchecked\b/.test(line)
+  }));
+  const savedHeaderLogo = html.match(/id="tax-header-logo-path" value="([^"]*)"/)?.[1] || '/panyingkiran-logo.png';
+  const savedHeaderBorder = html.match(/data-header-border-style[\s\S]*?<option value="([^"]+)"[^>]*selected/)?.[1] || 'double-heavy';
+  const headerDesign = JSON.stringify({ logoPath: savedHeaderLogo, borderStyle: savedHeaderBorder, lines: savedHeaderLines });
+  response = await fetch(`${base}/admin/pengaturan/print-header`, {
+    method: 'POST', redirect: 'manual', headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ _csrf: token, print_header_design: headerDesign })
+  });
+  assert.equal(response.status, 302);
+  response = await fetch(`${base}/admin/pengaturan?tab=print-header`, { headers: { cookie } });
+  html = await response.text();
+  assert.match(html, /value="Pemerintah Desa Panyingkiran"/);
+  response = await fetch(`${base}/admin/perpajakan/print/dhkp?year=2026`, { headers: { cookie } });
+  html = await response.text();
+  assert.match(html, /print-header-lines/);
   response = await fetch(`${base}/admin/perpajakan`, { headers: { cookie } });
   html = await response.text();
   assert.doesNotMatch(html, /title="Refresh"/);
   response = await fetch(`${base}/admin/perpajakan?tab=dhkp`, { headers: { cookie } });
   html = await response.text();
+  assert.equal((html.match(/Daftar Himpunan Ketetapan Pajak dan Pembayaran \(DHKP\)/g) || []).length, 2);
   const staleTaxIds = (html.match(/<tr\b[\s\S]*?<\/tr>/g) || [])
     .filter(row => row.includes('Smoke Tax Dashboard'))
     .map(row => row.match(/action="\/admin\/perpajakan\/(\d+)\/archive/)?.[1])
@@ -251,6 +281,9 @@ async function run() {
     });
     assert.equal(response.status, 302);
   }
+  response = await fetch(`${base}/admin/perpajakan?tab=sppt`, { headers: { cookie } });
+  html = await response.text();
+  assert.equal((html.match(/Surat Pemberitahuan Pajak Terutang \(SPPT\)/g) || []).length, 2);
   response = await fetch(`${base}/admin/perpajakan?tab=beranda&year=2099`, { headers: { cookie } });
   html = await response.text();
   assert.match(html, /tax-empty-state/);

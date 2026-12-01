@@ -13,6 +13,7 @@ const rateLimit = require('express-rate-limit');
 const sanitizeHtml = require('sanitize-html');
 const knexFactory = require('knex');
 const sharp = require('sharp');
+const ExcelJS = require('exceljs');
 
 const root = path.resolve(__dirname, '..');
 const storageDir = path.resolve(root, 'storage');
@@ -703,10 +704,7 @@ async function initDb() {
     { setting_key: 'bapenda_address', setting_value: 'Jalan Suka Bumi' },
     { setting_key: 'nop_prefix', setting_value: '35-24-040-009' },
     { setting_key: 'minimum_receipt', setting_value: '3000' },
-    { setting_key: 'max_fine_months', setting_value: '24' },
-    { setting_key: 'print_village', setting_value: 'Pemerintah Desa Panyingkiran' },
-    { setting_key: 'print_subdistrict', setting_value: 'Kecamatan Ciamis' },
-    { setting_key: 'print_regency', setting_value: 'Kabupaten Ciamis' }
+    { setting_key: 'max_fine_months', setting_value: '24' }
   ]).onConflict('setting_key').ignore();
 
   if (!await db.schema.hasTable('bansos_penerima')) {
@@ -1999,9 +1997,47 @@ async function getPbbSettings() {
     activeYear: String(values.active_year || new Date().getFullYear()), deadline: String(values.deadline || `${new Date().getFullYear()}-08-31`),
     finePercent: Number(values.monthly_fine_percent || 2), njkpPercent: Number(values.njkp_percent || 20),
     bapendaAddress: values.bapenda_address || 'Jalan Suka Bumi', nopPrefix: values.nop_prefix || '35-24-040-009',
-    minimumReceipt: Number(values.minimum_receipt || 3000), maxFineMonths: Number(values.max_fine_months || 24),
-    printVillage: values.print_village || 'Pemerintah Desa Panyingkiran', printSubdistrict: values.print_subdistrict || 'Kecamatan Ciamis', printRegency: values.print_regency || 'Kabupaten Ciamis'
+    minimumReceipt: Number(values.minimum_receipt || 3000), maxFineMonths: Number(values.max_fine_months || 24)
   };
+}
+function normalizePrintHeaderDesign(value, legacyValues = {}) {
+  const defaultLines = [
+    { text: legacyValues.print_village || 'Pemerintah Desa Panyingkiran', fontSize: 18, bold: true, italic: false },
+    { text: legacyValues.print_subdistrict || 'Kecamatan Ciamis', fontSize: 12, bold: false, italic: false },
+    { text: legacyValues.print_regency || 'Kabupaten Ciamis', fontSize: 12, bold: false, italic: false },
+    { text: '', fontSize: 11, bold: false, italic: false },
+    { text: '', fontSize: 11, bold: false, italic: false }
+  ];
+  const design = value && typeof value === 'object' ? value : {};
+  const logoCandidate = String(design.logoPath || '/panyingkiran-logo.png');
+  return {
+    logoPath: /^\/uploads\/[A-Za-z0-9._-]+$/.test(logoCandidate) || logoCandidate === '/panyingkiran-logo.png' ? logoCandidate : '/panyingkiran-logo.png',
+    borderStyle: ['single', 'double', 'double-heavy', 'triple'].includes(design.borderStyle) ? design.borderStyle : 'double-heavy',
+    lines: Array.isArray(design.lines) && design.lines.length
+      ? design.lines.slice(0, 20).map(line => ({
+        text: String(line?.text || '').slice(0, 255),
+        fontSize: Math.min(72, Math.max(8, Number(line?.fontSize) || 12)),
+        bold: line?.bold === true,
+        italic: line?.italic === true
+      }))
+      : defaultLines
+  };
+}
+async function getPrintHeaderDesign() {
+  const saved = await db('app_settings').where({ setting_key: 'print_header_design' }).first();
+  const legacyKeys = ['print_header_design', 'print_village', 'print_subdistrict', 'print_regency'];
+  if (saved?.setting_value) {
+    await db('pbb_settings').whereIn('setting_key', legacyKeys).delete();
+    try { return normalizePrintHeaderDesign(JSON.parse(saved.setting_value)); } catch (_) {}
+  }
+  const legacyRows = await db('pbb_settings').whereIn('setting_key', legacyKeys);
+  const legacyValues = Object.fromEntries(legacyRows.map(row => [row.setting_key, row.setting_value]));
+  let legacyDesign = null;
+  try { legacyDesign = JSON.parse(legacyValues.print_header_design || 'null'); } catch (_) {}
+  const design = normalizePrintHeaderDesign(legacyDesign, legacyValues);
+  await saveSiteSetting('print_header_design', JSON.stringify(design));
+  await db('pbb_settings').whereIn('setting_key', legacyKeys).delete();
+  return design;
 }
 function calculatePbb(row, settings, today = new Date()) {
   const landArea = Number(row.luas_bumi || 0); const buildingArea = Number(row.luas_bangunan || 0);
@@ -2030,6 +2066,13 @@ function calculatePbb(row, settings, today = new Date()) {
   return { njopBase, taxableBase, njkp, pokok, paidOutsideFine, paid, fine, lateMonths, tunggakan, isPaid };
 }
 
+function parsePbbCurrency(value) {
+  const raw = String(value ?? '').trim();
+  if (!raw) return 0;
+  if (!/^\d+(?:\.\d{3})*$/.test(raw)) return Number.NaN;
+  return Number(raw.replace(/\./g, ''));
+}
+
 async function savePbbSppt(req, res, next, id = null) {
   try {
     const nop = normalizedNop(req.body.nop);
@@ -2040,6 +2083,13 @@ async function savePbbSppt(req, res, next, id = null) {
     if (!validNop(nop) || !Number.isInteger(year) || year < 2000 || year > 2100 || !Number.isFinite(tax) || tax < 0 || !['Lunas', 'Belum Bayar'].includes(status)) {
       flash(req, 'Periksa format NOP, tahun pajak, nominal, dan status pembayaran.');
       return res.redirect('/admin/perpajakan');
+    }
+    if (id) {
+      const current = await db('pbb_sppt').where({ id }).whereNull('deleted_at').first();
+      if (current && calculatePbb(current, await getPbbSettings()).isPaid) {
+        flash(req, 'Data yang sudah lunas tidak dapat diubah.');
+        return res.redirect('/admin/perpajakan?tab=sppt');
+      }
     }
     const duplicate = await db('pbb_sppt').where({ nop, tahun_pajak: year }).whereNull('deleted_at').modify(query => id && query.whereNot({ id })).first();
     if (duplicate) {
@@ -2136,15 +2186,26 @@ app.get('/admin/perpajakan', requirePermission('perpajakan.read'), async (req, r
 app.post('/admin/perpajakan/dhkp/save', requirePermission('perpajakan.write'), verifyCsrf, async (req, res, next) => {
   try {
     const settings = await getPbbSettings();
+    req.body.nomor_bidang = String(req.body.nomor_bidang || '').replace(/\D/g, '').slice(0, 40);
     const id = Number(req.body.id || 0); const nop = normalizedNop(req.body.nop); const year = Number(req.body.tahun || settings.activeYear);
     if (!validNop(nop) || !Number.isInteger(year) || !String(req.body.nama_wajib_pajak || '').trim()) { flash(req, 'Periksa NOP, nama wajib pajak, dan tahun.'); return res.redirect('/admin/perpajakan?tab=dhkp'); }
+    if (id > 0) {
+      const current = await db('pbb_sppt').where({ id }).whereNull('deleted_at').first();
+      if (!current) { flash(req, 'Data DHKP tidak ditemukan.'); return res.redirect('/admin/perpajakan?tab=dhkp'); }
+      if (calculatePbb(current, settings).isPaid) { flash(req, 'Data yang sudah lunas tidak dapat diubah.'); return res.redirect('/admin/perpajakan?tab=dhkp'); }
+    }
     const duplicate = await db('pbb_sppt').where({ nop, tahun_pajak: year }).whereNull('deleted_at').modify(query => id > 0 && query.whereNot({ id })).first();
     if (duplicate) { flash(req, 'NOP dan tahun ini sudah terdaftar.'); return res.redirect('/admin/perpajakan?tab=dhkp'); }
-    const landArea = Number(req.body.luas_bumi || 0), buildingArea = Number(req.body.luas_bangunan || 0); const landNjop = Number(req.body.njop_bumi || 0), buildingNjop = Number(req.body.njop_bangunan || 0);
-    const njopTkp = Number(req.body.njop_tidak_kena_pajak || 0), njkpPercent = Number(req.body.njkp_percent || settings.njkpPercent), factor = Number(req.body.faktor_pengurang || 0);
+    const landArea = Number(req.body.luas_bumi || 0), buildingArea = Number(req.body.luas_bangunan || 0); const landNjop = parsePbbCurrency(req.body.njop_bumi), buildingNjop = parsePbbCurrency(req.body.njop_bangunan);
+    const njopTkp = parsePbbCurrency(req.body.njop_tidak_kena_pajak), njkpPercent = Number(settings.njkpPercent), factor = parsePbbCurrency(req.body.faktor_pengurang);
     const taxable = Math.max(0, landArea * landNjop + buildingArea * buildingNjop - njopTkp);
     const pokok = Math.max(0, taxable * (njkpPercent / 100) * 0.005 - factor);
-    const paidOutsideFine = Number(req.body.dibayar_tanpa_denda || 0);
+    const paidOutsideFine = parsePbbCurrency(req.body.dibayar_tanpa_denda);
+    if (![landArea, buildingArea, landNjop, buildingNjop, njopTkp, njkpPercent, factor, paidOutsideFine].every(Number.isFinite)
+      || [landArea, buildingArea, landNjop, buildingNjop, njopTkp, factor, paidOutsideFine].some(value => value < 0)) {
+      flash(req, 'Nilai luas dan nominal pajak harus berupa angka nol atau lebih.');
+      return res.redirect('/admin/perpajakan?tab=dhkp');
+    }
     const values = { nop, nama_wajib_pajak:String(req.body.nama_wajib_pajak).trim().slice(0,160), buku:String(req.body.buku || '').trim().slice(0,20), dusun:String(req.body.dusun || '').trim().slice(0,100), nomor_bidang:String(req.body.nomor_bidang || '').trim().slice(0,40), nomor_blok:String(req.body.nomor_blok || '').trim().slice(0,40), batas_utara:String(req.body.batas_utara || '').trim().slice(0,255), batas_timur:String(req.body.batas_timur || '').trim().slice(0,255), batas_selatan:String(req.body.batas_selatan || '').trim().slice(0,255), batas_barat:String(req.body.batas_barat || '').trim().slice(0,255), tahun_pajak:year, luas_bumi:landArea, luas_bangunan:buildingArea, njop_bumi:landNjop, njop_bangunan:buildingNjop, njop_tidak_kena_pajak:njopTkp, njkp_percent:njkpPercent, faktor_pengurang:factor, dibayar_tanpa_denda:paidOutsideFine, jumlah_pajak:pokok, jumlah_bayar:paidOutsideFine, latitude:req.body.latitude ? Number(req.body.latitude) : null, longitude:req.body.longitude ? Number(req.body.longitude) : null, coordinate_polygon:String(req.body.coordinate_polygon || '').trim() || null, jatuh_tempo:settings.deadline, status:paidOutsideFine >= pokok ? 'Lunas' : 'Belum Bayar', updated_at:db.fn.now() };
     if (id) await db('pbb_sppt').where({ id }).whereNull('deleted_at').update(values); else await db('pbb_sppt').insert({ ...values, created_at:db.fn.now() });
     await recordActivity(req, 'Perpajakan', id ? 'ubah' : 'tambah', `${id ? 'Memperbarui' : 'Menambahkan'} DHKP ${nop}`, { nop, tahun_pajak:year }); flash(req, id ? 'Data DHKP diperbarui.' : 'Data DHKP ditambahkan.'); res.redirect('/admin/perpajakan?tab=dhkp');
@@ -2155,16 +2216,73 @@ app.post('/admin/perpajakan/sppt/save', requirePermission('perpajakan.write'), v
   try {
     const settings = await getPbbSettings(); const dhkpId = Number(req.body.dhkp_id || 0); const master = dhkpId ? await db('pbb_sppt').where({ id:dhkpId }).whereNull('deleted_at').first() : null;
     if (!master) { flash(req, 'Pilih data DHKP terlebih dahulu.'); return res.redirect('/admin/perpajakan?tab=sppt'); }
+    if (calculatePbb(master, settings).isPaid) { flash(req, 'SPPT yang sudah lunas tidak dapat diubah.'); return res.redirect('/admin/perpajakan?tab=sppt'); }
     const year = Number(req.body.tahun || settings.activeYear); const duplicate = await db('pbb_sppt').where({ nop:master.nop, tahun_pajak:year }).whereNull('deleted_at').modify(query => query.whereNot({ id:master.id })).first();
     if (duplicate) { flash(req, 'SPPT tahun ini sudah tersedia. Edit dari daftar SPPT.'); return res.redirect('/admin/perpajakan?tab=sppt'); }
-    const landArea = Number(req.body.luas_bumi ?? master.luas_bumi ?? 0), buildingArea = Number(req.body.luas_bangunan ?? master.luas_bangunan ?? 0), landNjop = Number(req.body.njop_bumi ?? master.njop_bumi ?? 0), buildingNjop = Number(req.body.njop_bangunan ?? master.njop_bangunan ?? 0), njopTkp = Number(req.body.njop_tidak_kena_pajak ?? master.njop_tidak_kena_pajak ?? 0), njkpPercent = Number(req.body.njkp_percent ?? master.njkp_percent ?? settings.njkpPercent), factor = Number(req.body.faktor_pengurang ?? master.faktor_pengurang ?? 0);
-    const payable = Math.max(0, (Math.max(0, landArea*landNjop+buildingArea*buildingNjop-njopTkp)*(njkpPercent/100)*0.005)-factor), paidOutsideFine = Number(req.body.dibayar_tanpa_denda || 0);
+    const landArea = Number(req.body.luas_bumi ?? master.luas_bumi ?? 0), buildingArea = Number(req.body.luas_bangunan ?? master.luas_bangunan ?? 0), landNjop = parsePbbCurrency(req.body.njop_bumi ?? master.njop_bumi), buildingNjop = parsePbbCurrency(req.body.njop_bangunan ?? master.njop_bangunan), njopTkp = parsePbbCurrency(req.body.njop_tidak_kena_pajak ?? master.njop_tidak_kena_pajak), njkpPercent = Number(settings.njkpPercent), factor = parsePbbCurrency(req.body.faktor_pengurang ?? master.faktor_pengurang);
+    const paidOutsideFine = parsePbbCurrency(req.body.dibayar_tanpa_denda);
+    if (![landArea, buildingArea, landNjop, buildingNjop, njopTkp, njkpPercent, factor, paidOutsideFine].every(Number.isFinite)
+      || [landArea, buildingArea, landNjop, buildingNjop, njopTkp, factor, paidOutsideFine].some(value => value < 0)) {
+      flash(req, 'Nilai luas dan nominal pajak harus berupa angka nol atau lebih.');
+      return res.redirect('/admin/perpajakan?tab=sppt');
+    }
+    const payable = Math.max(0, (Math.max(0, landArea*landNjop+buildingArea*buildingNjop-njopTkp)*(njkpPercent/100)*0.005)-factor);
     await db('pbb_sppt').where({ id:master.id }).update({ tahun_pajak:year, luas_bumi:landArea, luas_bangunan:buildingArea, njop_bumi:landNjop, njop_bangunan:buildingNjop, njop_tidak_kena_pajak:njopTkp, njkp_percent:njkpPercent, faktor_pengurang:factor, dibayar_tanpa_denda:paidOutsideFine, jumlah_pajak:payable, jumlah_bayar:paidOutsideFine, status:paidOutsideFine>=payable?'Lunas':'Belum Bayar', jatuh_tempo:settings.deadline, updated_at:db.fn.now() });
     flash(req,'SPPT PBB-P2 diperbarui.'); res.redirect('/admin/perpajakan?tab=sppt');
   } catch(error) { next(error); }
 });
 
-app.post('/admin/perpajakan/payment/:id', requirePermission('perpajakan.write'), verifyCsrf, async (req,res,next) => { try { const id=Number(req.params.id); const row=await db('pbb_sppt').where({id}).whereNull('deleted_at').first(); if(!row)return res.status(404).send('SPPT tidak ditemukan'); const settings=await getPbbSettings(); const calc=calculatePbb(row,settings); const paid=Number(req.body.amount || 0); if(paid<=0)return res.status(422).send('Nominal pembayaran harus lebih dari 0'); const remaining=Math.max(0,calc.pokok-calc.paid)+calc.fine; const applied=Math.min(paid,remaining); const finePaid=Math.min(applied,calc.fine); const pokokPaid=Math.max(0,applied-finePaid); await db.transaction(async trx=>{await trx('pbb_payments').insert({sppt_id:id,reference:`STTS-${new Date().getFullYear()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,payment_date:req.body.payment_date||new Date().toISOString().slice(0,10),pokok:pokokPaid,denda:finePaid,total:applied,note:String(req.body.note||'').slice(0,1000)||null,received_by:req.session.admin.id,created_at:db.fn.now()}); await trx('pbb_sppt').where({id}).update({jumlah_bayar:Number(row.jumlah_bayar||0)+pokokPaid,status:Math.max(0,Number(row.jumlah_pajak||calc.pokok)-Number(row.jumlah_bayar||0)-pokokPaid)<=0?'Lunas':'Belum Bayar',tanggal_bayar:req.body.payment_date||new Date().toISOString().slice(0,10),updated_at:db.fn.now()});}); await recordActivity(req,'Perpajakan','tambah',`Penerimaan PBB ${row.nop}`,{amount:applied}); flash(req,'Penerimaan pajak berhasil dicatat.'); res.redirect('/admin/perpajakan?tab=sppt'); }catch(error){next(error);} });
+app.post('/admin/perpajakan/payment/:id', requirePermission('perpajakan.write'), verifyCsrf, async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const settings = await getPbbSettings();
+    const paymentDate = String(req.body.payment_date || new Date().toISOString().slice(0, 10));
+    let paidAmount = 0;
+    let nop = '';
+    await db.transaction(async trx => {
+      const row = await trx('pbb_sppt').where({ id }).whereNull('deleted_at').forUpdate().first();
+      if (!row) {
+        const error = new Error('SPPT tidak ditemukan');
+        error.status = 404;
+        throw error;
+      }
+      const calc = calculatePbb(row, settings);
+      if (calc.isPaid) {
+        const error = new Error('SPPT ini sudah lunas.');
+        error.status = 409;
+        throw error;
+      }
+      const principal = Math.max(0, calc.pokok - calc.paid);
+      const fine = calc.fine;
+      paidAmount = principal + fine;
+      nop = row.nop;
+      await trx('pbb_payments').insert({
+        sppt_id: id,
+        reference: `STTS-${new Date().getFullYear()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
+        payment_date: paymentDate,
+        pokok: principal,
+        denda: fine,
+        total: paidAmount,
+        note: String(req.body.note || '').slice(0, 1000) || null,
+        received_by: req.session.admin.id,
+        created_at: db.fn.now()
+      });
+      await trx('pbb_sppt').where({ id }).update({
+        jumlah_pajak: calc.pokok,
+        jumlah_bayar: calc.pokok,
+        status: 'Lunas',
+        tanggal_bayar: paymentDate,
+        updated_at: db.fn.now()
+      });
+    });
+    await recordActivity(req, 'Perpajakan', 'tambah', `Penerimaan PBB ${nop}`, { amount: paidAmount });
+    flash(req, 'Pelunasan PBB berhasil dicatat.');
+    res.redirect('/admin/perpajakan?tab=sppt');
+  } catch (error) {
+    if (error.status === 404 || error.status === 409) return res.status(error.status).send(error.message);
+    next(error);
+  }
+});
 
 app.post('/admin/perpajakan/settings', requirePermission('perpajakan.write'), verifyCsrf, async (req, res, next) => {
   try {
@@ -2196,10 +2314,7 @@ app.post('/admin/perpajakan/settings', requirePermission('perpajakan.write'), ve
       bapenda_address: bapendaAddress,
       nop_prefix: nopPrefix,
       minimum_receipt: String(minimumReceipt),
-      max_fine_months: String(maxFineMonths),
-      print_village: String(req.body.print_village || '').trim().slice(0, 255),
-      print_subdistrict: String(req.body.print_subdistrict || '').trim().slice(0, 255),
-      print_regency: String(req.body.print_regency || '').trim().slice(0, 255)
+      max_fine_months: String(maxFineMonths)
     };
     for (const [key, value] of Object.entries(entries)) {
       await db('pbb_settings').insert({ setting_key: key, setting_value: value, updated_at: db.fn.now() })
@@ -2221,20 +2336,105 @@ app.get('/admin/perpajakan/:id/edit', requirePermission('perpajakan.read'), asyn
 app.get('/admin/perpajakan/print/dhkp', requirePermission('perpajakan.read'), async (req, res, next) => {
   try {
     const settings=await getPbbSettings(); const year=String(req.query.year||settings.activeYear);
-    const rows=await db('pbb_sppt').whereNull('deleted_at').where({tahun_pajak:Number(year)}).orderBy('dusun').orderBy('nomor_blok').orderBy('nop');
+    const builder = db('pbb_sppt').whereNull('deleted_at').where({ tahun_pajak: Number(year) });
+    const dusun = String(req.query.dusun || '').trim().slice(0, 100);
+    const blok = String(req.query.blok || '').trim().slice(0, 40);
+    const search = String(req.query.q || '').trim().slice(0, 100);
+    if (dusun) builder.andWhere('dusun', 'like', `%${dusun}%`);
+    if (blok) builder.andWhere(query => query.where('nomor_blok', 'like', `%${blok}%`).orWhere('nop', 'like', `%${blok}%`));
+    if (search) builder.andWhere(query => query.where('nop', 'like', `%${search}%`).orWhere('nama_wajib_pajak', 'like', `%${search}%`));
+    const rows=await builder.orderBy('dusun').orderBy('nomor_blok').orderBy('nop').limit(3000);
+    settings.printHeaderDesign = await getPrintHeaderDesign();
     res.render('tax-print', { printType:'dhkp', settings, year, rows:rows.map(row=>({...row,calculation:calculatePbb(row,settings)})), payments:[], weeklyRows:[] });
   } catch(error){next(error);} 
 });
-app.get('/admin/perpajakan/print/harian', requirePermission('perpajakan.read'), async (req,res,next)=>{try{const settings=await getPbbSettings();const date=String(req.query.date||new Date().toISOString().slice(0,10));const payments=await db('pbb_payments').whereNull('deleted_at').where({payment_date:date}).orderBy('id');const sppts=await db('pbb_sppt').whereIn('id',payments.map(row=>row.sppt_id)).whereNull('deleted_at');const byId=new Map(sppts.map(row=>[row.id,row]));res.render('tax-print',{printType:'harian',settings,year:date.slice(0,4),rows:payments.map(row=>({...row,sppt:byId.get(row.sppt_id)||null})),payments,weeklyRows:[]});}catch(error){next(error)}});
-app.get('/admin/perpajakan/print/stts/:paymentId', requirePermission('perpajakan.read'), async(req,res,next)=>{try{const payment=await db('pbb_payments').where({id:req.params.paymentId}).whereNull('deleted_at').first();if(!payment)return res.status(404).send('Pembayaran tidak ditemukan');const sppt=await db('pbb_sppt').where({id:payment.sppt_id}).whereNull('deleted_at').first();const settings=await getPbbSettings();res.render('tax-print',{printType:'stts',settings,year:String(sppt?.tahun_pajak||settings.activeYear),rows:sppt?[{...sppt,calculation:calculatePbb(sppt,settings),payment}]:[],payments:[payment],weeklyRows:[]});}catch(error){next(error)}});
-app.get('/admin/perpajakan/print/weekly', requirePermission('perpajakan.read'), async(req,res,next)=>{try{const settings=await getPbbSettings();const year=String(req.query.year||settings.activeYear);const rows=await db('pbb_sppt').whereNull('deleted_at').where({tahun_pajak:Number(year)}).orderBy('dusun');res.render('tax-print',{printType:'weekly',settings,year,rows:rows.map(row=>({...row,calculation:calculatePbb(row,settings)})),payments:[],weeklyRows:[]});}catch(error){next(error)}});
+app.get('/admin/perpajakan/print/harian', requirePermission('perpajakan.read'), async (req, res, next) => {
+  try {
+    const settings = await getPbbSettings();
+    const date = String(req.query.date || new Date().toISOString().slice(0, 10));
+    const payments = await db('pbb_payments').whereNull('deleted_at').where({ payment_date: date }).orderBy('id');
+    const sppts = await db('pbb_sppt').whereIn('id', payments.map(row => row.sppt_id)).whereNull('deleted_at');
+    const byId = new Map(sppts.map(row => [row.id, row]));
+    settings.printHeaderDesign = await getPrintHeaderDesign();
+    res.render('tax-print', { printType: 'harian', settings, year: date.slice(0, 4), rows: payments.map(row => ({ ...row, sppt: byId.get(row.sppt_id) || null })), payments, weeklyRows: [] });
+  } catch (error) { next(error); }
+});
+app.get('/admin/perpajakan/print/stts/:paymentId', requirePermission('perpajakan.read'), async (req, res, next) => {
+  try {
+    const payment = await db('pbb_payments').where({ id: req.params.paymentId }).whereNull('deleted_at').first();
+    if (!payment) return res.status(404).send('Pembayaran tidak ditemukan');
+    const sppt = await db('pbb_sppt').where({ id: payment.sppt_id }).whereNull('deleted_at').first();
+    const settings = await getPbbSettings();
+    settings.printHeaderDesign = await getPrintHeaderDesign();
+    res.render('tax-print', { printType: 'stts', settings, year: String(sppt?.tahun_pajak || settings.activeYear), rows: sppt ? [{ ...sppt, calculation: calculatePbb(sppt, settings), payment }] : [], payments: [payment], weeklyRows: [] });
+  } catch (error) { next(error); }
+});
+app.get('/admin/perpajakan/print/weekly', requirePermission('perpajakan.read'), async (req, res, next) => {
+  try {
+    const settings = await getPbbSettings();
+    const year = String(req.query.year || settings.activeYear);
+    const rows = await db('pbb_sppt').whereNull('deleted_at').where({ tahun_pajak: Number(year) }).orderBy('dusun');
+    settings.printHeaderDesign = await getPrintHeaderDesign();
+    res.render('tax-print', { printType: 'weekly', settings, year, rows: rows.map(row => ({ ...row, calculation: calculatePbb(row, settings) })), payments: [], weeklyRows: [] });
+  } catch (error) { next(error); }
+});
 app.post('/admin/perpajakan', requirePermission('perpajakan.write'), verifyCsrf, (req, res, next) => savePbbSppt(req, res, next));
 app.post('/admin/perpajakan/:id', requirePermission('perpajakan.write'), verifyCsrf, (req, res, next) => savePbbSppt(req, res, next, Number(req.params.id)));
 app.post('/admin/perpajakan/:id/archive', requirePermission('perpajakan.write'), verifyCsrf, async (req, res, next) => {
-  try { await db('pbb_sppt').where({ id: req.params.id }).whereNull('deleted_at').update({ deleted_at: db.fn.now(), updated_at: db.fn.now() }); await recordActivity(req, 'Perpajakan', 'hapus', `Mengarsipkan SPPT ID ${req.params.id}`); flash(req, 'Data SPPT diarsipkan.'); res.redirect('/admin/perpajakan'); }
+  try {
+    const row = await db('pbb_sppt').where({ id: req.params.id }).whereNull('deleted_at').first();
+    if (!row) return res.status(404).send('Data SPPT tidak ditemukan.');
+    if (calculatePbb(row, await getPbbSettings()).isPaid) { flash(req, 'Data yang sudah lunas tidak dapat dihapus.'); return res.redirect('/admin/perpajakan?tab=sppt'); }
+    await db('pbb_sppt').where({ id: req.params.id }).whereNull('deleted_at').update({ deleted_at: db.fn.now(), updated_at: db.fn.now() }); await recordActivity(req, 'Perpajakan', 'hapus', `Mengarsipkan SPPT ID ${req.params.id}`); flash(req, 'Data SPPT diarsipkan.'); res.redirect('/admin/perpajakan');
+  }
   catch (error) { next(error); }
 });
 const pbbCsvFields = ['nop', 'tahun_pajak', 'nama_wajib_pajak', 'alamat_objek_pajak', 'dusun', 'rt', 'rw', 'luas_bumi', 'luas_bangunan', 'jumlah_pajak', 'jumlah_bayar', 'jatuh_tempo', 'tanggal_bayar', 'status', 'catatan'];
+app.get('/admin/perpajakan/export.xlsx', requirePermission('perpajakan.read'), async (req, res, next) => {
+  try {
+    const settings = await getPbbSettings();
+    const year = String(req.query.year || settings.activeYear);
+    const builder = db('pbb_sppt').whereNull('deleted_at').where({ tahun_pajak: Number(year) });
+    const dusun = String(req.query.dusun || '').trim().slice(0, 100);
+    const blok = String(req.query.blok || '').trim().slice(0, 40);
+    const search = String(req.query.q || '').trim().slice(0, 100);
+    if (dusun) builder.andWhere('dusun', 'like', `%${dusun}%`);
+    if (blok) builder.andWhere(query => query.where('nomor_blok', 'like', `%${blok}%`).orWhere('nop', 'like', `%${blok}%`));
+    if (search) builder.andWhere(query => query.where('nop', 'like', `%${search}%`).orWhere('nama_wajib_pajak', 'like', `%${search}%`));
+    const rows = await builder.orderBy('dusun').orderBy('nomor_blok').orderBy('nop').limit(3000);
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = 'Desa Panyingkiran';
+    const sheet = workbook.addWorksheet(`DHKP ${year}`, { views: [{ state: 'frozen', ySplit: 1 }] });
+    sheet.columns = [
+      { header: 'No', key: 'no', width: 7 }, { header: 'NOP', key: 'nop', width: 25 },
+      { header: 'Nama Wajib Pajak', key: 'nama', width: 30 }, { header: 'Nomor Bidang', key: 'bidang', width: 18 },
+      { header: 'Nomor Blok', key: 'blok', width: 18 }, { header: 'Buku', key: 'buku', width: 14 },
+      { header: 'Dusun', key: 'dusun', width: 20 }, { header: 'Tahun Pajak', key: 'tahun', width: 12 },
+      { header: 'Luas Bumi (m2)', key: 'luasBumi', width: 16 }, { header: 'Luas Bangunan (m2)', key: 'luasBangunan', width: 20 },
+      { header: 'NJOP Bumi (Rp)', key: 'njopBumi', width: 18 }, { header: 'NJOP Bangunan (Rp)', key: 'njopBangunan', width: 20 },
+      { header: 'NJOP Tidak Kena Pajak (Rp)', key: 'njopTkp', width: 26 }, { header: 'Faktor Pengurang (Rp)', key: 'faktor', width: 21 }, { header: 'NJKP (%)', key: 'njkp', width: 12 },
+      { header: 'PBB Terutang (Rp)', key: 'pokok', width: 19 }, { header: 'Dibayar (Rp)', key: 'paid', width: 17 },
+      { header: 'Status', key: 'status', width: 16 }
+    ];
+    sheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    sheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF087D78' } };
+    rows.forEach((row, index) => {
+      const calc = calculatePbb(row, settings);
+      sheet.addRow({
+        no: index + 1, nop: row.nop, nama: row.nama_wajib_pajak, bidang: row.nomor_bidang,
+        blok: row.nomor_blok, buku: row.buku, dusun: row.dusun, tahun: row.tahun_pajak,
+        luasBumi: Number(row.luas_bumi || 0), luasBangunan: Number(row.luas_bangunan || 0),
+        njopBumi: Number(row.njop_bumi || 0), njopBangunan: Number(row.njop_bangunan || 0),
+        njopTkp: Number(row.njop_tidak_kena_pajak || 0), faktor: Number(row.faktor_pengurang || 0), njkp: Number(row.njkp_percent ?? settings.njkpPercent),
+        pokok: calc.pokok, paid: calc.paid, status: calc.isPaid ? 'Lunas' : 'Belum Bayar'
+      });
+    });
+    sheet.autoFilter = { from: 'A1', to: `${String.fromCharCode(64 + sheet.columns.length)}1` };
+    const buffer = await workbook.xlsx.writeBuffer();
+    res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+      .attachment(`dhkp-${year}.xlsx`).send(Buffer.from(buffer));
+  } catch (error) { next(error); }
+});
 app.get('/admin/perpajakan/export.csv', requirePermission('perpajakan.read'), async (req, res, next) => {
   try {
     const rows = await db('pbb_sppt').select(pbbCsvFields).whereNull('deleted_at').orderBy('tahun_pajak').orderBy('nop');
@@ -3057,13 +3257,35 @@ const settingsModules = [
 
 app.get('/admin/pengaturan', requireSuperAdmin, async (req, res, next) => {
   try {
-    const tab = req.query.tab === 'roles' ? 'roles' : 'accounts';
+    const tab = ['roles', 'print-header'].includes(req.query.tab) ? req.query.tab : 'accounts';
     const accounts = await db('admins').whereNull('deleted_at').orderBy('display_name').orderBy('username');
     const roles = await db('admin_roles').orderBy('label');
     const roleKey = String(req.query.role || roles[0]?.role_key || '');
     const permissions = await db('role_permissions').where({ role_key: roleKey });
     const permissionMap = new Map(permissions.map(row => [row.module_key, row]));
-    res.render('admin-settings', { pageTitle: 'Pengaturan', tab, accounts, roles, roleKey, permissionMap, settingsModules, csrfToken: res.locals.csrfToken });
+    const printHeaderDesign = tab === 'print-header' ? await getPrintHeaderDesign() : null;
+    res.render('admin-settings', { pageTitle: 'Pengaturan', tab, accounts, roles, roleKey, permissionMap, settingsModules, printHeaderDesign, csrfToken: res.locals.csrfToken });
+  } catch (error) { next(error); }
+});
+
+app.post('/admin/pengaturan/print-header', requireSuperAdmin, upload.single('header_logo'), verifyCsrf, async (req, res, next) => {
+  try {
+    const current = await getPrintHeaderDesign();
+    let submitted = {};
+    try { submitted = JSON.parse(String(req.body.print_header_design || '{}')); } catch (_) {
+      if (req.file?.path) await fs.promises.unlink(req.file.path).catch(() => {});
+      flash(req, 'Desain kop tidak valid. Periksa kembali isian baris teks.');
+      return res.redirect('/admin/pengaturan?tab=print-header');
+    }
+    const design = normalizePrintHeaderDesign({
+      logoPath: req.file ? `/uploads/${path.basename(req.file.filename)}` : submitted.logoPath || current.logoPath,
+      borderStyle: submitted.borderStyle,
+      lines: submitted.lines
+    });
+    if (req.file) await compressUploadedImages({ header_logo: [req.file] });
+    await saveSiteSetting('print_header_design', JSON.stringify(design));
+    flash(req, 'Desain kop cetak berhasil disimpan.');
+    res.redirect('/admin/pengaturan?tab=print-header');
   } catch (error) { next(error); }
 });
 

@@ -1,5 +1,35 @@
 (function(){
   const closeAll = () => document.querySelectorAll('.tax-modal').forEach(modal => { modal.hidden = true; });
+  const rupiahFields = ['faktor_pengurang', 'njop_bumi', 'njop_bangunan', 'njop_tidak_kena_pajak', 'dibayar_tanpa_denda'];
+  const formatRupiah = value => {
+    const digits = String(value || '').replace(/\D/g, '');
+    return digits ? Number(digits).toLocaleString('id-ID') : '';
+  };
+
+  document.querySelectorAll('input[name="nomor_bidang"]').forEach(input => {
+    input.inputMode = 'numeric';
+    input.pattern = '[0-9]*';
+    input.addEventListener('input', () => { input.value = input.value.replace(/\D/g, ''); });
+  });
+
+  document.querySelectorAll('input[name="njkp_percent"]').forEach(input => {
+    input.readOnly = true;
+    input.setAttribute('aria-readonly', 'true');
+  });
+
+  document.querySelectorAll(rupiahFields.map(name => `input[name="${name}"]`).join(',')).forEach(input => {
+    input.type = 'text';
+    input.inputMode = 'numeric';
+    input.autocomplete = 'off';
+    input.value = formatRupiah(input.value);
+    input.addEventListener('input', () => { input.value = formatRupiah(input.value); });
+  });
+
+  document.querySelectorAll('.tax-modal-form').forEach(form => form.addEventListener('submit', () => {
+    form.querySelectorAll(rupiahFields.map(name => `input[name="${name}"]`).join(',')).forEach(input => {
+      input.value = input.value.replace(/\./g, '');
+    });
+  }));
 
   document.querySelectorAll('[data-open-tax-modal]').forEach(button => {
     button.addEventListener('click', () => {
@@ -43,11 +73,18 @@
       const form = document.getElementById('tax-payment-form');
       form.action = '/admin/perpajakan/payment/' + button.dataset.openPayment;
       document.getElementById('tax-payment-nop').value = button.dataset.nop || '';
-      const amount = Math.ceil(Number(button.dataset.pokok || 0) + Number(button.dataset.fine || 0));
-      const amountInput = form.querySelector('[name="amount"]');
-      if (amountInput) amountInput.value = amount;
+      const principal = Number(button.dataset.pokok || 0);
+      const fine = Number(button.dataset.fine || 0);
+      document.getElementById('tax-payment-pokok').value = 'Rp ' + principal.toLocaleString('id-ID');
+      document.getElementById('tax-payment-fine').value = 'Rp ' + fine.toLocaleString('id-ID');
+      document.getElementById('tax-payment-total').value = 'Rp ' + (principal + fine).toLocaleString('id-ID');
       modal.hidden = false;
     });
+  });
+
+  document.getElementById('tax-payment-form')?.addEventListener('submit', event => {
+    const total = document.getElementById('tax-payment-total')?.value || '';
+    if (!window.confirm(`Konfirmasi pelunasan seluruh tagihan sebesar ${total}?`)) event.preventDefault();
   });
 
   function initMap() {

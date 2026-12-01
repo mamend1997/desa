@@ -1,0 +1,42 @@
+<section class="settings-layout">
+  <article class="settings-panel print-header-settings-panel">
+    <header><div><h2>Desain Kop Cetak</h2></div></header>
+    <form class="print-header-designer-form" method="post" action="/admin/pengaturan/print-header" enctype="multipart/form-data">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <input type="hidden" name="print_header_design" id="tax-print-header-design">
+      <div class="tax-header-designer-layout">
+        <div class="tax-header-logo-column">
+          <div class="tax-header-preview" id="tax-header-preview">
+            <img id="tax-header-preview-logo" src="<%= printHeaderDesign.logoPath %>" alt="Logo kop">
+            <div class="tax-header-preview-lines" id="tax-header-preview-lines"></div>
+            <div class="tax-header-preview-border tax-header-border--<%= printHeaderDesign.borderStyle %>" id="tax-header-preview-border"></div>
+          </div>
+          <label class="tax-header-logo-field">Logo Kop<input type="file" name="header_logo" id="tax-header-logo-input" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"></label>
+          <input type="hidden" id="tax-header-logo-path" value="<%= printHeaderDesign.logoPath %>">
+        </div>
+        <div class="tax-header-lines-column">
+          <div class="tax-header-lines-heading"><h4>Baris Teks</h4><button class="tax-button tax-button-secondary" type="button" data-add-header-line><i class="fas fa-plus" aria-hidden="true"></i>Tambah Baris</button></div>
+          <div class="tax-header-lines" id="tax-header-lines">
+            <% printHeaderDesign.lines.forEach((line, index) => { %>
+            <fieldset class="tax-header-line" data-header-line>
+              <legend>Baris <span data-line-number><%= index + 1 %></span></legend>
+              <label class="tax-header-line-text">Teks<input type="text" data-line-text maxlength="255" value="<%= line.text %>" placeholder="Teks kop"></label>
+              <label class="tax-header-line-size">Ukuran (pt)<input type="number" data-line-size min="8" max="72" step="1" value="<%= line.fontSize %>"></label>
+              <label class="tax-header-line-toggle"><input type="checkbox" data-line-bold <%= line.bold ? 'checked' : '' %>>Tebal</label>
+              <label class="tax-header-line-toggle"><input type="checkbox" data-line-italic <%= line.italic ? 'checked' : '' %>>Miring</label>
+              <button class="tax-icon-button danger" type="button" data-remove-header-line aria-label="Hapus baris <%= index + 1 %>" title="Hapus baris"><i class="fas fa-trash" aria-hidden="true"></i></button>
+            </fieldset>
+            <% }) %>
+          </div>
+          <label class="tax-header-border-field">Batas bawah kop<select class="tax-control" data-header-border-style>
+            <option value="single" <%= printHeaderDesign.borderStyle === 'single' ? 'selected' : '' %>>Satu garis</option>
+            <option value="double" <%= printHeaderDesign.borderStyle === 'double' ? 'selected' : '' %>>Dua garis</option>
+            <option value="double-heavy" <%= printHeaderDesign.borderStyle === 'double-heavy' ? 'selected' : '' %>>Dua garis: satu tebal, satu normal</option>
+            <option value="triple" <%= printHeaderDesign.borderStyle === 'triple' ? 'selected' : '' %>>Tiga garis</option>
+          </select></label>
+        </div>
+      </div>
+      <footer><button class="settings-primary" type="submit"><i class="fas fa-save" aria-hidden="true"></i>Simpan Desain Kop</button></footer>
+    </form>
+  </article>
+</section>
