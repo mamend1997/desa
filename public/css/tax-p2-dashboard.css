@@ -69,7 +69,31 @@
 .tax-empty-secondary { color: #13765e; font-size: 12px; font-weight: 800; text-decoration: none; }
 .tax-empty-secondary:hover { text-decoration: underline; }
 .tax-sidebar-nav a { grid-template-columns: 18px minmax(0, 1fr); }
-.tax-sidebar-nav a i { width: 18px; display: inline-grid; place-items: center; }
+.tax-sidebar-brand { min-height: 82px; height: auto; }
+.tax-sidebar-brand strong { font-size: 18px; font-weight: 700; }
+.tax-sidebar-brand span { display: none; }
+.tax-sidebar-nav a { font-weight: 500; }
+.tax-sidebar-nav a i { width: 18px; flex: 0 0 18px; display: inline-grid; place-items: center; font-size: 14px; }
+.tax-workspace .tax-kicker,
+.tax-workspace .tax-button,
+.tax-workspace .tax-badge,
+.tax-workspace .tax-badge-due,
+.tax-workspace .tax-tab,
+.tax-workspace .tax-form-grid label,
+.tax-workspace .tax-settings-grid label { font-weight: 600; }
+.tax-workspace .tax-page-heading h2,
+.tax-workspace .tax-toolbar h2,
+.tax-workspace .tax-modal-header h3,
+.tax-workspace .tax-panel-header h3,
+.tax-workspace .tax-achievement-panel .tax-panel-header h3 { font-weight: 600; }
+.tax-workspace .tax-stat-heading > span:last-child { font-weight: 600; }
+.tax-workspace .tax-stat strong { font-weight: 700; }
+.tax-workspace .tax-deadline strong { font-weight: 600; }
+.tax-workspace .tax-progress-cell { font-weight: 600; }
+.tax-workspace .tax-total-row td { font-weight: 700; }
+.tax-workspace .tax-empty-state h4 { font-weight: 700; }
+.tax-workspace .tax-empty-secondary { font-weight: 600; }
+.tax-workspace .tax-table th { font-weight: 600; }
 
 @media (max-width: 900px) {
   .tax-page-heading { align-items: flex-start; }
