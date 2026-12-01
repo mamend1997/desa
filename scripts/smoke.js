@@ -22,6 +22,11 @@ async function run() {
   assert.doesNotMatch(html, /<nav[^>]*digital-portal-grid/);
   console.log('PASS public village homepage at /');
 
+  response = await fetch(`${base}/web-profil`, { redirect: 'manual' });
+  assert.equal(response.status, 301);
+  assert.equal(response.headers.get('location'), '/');
+  console.log('PASS /web-profil redirects permanently to /');
+
   response = await fetch(`${base}/web-profil`);
   html = await response.text();
   assert.equal(response.status, 200);
@@ -113,7 +118,7 @@ async function run() {
 
   response = await fetch(`${base}/admin`, { redirect: 'manual' });
   assert.equal(response.status, 200);
-  assert.match(html = await response.text(), /Masuk ke panel|Masuk Admin|Username/);
+  assert.match(html = await response.text(), /Selamat Datang|nama@siniades\.go\.id|Kata Sandi/);
   response = await fetch(`${base}/gate/menu`, { redirect: 'manual' });
   assert.equal(response.status, 302);
   assert.match(response.headers.get('location'), /\/admin\?returnTo=/);
@@ -442,7 +447,7 @@ async function run() {
   assert.match(response.headers.get('set-cookie') || '', /panyingkiran\.sid=.*(?:Expires=|Max-Age=0)/i);
   response = await fetch(`${base}/admin`, { headers: { cookie }, redirect: 'manual' });
   assert.equal(response.status, 200);
-  assert.match(await response.text(), /Masuk ke panel|Masuk Admin|Username/);
+  assert.match(await response.text(), /Selamat Datang|nama@siniades\.go\.id|Kata Sandi/);
   console.log('PASS centralized logout clears the session cookie');
 }
 

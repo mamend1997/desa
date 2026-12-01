@@ -1993,7 +1993,7 @@ async function renderWebsiteHome(_req, res, next) {
   } catch (error) { next(error); }
 }
 app.get('/', renderWebsiteHome);
-app.get('/web-profil', renderWebsiteHome);
+app.get('/web-profil', (_req, res) => res.redirect(301, '/'));
 app.get('/api/population-summary', async (_req, res, next) => {
   try { res.json(await getPopulationSummary()); } catch (error) { next(error); }
 });
@@ -2460,13 +2460,14 @@ app.get('/login', (req, res) => {
   res.redirect(`/admin?returnTo=${encodeURIComponent(requested ? safeReturnTo(requested, '/gate/menu') : '/gate/menu')}`);
 });
 app.get('/admin/login', (req, res) => res.redirect(`/admin?returnTo=${encodeURIComponent(safeReturnTo(req.query.returnTo, '/gate/menu'))}`));
+app.get('/admin/lupa-kata-sandi', (req, res) => res.render('admin-login', { pageTitle: 'Masuk', error: 'Fitur pemulihan kata sandi akan dikelola oleh administrator sistem.', loginReturnTo: '/gate/menu', csrfToken: res.locals.csrfToken }));
 async function authenticateAdmin(req, res, next) {
   try {
     const username = String(req.body.username || '').trim();
     const password = String(req.body.password || '');
     const admin = await db('admins').where({ username }).first();
     if (!admin || !bcrypt.compareSync(password, admin.password_hash)) {
-      return res.status(401).render('admin', { page: 'login', pageTitle: 'Masuk Admin', error: 'Username atau kata sandi tidak sesuai.', loginReturnTo: safeReturnTo(req.body.returnTo, '/gate/menu') });
+      return res.status(401).render('admin-login', { pageTitle: 'Masuk', error: 'Username atau kata sandi tidak sesuai.', loginReturnTo: safeReturnTo(req.body.returnTo, '/gate/menu'), csrfToken: res.locals.csrfToken });
     }
     const role = await db('admin_roles').where({ role_key: admin.role_key || 'superadmin' }).first();
     let permissions = ['*'];
@@ -3108,7 +3109,7 @@ app.post('/admin/apb/:category/:year/:sectionSlug', requireAdmin, verifyCsrf, as
 app.get('/admin', (req, res, next) => {
   if (!req.session.admin) {
     const requested = String(req.query.returnTo || '').trim();
-    return res.render('admin', { page: 'login', pageTitle: 'Masuk Admin', error: null, loginReturnTo: requested ? safeReturnTo(requested, '/gate/menu') : '/gate/menu' });
+    return res.render('admin-login', { pageTitle: 'Masuk', error: null, loginReturnTo: requested ? safeReturnTo(requested, '/gate/menu') : '/gate/menu', csrfToken: res.locals.csrfToken });
   }
   if (req.query.cms === '1') return res.redirect('/admin/dashboard');
   return res.redirect('/gate/menu');

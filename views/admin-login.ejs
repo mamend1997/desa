@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#087d78">
+  <title>Masuk | Desa Panyingkiran</title>
+  <link rel="icon" type="image/png" href="/panyingkiran-logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/admin-login.css">
+</head>
+<body class="sinades-login">
+  <main class="sinades-login-layout">
+    <section class="sinades-login-story" aria-label="Pengenalan Sistem Siniades">
+      <div class="sinades-login-overlay"></div>
+      <div class="sinades-login-story-copy">
+        <h1>Kelola informasi desa<br>dalam satu panel.</h1>
+        <p>Platform digital untuk mendukung tata kelola<br>desa yang lebih transparan, efektif dan modern.</p>
+      </div>
+    </section>
+
+    <section class="sinades-login-panel" aria-labelledby="login-title">
+      <div class="sinades-login-form-wrap">
+        <img class="sinades-login-logo" src="/login-assets/simades-logo.png" alt="SiniaDes">
+        <h2 id="login-title">Selamat Datang</h2>
+        <p class="sinades-login-subtitle">Silakan masuk untuk mengakses layanan Desa</p>
+
+        <% if (error) { %>
+          <p class="sinades-login-error" role="alert"><%= error %></p>
+        <% } %>
+
+        <form class="sinades-login-form" method="post" action="/admin/login">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <input type="hidden" name="returnTo" value="<%= typeof loginReturnTo !== 'undefined' ? loginReturnTo : '/gate/menu' %>">
+
+          <label for="login-username">Email</label>
+          <input id="login-username" class="sinades-login-input" type="text" name="username" value="" placeholder="nama@simades.go.id" autocomplete="username" required autofocus>
+
+          <div class="sinades-login-password-label">
+            <label for="login-password">Kata Sandi</label>
+            <a href="/admin/lupa-kata-sandi">Lupa Kata Sandi?</a>
+          </div>
+          <div class="sinades-login-password-wrap">
+            <input id="login-password" class="sinades-login-input" type="password" name="password" value="" placeholder="****************" autocomplete="current-password" required>
+            <button class="sinades-password-toggle" type="button" aria-label="Tampilkan kata sandi" aria-pressed="false">
+              <img class="sinades-password-eye-open" src="/login-assets/eye.png" alt="" aria-hidden="true">
+              <img class="sinades-password-icon" src="/login-assets/hidden.png" alt="" aria-hidden="true" hidden>
+            </button>
+          </div>
+
+          <button class="sinades-login-submit" type="submit">Masuk <span aria-hidden="true">&#9654;</span></button>
+        </form>
+
+        <a class="sinades-login-back" href="/">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg>
+          <span>Kembali ke situs Desa</span>
+        </a>
+      </div>
+    </section>
+  </main>
+  <script src="/js/admin-login.js" defer></script>
+</body>
+</html>
