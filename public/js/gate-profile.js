@@ -58,6 +58,13 @@ document.addEventListener('keydown', event => {
   profileButton?.setAttribute('aria-expanded', 'false');
 });
 
+const profileNotice = document.querySelector('.gate-profile-notice');
+if (profileNotice) {
+  profileNotice.classList.add('gate-profile-toast');
+  if (/tidak|gagal|valid|sesuai|minimal|digunakan/i.test(profileNotice.textContent || '')) profileNotice.classList.add('is-error');
+  setTimeout(() => profileNotice.remove(), 3000);
+}
+
 const avatarInput = document.getElementById('gate-avatar-input');
 const avatarPreview = document.getElementById('gate-avatar-preview');
 avatarInput?.addEventListener('change', () => {

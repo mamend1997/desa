@@ -154,7 +154,7 @@ async function run() {
   assert.match(html, /gate-profile-menu/);
   assert.match(html, /gate-profile-modal/);
   assert.match(html, /gate-logout-modal/);
-  assert.match(html, /href="\/admin\/dashboard"[^>]*>[\s\S]*?<strong>Web Profil Desa<\/strong>/);
+  assert.match(html, /href="\/admin\/dashboard"[^>]*>[\s\S]*?<strong>Web Desaa<\/strong>/);
   response = await fetch(`${base}/gate/profile`, {
     method: 'POST', redirect: 'manual', headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ _csrf: csrfToken(html), display_name: 'Administrator Desa', username: 'admin', email: 'admin@simades.go.id' })
