@@ -212,7 +212,7 @@
       remove.type = 'button'; remove.title = 'Hapus lokasi'; remove.setAttribute('aria-label', `Hapus ${item.title}`);
       remove.innerHTML = '<i class="fas fa-trash" aria-hidden="true"></i>';
       remove.addEventListener('click', async () => {
-        if (!window.confirm(`Hapus lokasi "${item.title}"?`)) return;
+        if (!await window.requestDeleteConfirmation(`Hapus lokasi "${item.title}"? Item dapat dipulihkan dari Sampah.`)) return;
         try {
           await request(`/admin/api/map-manager/locations/${item.id}/delete`, {});
           state.items = state.items.filter(entry => entry.id !== item.id);
@@ -268,7 +268,7 @@
       const remove = document.createElement('button'); remove.type = 'button'; remove.title = 'Hapus batas'; remove.setAttribute('aria-label', `Hapus batas ${feature.properties.name}`);
       remove.innerHTML = '<i class="fas fa-trash" aria-hidden="true"></i>';
       remove.addEventListener('click', async () => {
-        if (!window.confirm(`Hapus batas ${feature.properties.name}?`)) return;
+        if (!await window.requestDeleteConfirmation(`Hapus batas ${feature.properties.name}?`)) return;
         const next = state.boundaries.features.filter((_entry, featureIndex) => featureIndex !== index);
         try { await saveBoundaries(next); tell('Batas berhasil dihapus.'); } catch (error) { tell(error.message); }
       });

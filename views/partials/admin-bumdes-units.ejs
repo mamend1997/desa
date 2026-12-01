@@ -1,0 +1,37 @@
+<section class="overflow-hidden rounded-md border border-slate-200 bg-white shadow-sm">
+  <header class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-5">
+    <div><h2 class="font-bold text-desa-ink">Daftar Unit Usaha</h2><p class="mt-1 text-sm text-slate-500">Kelola unit usaha dan layanan BUMDes.</p></div>
+    <button type="button" id="add-bumdes-unit" class="rounded bg-desa-red px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-900"><i class="fas fa-plus mr-2"></i>Tambah Unit Usaha</button>
+  </header>
+
+  <div id="bumdes-unit-form" class="hidden border-b border-slate-200 p-5">
+    <form method="post" action="/admin/bumdes/unit-usaha" class="grid gap-4 md:grid-cols-2">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <label class="text-sm font-bold">Nama unit usaha *<input class="form-control mt-1 font-normal" name="name" maxlength="255" required></label>
+      <label class="text-sm font-bold">Kategori usaha<select class="form-control mt-1 font-normal" name="category"><% ['Perdagangan','Pertanian','Perkebunan','Peternakan','Jasa','Properti','Sembako','Pariwisata','Lainnya'].forEach(category => { %><option><%= category %></option><% }) %></select></label>
+      <label class="text-sm font-bold">Kode unit<input class="form-control mt-1 font-normal" value="Otomatis" disabled></label>
+      <label class="text-sm font-bold">Tanggal berdiri<input class="form-control mt-1 font-normal" type="date" name="founded"></label>
+      <label class="text-sm font-bold">Telepon<input class="form-control mt-1 font-normal" name="phone" maxlength="30"></label>
+      <label class="text-sm font-bold">Email<input class="form-control mt-1 font-normal" type="email" name="email" maxlength="120"></label>
+      <label class="text-sm font-bold">Alamat<textarea class="form-control mt-1 font-normal" name="address" maxlength="255"></textarea></label>
+      <label class="text-sm font-bold">Status<select class="form-control mt-1 font-normal" name="status"><option>Aktif</option><option>Tidak Aktif</option></select></label>
+      <label class="text-sm font-bold md:col-span-2">Deskripsi<textarea class="form-control mt-1 font-normal" name="description" rows="4"></textarea></label>
+      <footer class="flex justify-end gap-2 border-t border-slate-200 pt-4 md:col-span-2"><button type="button" id="cancel-bumdes-unit" class="rounded border border-slate-300 px-4 py-2.5 text-sm font-bold">Batal</button><button type="submit" class="rounded bg-desa-red px-4 py-2.5 text-sm font-bold text-white">Simpan Unit</button></footer>
+    </form>
+  </div>
+
+  <div class="p-5">
+    <form id="bumdes-bulk-delete-form" method="post" action="/admin/bumdes/unit-usaha/bulk-delete" class="mb-4 flex flex-wrap items-end gap-3">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <label class="block w-full max-w-xs text-xs font-bold text-slate-600"><span>Cari nama unit</span><span class="mt-1 flex items-center overflow-hidden rounded border border-slate-300 bg-white focus-within:border-desa-green focus-within:ring-2 focus-within:ring-emerald-100"><i class="fas fa-search w-10 shrink-0 text-center text-slate-400" aria-hidden="true"></i><input id="search-bumdes-units" type="search" class="h-10 min-w-0 flex-1 border-0 bg-transparent px-2 text-sm font-normal outline-none" placeholder="Nama unit usaha..."></span></label>
+      <label class="block min-w-48 text-xs font-bold text-slate-600">Kategori<select id="category-bumdes-units" class="form-control mt-1 text-sm font-normal"><option value="">Semua kategori</option><% [...new Set(units.map(unit => unit.category).filter(Boolean))].sort((a,b) => a.localeCompare(b,'id')).forEach(category => { %><option><%= category %></option><% }) %></select></label>
+      <button id="delete-selected-bumdes-units" type="button" class="rounded border border-red-200 px-3 py-2 text-sm font-bold text-red-700 hover:bg-red-50"><i class="fas fa-trash mr-2"></i>Hapus terpilih</button>
+    </form>
+    <div class="overflow-x-auto border border-slate-200">
+      <table class="w-full min-w-[820px] text-left text-sm">
+        <thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="w-12 px-4 py-3 text-center"><input id="select-all-bumdes-units" type="checkbox" aria-label="Pilih semua unit usaha"></th><th class="w-16 px-5 py-3 text-center">#</th><th class="px-5 py-3">Kode Usaha</th><th class="px-5 py-3">Nama Unit</th><th class="px-5 py-3">Kategori Usaha</th><th class="px-5 py-3 text-right">Aksi</th></tr></thead>
+        <tbody id="bumdes-units-body" class="divide-y divide-slate-100"><% if (units.length) { %><% units.forEach((unit, index) => { %><tr data-bumdes-unit-row data-category="<%= unit.category %>" data-search="<%= `${unit.id} ${unit.name} ${unit.category}` %>"><td class="px-4 py-4 text-center"><input class="bumdes-unit-checkbox h-4 w-4" type="checkbox" value="<%= unit.id %>" aria-label="Pilih <%= unit.name %>"></td><td class="px-5 py-4 text-center text-slate-400"><%= index + 1 %></td><td class="px-5 py-4 text-xs font-bold text-slate-400"><%= unit.id %></td><td class="px-5 py-4 font-bold"><%= unit.name %></td><td class="px-5 py-4"><%= unit.category %></td><td class="px-5 py-4"><div class="flex justify-end gap-2"><a class="bumdes-row-action border-violet-200 text-violet-700" href="/admin/bumdes/unit-usaha/<%= encodeURIComponent(unit.id) %>/detail"><i class="fas fa-list-alt mr-1"></i>Detail</a><a class="bumdes-row-action border-cyan-200 text-cyan-700" href="/admin/bumdes/keuangan?unit=<%= encodeURIComponent(unit.id) %>"><i class="fas fa-coins mr-1"></i>Keuangan</a><form method="post" action="/admin/bumdes/unit-usaha/<%= encodeURIComponent(unit.id) %>/delete" data-confirm-delete="Hapus unit usaha <%= unit.name %>?" class="inline"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button type="submit" class="bumdes-row-action border-red-200 text-red-700"><i class="fas fa-trash mr-1"></i>Hapus</button></form></div></td></tr><% }) %><% } else { %><tr><td colspan="6" class="px-5 py-10 text-center text-slate-500">Belum ada unit usaha.</td></tr><% } %></tbody>
+      </table>
+    </div>
+  </div>
+</section>

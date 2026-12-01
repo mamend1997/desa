@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#075b58">
+  <title><%= pageTitle %> | Desa Panyingkiran</title>
+  <link rel="icon" type="image/png" href="/panyingkiran-logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/portal.css">
+</head>
+<body class="digital-portal digital-module-page">
+  <main class="digital-portal-main">
+    <header class="digital-portal-brand">
+      <a class="digital-portal-seal" href="/" aria-label="Portal utama Desa Panyingkiran"><img src="/panyingkiran-logo.png" alt=""></a>
+      <div><p class="digital-portal-eyebrow">Sistem Digital Desa</p><p class="digital-portal-place">Panyingkiran <span>Ciamis, Jawa Barat</span></p></div>
+    </header>
+    <nav class="digital-quick-nav" aria-label="Navigasi sistem">
+      <a href="/">Portal</a><a href="/web-profil">Web Profil</a><a href="/administrasi">Administrasi</a><a href="/pelayanan">Pelayanan</a><a href="/perpajakan">Perpajakan</a><a href="/bansos">Bansos</a><a href="/resepsionis">Resepsionis</a>
+      <% if (admin) { %><form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button type="submit">Keluar <span aria-hidden="true">&#8594;</span></button></form><% } else { %><a href="/login?returnTo=<%= encodeURIComponent(module.path) %>">Masuk operator</a><% } %>
+    </nav>
+    <section class="module-placeholder" aria-labelledby="module-title">
+      <p class="digital-portal-kicker">Modul Digital Desa</p>
+      <h1 id="module-title"><%= module.title %></h1>
+      <p class="module-placeholder-status"><span aria-hidden="true"></span>Kerangka modul</p>
+      <p class="module-placeholder-description"><%= module.description %></p>
+      <div class="module-placeholder-actions">
+        <a class="module-primary-link" href="/">Kembali ke portal <span aria-hidden="true">&#8594;</span></a>
+        <a class="module-secondary-link" href="/web-profil">Buka Web Profil Desa</a>
+      </div>
+    </section>
+    <footer class="digital-portal-footer"><span>Desa Panyingkiran</span><a href="/">Portal utama</a></footer>
+  </main>
+</body>
+</html>

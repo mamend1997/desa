@@ -1,0 +1,105 @@
+<section class="overflow-hidden rounded-md border border-slate-200 bg-white shadow-sm">
+  <header class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-5">
+    <div>
+      <h2 class="font-bold text-desa-ink">Manajemen Halaman</h2>
+      <p class="mt-1 text-sm text-slate-500">Kelola seluruh halaman khusus yang tersedia pada website.</p>
+    </div>
+    <button type="button" id="toggle-page-form" class="rounded bg-desa-green px-4 py-2.5 text-sm font-bold text-white hover:bg-desa-ink">
+      <i class="fas fa-plus mr-2" aria-hidden="true"></i><%= editPage ? 'Tutup Editor' : 'Tambah Halaman' %>
+    </button>
+  </header>
+
+  <div id="page-editor" class="border-b border-slate-200 <%= editPage ? '' : 'hidden' %>">
+    <% const pageEditAction = editPage && editPage.builtIn ? `/admin/pengaturan/manajemen-halaman/bawaan/${editPage.key}` : (editPage ? `/admin/pengaturan/manajemen-halaman/${editPage.id}` : '/admin/pengaturan/manajemen-halaman'); %>
+    <form id="page-builder-form" method="post" action="<%= pageEditAction %>">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <input type="hidden" name="content" id="page-builder-content" value="">
+      <div class="grid gap-4 border-b border-slate-200 p-5 md:grid-cols-[1.4fr_1fr_180px_150px]">
+        <label class="text-sm font-bold">Judul Halaman *
+          <input id="page-title-input" class="form-control mt-1 font-normal" name="title" value="<%= editPage ? editPage.title : '' %>" maxlength="255" required>
+        </label>
+        <label class="text-sm font-bold">Slug URL
+          <input class="form-control mt-1 font-normal" name="slug" value="<%= editPage ? editPage.slug : '' %>" maxlength="150" placeholder="contoh-halaman">
+        </label>
+        <label class="text-sm font-bold">Tampilan menu
+          <select class="form-control mt-1 font-normal" name="nav_visible">
+            <option value="yes" <%= editPage && editPage.nav_visible === 'yes' ? 'selected' : '' %>>Tampilkan</option>
+            <option value="no" <%= !editPage || editPage.nav_visible !== 'yes' ? 'selected' : '' %>>Sembunyikan</option>
+          </select>
+        </label>
+        <label class="text-sm font-bold">Status
+          <select class="form-control mt-1 font-normal" name="status">
+            <option value="published" <%= !editPage || editPage.status === 'published' ? 'selected' : '' %>>Terbit</option>
+            <option value="draft" <%= editPage && editPage.status === 'draft' ? 'selected' : '' %>>Draf</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="ob-editor-root"><div class="ob-editor-layout">
+        <header class="odoo-builder-topbar">
+          <div class="odoo-history">
+            <button type="button" id="odoo-undo" title="Undo"><i class="fas fa-arrow-left"></i></button>
+            <button type="button" id="odoo-redo" title="Redo"><i class="fas fa-arrow-right"></i></button>
+          </div>
+          <div class="odoo-devices">
+            <button type="button" data-odoo-device="desktop" class="is-active" title="Desktop"><i class="fas fa-desktop"></i></button>
+            <button type="button" data-odoo-device="mobile" title="Mobile"><i class="fas fa-mobile-alt"></i></button>
+          </div>
+          <div class="odoo-actions">
+            <button type="button" id="odoo-ai" title="AI"><i class="fas fa-magic"></i><span>AI</span></button>
+            <button type="button" id="odoo-discard" title="Buang perubahan"><span>Buang</span></button>
+            <button type="submit" id="odoo-save" title="Simpan"><i class="fas fa-save"></i><span>Simpan</span></button>
+          </div>
+        </header>
+        <div class="odoo-builder-workspace">
+          <aside class="odoo-builder-sidebar ob-control-panel">
+            <nav class="odoo-tabs" aria-label="Panel builder"><button type="button" data-odoo-tab="blocks" class="is-active"><i class="fas fa-plus"></i><span>Blocks</span></button><button type="button" data-odoo-tab="style"><i class="fas fa-sliders-h"></i><span>Gaya</span></button><button type="button" data-odoo-tab="theme"><i class="fas fa-palette"></i><span>Tema</span></button></nav>
+            <div class="odoo-panel is-active" data-odoo-panel="blocks">
+              <label class="odoo-search"><i class="fas fa-search"></i><input type="search" id="odoo-block-search" placeholder="Cari blok"></label>
+              <p class="odoo-panel-title">Blocks</p>
+              <div class="odoo-block-grid"><button type="button" data-odoo-block="intro"><i class="fas fa-info-circle"></i><span>Intro</span></button><button type="button" data-odoo-block="columns"><i class="fas fa-columns"></i><span>Kolom</span></button><button type="button" data-odoo-block="content"><i class="fas fa-align-left"></i><span>Konten</span></button><button type="button" data-odoo-block="image"><i class="fas fa-image"></i><span>Gambar</span></button><button type="button" data-odoo-block="people"><i class="fas fa-user-friends"></i><span>Orang</span></button><button type="button" data-odoo-block="text"><i class="fas fa-font"></i><span>Teks</span></button><button type="button" data-odoo-block="form"><i class="fas fa-envelope"></i><span>Kontak & Formulir</span></button><button type="button" data-odoo-block="social"><i class="fas fa-share-alt"></i><span>Sosial</span></button><button type="button" data-odoo-block="commerce"><i class="fas fa-shopping-bag"></i><span>eCommerce</span></button><button type="button" data-odoo-block="blog"><i class="fas fa-newspaper"></i><span>Blog</span></button><button type="button" data-odoo-block="event"><i class="fas fa-calendar-alt"></i><span>Acara</span></button><button type="button" data-odoo-block="appointment"><i class="fas fa-calendar-check"></i><span>Appointment</span></button></div>
+              <p class="odoo-panel-title">Konten Inner</p>
+              <div class="odoo-inner-grid"><button type="button" data-odoo-block="text"><i class="fas fa-font"></i><span>Teks</span></button><button type="button" data-odoo-block="button"><i class="fas fa-mouse-pointer"></i><span>Tombol</span></button><button type="button" data-odoo-block="divider"><i class="fas fa-minus"></i><span>Pembatas</span></button><button type="button" data-odoo-block="image"><i class="fas fa-image"></i><span>Gambar</span></button><button type="button" data-odoo-block="video"><i class="fas fa-play-circle"></i><span>Video</span></button><button type="button" data-odoo-block="icon"><i class="fas fa-star"></i><span>Ikon</span></button><button type="button" data-odoo-block="accordion"><i class="fas fa-stream"></i><span>Accordion</span></button><button type="button" data-odoo-block="alert"><i class="fas fa-exclamation-circle"></i><span>Peringatan</span></button><button type="button" data-odoo-block="list"><i class="fas fa-list"></i><span>Daftar Ikon</span></button><button type="button" data-odoo-block="rating"><i class="fas fa-star-half-alt"></i><span>Rating</span></button><button type="button" data-odoo-block="card"><i class="fas fa-th-large"></i><span>Kartu</span></button><button type="button" data-odoo-block="search"><i class="fas fa-search"></i><span>Pencarian</span></button><button type="button" data-odoo-block="share"><i class="fas fa-share-square"></i><span>Bagikan</span></button><button type="button" data-odoo-block="quote"><i class="fas fa-quote-right"></i><span>Blockquote</span></button><button type="button" data-odoo-block="number"><i class="fas fa-sort-numeric-up"></i><span>Angka</span></button><button type="button" data-odoo-block="form"><i class="fas fa-list-alt"></i><span>Formulir</span></button><button type="button" data-odoo-block="countdown"><i class="fas fa-clock"></i><span>Hitung mundur</span></button><button type="button" data-odoo-block="map"><i class="fas fa-map-marker-alt"></i><span>Peta</span></button></div>
+            </div>
+            <div class="odoo-panel" data-odoo-panel="style"><p class="odoo-panel-title">Gaya blok</p><label>Layout<select id="odoo-layout"><option value="grid">Grid</option><option value="columns">Kolom</option></select></label><label>Padding vertikal<input id="odoo-padding-y" type="range" min="0" max="120" value="32"></label><label>Padding horizontal<input id="odoo-padding-x" type="range" min="0" max="120" value="32"></label><label>Latar belakang<input id="odoo-background" type="color" value="#ffffff"></label><label>Tinggi<select id="odoo-height"><option>Otomatis</option><option>75%</option><option>100%</option></select></label><label>Lebar konten<input id="odoo-width" type="range" min="600" max="1400" value="960"></label><label class="odoo-toggle"><span>Visibilitas</span><input id="odoo-visible" type="checkbox" checked></label></div>
+            <div class="odoo-panel" data-odoo-panel="theme"><p class="odoo-panel-title">Tema</p><label>Primer<input id="odoo-theme-primary" type="color" value="#267f69"></label><label>Sekunder<input id="odoo-theme-secondary" type="color" value="#ef5b2a"></label><label>Font<select id="odoo-theme-font"><option>Arimo</option><option>Georgia</option><option>Arial</option></select></label><label>Jarak section<input id="odoo-theme-gap" type="range" min="16" max="120" value="48"></label></div>
+          </aside>
+          <main class="odoo-canvas-area ob-canvas-panel"><div id="odoo-canvas-frame" class="odoo-canvas-frame"><div id="odoo-canvas" class="odoo-canvas"><div id="odoo-empty-dropzone" class="odoo-empty-dropzone"><i class="fas fa-plus-circle"></i><strong>Seret blok ke sini</strong><span>atau pilih blok dari panel kiri</span></div></div></div></main>
+        </div>
+      </div></div>
+      <input type="hidden" name="odoo_state" id="odoo-state-json" value='<%= editPage && editPage.odoo_state ? editPage.odoo_state.replace(/'/g, "&#39;") : '' %>'>
+      
+
+      <footer class="flex justify-end border-t border-slate-200 px-5 py-3"><a class="rounded border border-slate-300 px-4 py-2 text-sm font-bold hover:bg-slate-50" href="/admin/pengaturan/manajemen-halaman">Batal</a></footer>
+    </form>
+  </div>
+
+  <div class="overflow-x-auto">
+    <table class="w-full min-w-[760px] text-left text-sm">
+      <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+        <tr><th class="px-5 py-3">Halaman</th><th class="px-5 py-3">Slug / Tautan</th><th class="px-5 py-3">Status</th><th class="px-5 py-3 text-right">Aksi</th></tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        <% if (pages.length) { %><% pages.forEach(page => { const href = page.href || page.nav_url || `/halaman/${page.slug}`; %>
+          <tr>
+            <td class="px-5 py-4"><p class="font-bold"><%= page.title %></p><p class="mt-1 text-xs text-slate-500"><%= page.nav_group || 'Tanpa kelompok' %> · <%= page.builtIn ? 'Halaman bawaan' : 'Halaman khusus' %></p></td>
+            <td class="px-5 py-4"><code class="text-xs text-slate-600"><%= href %></code></td>
+            <td class="px-5 py-4"><span class="rounded-full px-2.5 py-1 text-xs font-bold <%= page.status === 'published' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700' %>"><%= page.status === 'published' ? 'Terbit' : 'Draf' %></span></td>
+            <td class="px-5 py-4"><div class="flex justify-end gap-2">
+              <a class="rounded border border-slate-300 px-3 py-2 text-xs font-bold hover:bg-slate-50" href="<%= page.editHref || `/admin/pengaturan/manajemen-halaman/editor/${page.id}` %>" target="_blank" rel="noopener noreferrer"><i class="fas fa-edit mr-1" aria-hidden="true"></i>Edit</a>
+              <% if (page.builtIn) { %><form method="post" action="/admin/pengaturan/manajemen-halaman/bawaan/<%= page.key %>/delete" data-confirm-delete="Halaman bawaan <%= page.title %> akan disembunyikan dan dinonaktifkan.">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button type="submit" class="rounded border border-red-200 px-3 py-2 text-xs font-bold text-red-700 hover:bg-red-50"><i class="fas fa-trash mr-1" aria-hidden="true"></i>Hapus</button>
+              </form><% } else { %><form method="post" action="/admin/pengaturan/manajemen-halaman/<%= page.id %>/delete" data-confirm-delete="Halaman <%= page.title %> akan dipindahkan ke Sampah.">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button type="submit" class="rounded border border-red-200 px-3 py-2 text-xs font-bold text-red-700 hover:bg-red-50"><i class="fas fa-trash mr-1" aria-hidden="true"></i>Hapus</button>
+              </form><% } %>
+            </div></td>
+          </tr>
+        <% }) %><% } else { %>
+          <tr><td colspan="4" class="px-5 py-10 text-center text-sm text-slate-500">Belum ada halaman khusus.</td></tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+</section>

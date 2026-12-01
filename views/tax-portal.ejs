@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#075b58">
+  <title>Perpajakan Desa | Desa Panyingkiran</title>
+  <link rel="icon" type="image/png" href="/panyingkiran-logo.png">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/portal.css"><link rel="stylesheet" href="/css/modules.css">
+</head>
+<body class="module-shell">
+  <header class="module-topbar"><div class="module-topbar-inner">
+    <div class="flex flex-wrap items-center justify-between gap-3"><a class="module-brand" href="/"><img src="/panyingkiran-logo.png" alt="">Sistem Digital Desa <span class="text-slate-400">/ Perpajakan</span></a><% if (admin) { %><div class="flex items-center gap-2 text-sm"><a class="module-button" href="/admin/perpajakan">Panel petugas <i class="fas fa-arrow-right" aria-hidden="true"></i></a><form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="module-nav button" type="submit">Keluar</button></form></div><% } else { %><a class="module-button module-button-secondary" href="/login?returnTo=%2Fadmin%2Fperpajakan">Masuk petugas</a><% } %></div>
+    <nav class="module-nav mt-3" aria-label="Navigasi sistem"><% [['Portal','/'],['Web Profil','/web-profil'],['Administrasi','/administrasi'],['Pelayanan','/pelayanan'],['Perpajakan','/perpajakan'],['Bansos','/bansos'],['Resepsionis','/resepsionis'],['CMS','/admin']].forEach(([label, href]) => { %><a href="<%= href %>"><%= label %></a><% }) %></nav>
+  </div></header>
+  <main class="module-main">
+    <section class="mb-6"><p class="digital-portal-kicker text-emerald-800">PBB-P2</p><h1 class="module-title mt-2">Informasi tagihan PBB</h1><p class="module-subtitle">Periksa status pembayaran menggunakan NOP atau nama wajib pajak.</p></section>
+    <% if (taxError) { %><p class="module-flash module-error" role="alert"><%= taxError %></p><% } %>
+    <section class="module-panel module-public-lookup"><h2 class="module-section-title">Cek tagihan</h2><form class="module-form mt-4" method="post" action="/perpajakan/cek"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><div class="module-form-grid"><label>NOP atau nama wajib pajak<input name="q" maxlength="100" required autocomplete="off" placeholder="Masukkan NOP lengkap atau nama lengkap"></label><label>Tahun pajak (opsional)<input name="tahun_pajak" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="2026"></label></div><button type="submit"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> Periksa tagihan</button><p class="module-note">Hasil menampilkan ringkasan tagihan. NOP dan nama ditampilkan tersamar.</p></form></section>
+    <% if (taxResults && taxResults.length) { %><section class="module-public-results" aria-label="Hasil pengecekan tagihan"><% taxResults.forEach(row => { const paid = Number(row.jumlah_bayar || 0); const due = Math.max(0, Number(row.jumlah_pajak || 0) - paid); const isPaid = String(row.status || '').toLowerCase() === 'lunas' || due === 0; %><article class="module-public-result"><div class="flex flex-wrap items-start justify-between gap-3"><div><h2 class="text-base font-bold"><%= row.nama_masked %></h2><p>NOP •••• <%= row.nop_masked.slice(-4) %> · Tahun <%= row.tahun_pajak %> · <%= [row.dusun, row.rt && `RT ${row.rt}`, row.rw && `RW ${row.rw}`].filter(Boolean).join(' / ') || 'Wilayah belum diisi' %></p></div><span class="module-status <%= isPaid ? 'module-status-paid' : 'module-status-pending' %>"><%= isPaid ? 'Lunas' : 'Belum Bayar' %></span></div><div class="mt-3 grid gap-2 text-sm sm:grid-cols-3"><p>Ketetapan<strong class="mt-1 block">Rp <%= Number(row.jumlah_pajak || 0).toLocaleString('id-ID') %></strong></p><p>Terbayar<strong class="mt-1 block">Rp <%= paid.toLocaleString('id-ID') %></strong></p><p>Sisa<strong class="mt-1 block">Rp <%= due.toLocaleString('id-ID') %></strong></p></div><% if (row.jatuh_tempo) { %><p class="mt-2 text-xs text-slate-500">Jatuh tempo: <%= new Date(row.jatuh_tempo).toLocaleDateString('id-ID') %><% if (row.tanggal_bayar) { %> · Dibayar: <%= new Date(row.tanggal_bayar).toLocaleDateString('id-ID') %><% } %></p><% } %></article><% }) %></section><% } %>
+    <footer class="mt-8 border-t border-slate-200 pt-4 text-xs text-slate-500">Informasi layanan: <%= profile && profile.phone ? profile.phone : 'Hubungi kantor Desa Panyingkiran' %>.</footer>
+  </main>
+</body>
+</html>

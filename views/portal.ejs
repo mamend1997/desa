@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#075b58">
+  <title><%= pageTitle %> | Desa Panyingkiran</title>
+  <link rel="icon" type="image/png" href="/panyingkiran-logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/portal.css">
+  <link rel="stylesheet" href="/theme/css/fontawesome-all.min.css">
+</head>
+<body class="digital-portal">
+  <main class="digital-portal-main">
+    <header class="digital-portal-brand">
+      <a class="digital-portal-seal" href="/" aria-label="Portal utama Desa Panyingkiran"><img src="/panyingkiran-logo.png" alt=""></a>
+      <div>
+        <p class="digital-portal-eyebrow">Pemerintah Desa</p>
+        <p class="digital-portal-place">Panyingkiran <span>Ciamis, Jawa Barat</span></p>
+      </div>
+    </header>
+    <section class="digital-portal-content" aria-labelledby="portal-title">
+      <div class="digital-portal-heading">
+        <p class="digital-portal-kicker">Sistem Digital Desa</p>
+        <h1 id="portal-title">Layanan Desa,<br><span>dalam satu tempat.</span></h1>
+        <p class="digital-portal-location">Pilih layanan yang ingin Anda buka</p>
+      </div>
+      <% const portalMenus = [
+        { label: 'Administrasi Desa', href: '/administrasi', icon: 'fas fa-folder-open' },
+        { label: 'Pelayanan Desa', href: '/pelayanan', icon: 'fas fa-file-alt' },
+        { label: 'Perpajakan Desa', href: '/perpajakan', icon: 'fas fa-file-invoice-dollar' },
+        { label: 'Bansos Desa', href: '/bansos', icon: 'fas fa-hands-helping' },
+        { label: 'Resepsionis', href: '/resepsionis', icon: 'fas fa-user-tie' },
+        { label: 'Web Profil Desa', href: '/web-profil', icon: 'fas fa-chart-pie' }
+      ]; %>
+      <nav class="digital-portal-grid" aria-label="Menu utama">
+        <% portalMenus.forEach(menu => { %>
+          <a class="digital-portal-card" href="<%= menu.href %>">
+            <span class="digital-portal-icon"><i class="<%= menu.icon %>" aria-hidden="true"></i></span>
+            <span class="digital-portal-label"><%= menu.label %></span>
+            <span class="digital-portal-arrow" aria-hidden="true">&#8599;</span>
+          </a>
+        <% }) %>
+      </nav>
+    </section>
+    <footer class="digital-portal-footer">
+      <span>Desa Panyingkiran</span>
+      <span>Kecamatan Ciamis <i aria-hidden="true"></i> Kabupaten Ciamis</span>
+    </footer>
+  </main>
+</body>
+</html>

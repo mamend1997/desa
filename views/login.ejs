@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#075b58">
+  <title><%= pageTitle %> | Desa Panyingkiran</title>
+  <link rel="icon" type="image/png" href="/panyingkiran-logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/portal.css">
+</head>
+<body class="digital-portal digital-login-page">
+  <main class="digital-portal-main">
+    <header class="digital-portal-brand">
+      <a class="digital-portal-seal" href="/" aria-label="Portal utama Desa Panyingkiran"><img src="/panyingkiran-logo.png" alt=""></a>
+      <div><p class="digital-portal-eyebrow">Akses petugas</p><p class="digital-portal-place">Sistem Digital Desa <span>Desa Panyingkiran</span></p></div>
+    </header>
+    <section class="digital-login-panel" aria-labelledby="login-title">
+      <p class="digital-portal-kicker">Akun operator</p>
+      <h1 id="login-title">Masuk</h1>
+      <% if (error) { %><p class="digital-login-error" role="alert"><%= error %></p><% } %>
+      <form method="post" action="/login" class="digital-login-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <input type="hidden" name="returnTo" value="<%= returnTo %>">
+        <label>Username<input name="username" autocomplete="username" required autofocus></label>
+        <label>Kata sandi<input type="password" name="password" autocomplete="current-password" required></label>
+        <button type="submit">Masuk ke sistem <span aria-hidden="true">&#8594;</span></button>
+      </form>
+      <a class="digital-login-back" href="/">Kembali ke portal utama</a>
+    </section>
+    <footer class="digital-portal-footer"><span>Desa Panyingkiran</span><span>Akses dikelola oleh pemerintah desa</span></footer>
+  </main>
+</body>
+</html>

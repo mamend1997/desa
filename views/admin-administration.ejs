@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= pageTitle %> | Desa Panyingkiran</title>
+  <link rel="icon" type="image/png" href="/panyingkiran-logo.png">
+  <link href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/theme/css/fontawesome-all.min.css">
+</head>
+<body class="min-h-screen bg-slate-100 text-desa-ink antialiased">
+  <header class="border-b border-slate-200 bg-white">
+    <div class="mx-auto flex max-w-[1500px] flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-7">
+      <a class="flex items-center gap-3 font-bold" href="/"><img class="h-10 w-10 rounded border border-slate-200 object-contain" src="/panyingkiran-logo.png" alt=""> Sistem Digital Desa <span class="hidden text-slate-400 sm:inline">/</span><span class="hidden text-slate-600 sm:inline">Administrasi</span></a>
+      <div class="flex items-center gap-3"><span class="text-sm text-slate-600"><%= admin ? admin.username : '' %></span><form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="rounded border border-slate-300 px-3 py-2 text-sm font-bold hover:bg-slate-50" type="submit">Keluar <i class="fas fa-sign-out-alt ml-1" aria-hidden="true"></i></button></form></div>
+    </div>
+    <nav class="mx-auto flex max-w-[1500px] flex-wrap gap-2 px-4 pb-4 sm:px-7" aria-label="Navigasi sistem">
+      <% [['Portal','/'],['Web Profil','/web-profil'],['Administrasi','/administrasi'],['Pelayanan','/pelayanan'],['Perpajakan','/perpajakan'],['Bansos','/bansos'],['Resepsionis','/resepsionis'],['CMS','/admin']].forEach(([label, href]) => { %><a class="inline-flex min-h-9 items-center rounded border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-emerald-50" href="<%= href %>"><%= label %></a><% }) %>
+    </nav>
+  </header>
+  <main class="mx-auto max-w-[1500px] p-4 sm:p-7">
+    <% if (notice) { %><p class="mb-5 border-l-4 border-emerald-600 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"><%= notice %></p><% } %>
+    <%- include('partials/admin-administration', { families, residents, summary, editableFamily, editableResident, searchTerm, statusFilter, areaFilter, csrfToken }) %>
+  </main>
+</body>
+</html>

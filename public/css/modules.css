@@ -1,0 +1,53 @@
+.module-shell { min-height: 100vh; background: #f2f5f4; color: #173a30; font-family: 'DM Sans', 'Arimo', sans-serif; }
+.module-topbar { border-bottom: 1px solid #dce5e1; background: #fff; }
+.module-topbar-inner { width: min(100% - 32px, 1440px); margin: auto; padding: 14px 0; }
+.module-brand { display: flex; align-items: center; gap: 10px; color: #173a30; font-family: 'Manrope', sans-serif; font-size: .95rem; font-weight: 800; text-decoration: none; }
+.module-brand img { width: 40px; height: 40px; border: 1px solid #dce5e1; border-radius: 6px; background: white; object-fit: contain; }
+.module-nav { display: flex; flex-wrap: wrap; gap: 7px; padding: 0 0 13px; }
+.module-nav a,.module-nav button { display: inline-flex; min-height: 35px; align-items: center; border: 1px solid #d5dfda; border-radius: 5px; background: white; padding: 0 10px; color: #334940; font-size: .72rem; font-weight: 800; text-decoration: none; cursor: pointer; }
+.module-nav a:hover,.module-nav button:hover { border-color: #078477; background: #edfbf7; color: #075b45; }
+.module-main { width: min(100% - 32px, 1440px); margin: 0 auto; padding: 24px 0 48px; }
+.module-title { margin: 0; font-family: 'Manrope', sans-serif; font-size: clamp(1.65rem, 3vw, 2.4rem); font-weight: 800; line-height: 1.15; }
+.module-subtitle { margin: 7px 0 0; color: #64746e; font-size: .9rem; line-height: 1.5; }
+.module-section-title { margin: 0; font-family: 'Manrope', sans-serif; font-size: 1.05rem; font-weight: 800; }
+.module-panel { min-width: 0; border: 1px solid #dbe4e0; border-radius: 6px; background: #fff; padding: 18px; }
+.module-stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.module-stat { border: 1px solid #dbe4e0; border-top: 3px solid #078477; border-radius: 5px; background: white; padding: 14px; }
+.module-stat-label { color: #64746e; font-size: .68rem; font-weight: 800; text-transform: uppercase; }
+.module-stat-value { display: block; margin-top: 5px; color: #173a30; font-family: 'Manrope', sans-serif; font-size: 1.45rem; font-weight: 800; overflow-wrap: anywhere; }
+.module-form { display: grid; gap: 12px; }
+.module-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
+.module-form label { display: grid; min-width: 0; gap: 6px; color: #47584f; font-size: .73rem; font-weight: 800; }
+.module-form input,.module-form select,.module-form textarea { width: 100%; min-height: 40px; border: 1px solid #cbd7d1; border-radius: 4px; background: white; padding: 8px 10px; color: #173a30; font: inherit; font-size: .82rem; }
+.module-form textarea { resize: vertical; }
+.module-form input:focus,.module-form select:focus,.module-form textarea:focus { border-color: #078477; outline: 3px solid rgba(7,132,119,.14); }
+.module-form button,.module-button { display: inline-flex; min-height: 40px; align-items: center; justify-content: center; gap: 7px; border: 0; border-radius: 4px; background: #087c78; padding: 0 13px; color: #fff; font-size: .78rem; font-weight: 800; text-decoration: none; cursor: pointer; }
+.module-form button:hover,.module-button:hover { background: #075b53; }
+.module-button-secondary { border: 1px solid #cbd7d1; background: #fff; color: #334940; }
+.module-button-danger { border: 1px solid #fecaca; background: #fff; color: #b42318; }
+.module-table-wrap { overflow-x: auto; border: 1px solid #dce5e1; border-radius: 4px; }
+.module-table { width: 100%; border-collapse: collapse; text-align: left; font-size: .76rem; }
+.module-table th { background: #f3f7f5; color: #596a63; font-size: .66rem; font-weight: 800; text-transform: uppercase; }
+.module-table th,.module-table td { border-bottom: 1px solid #e8eeeb; padding: 9px 10px; vertical-align: top; }
+.module-table tbody tr:last-child td { border-bottom: 0; }
+.module-filter { display: grid; grid-template-columns: minmax(180px, 1.5fr) repeat(4, minmax(120px, .7fr)) auto; gap: 8px; }
+.module-filter input,.module-filter select { min-width: 0; min-height: 39px; border: 1px solid #cbd7d1; border-radius: 4px; background: white; padding: 7px 9px; color: #173a30; font-size: .78rem; }
+.module-status { display: inline-flex; border: 1px solid #dce5e1; border-radius: 999px; background: #f8faf9; padding: 3px 8px; color: #3d5148; font-size: .67rem; font-weight: 800; white-space: nowrap; }
+.module-status-paid { border-color: #bbebd9; background: #effbf6; color: #087452; }
+.module-status-pending { border-color: #f3dfad; background: #fff9e8; color: #8a5a08; }
+.module-flash { margin-bottom: 16px; border-left: 4px solid #078477; background: #edfbf7; padding: 10px 13px; color: #075b45; font-size: .82rem; }
+.module-error { border-left-color: #c62828; background: #fff1f1; color: #8f1d1d; }
+.module-public-lookup { width: min(100%, 760px); margin: 25px auto; }
+.module-public-results { display: grid; gap: 10px; margin-top: 16px; }
+.module-public-result { border: 1px solid #dbe4e0; border-left: 4px solid #078477; border-radius: 5px; background: #fff; padding: 15px; }
+.module-public-result h3 { margin: 0; font-size: .96rem; font-weight: 800; }
+.module-public-result p { margin: 7px 0 0; color: #52635b; font-size: .8rem; line-height: 1.5; }
+.module-info-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
+.module-info { border-left: 3px solid #078477; background: #edf7f3; padding: 13px; }
+.module-info strong { display: block; font-size: .8rem; }
+.module-info span { display: block; margin-top: 4px; color: #566a61; font-size: .75rem; line-height: 1.45; }
+.module-grid-2 { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 14px; }
+.module-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.module-note { color: #617169; font-size: .75rem; line-height: 1.5; }
+@media (max-width: 900px) { .module-filter { grid-template-columns: repeat(3,minmax(0,1fr)); } .module-stat-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 620px) { .module-main,.module-topbar-inner { width: min(100% - 24px, 1440px); } .module-nav { gap: 5px; } .module-nav a,.module-nav button { min-height: 32px; padding-inline: 8px; font-size: .66rem; } .module-grid-2,.module-form-grid,.module-info-grid { grid-template-columns: 1fr; } .module-filter { grid-template-columns: repeat(2,minmax(0,1fr)); } .module-filter input:first-child { grid-column: 1/-1; } .module-panel { padding: 14px; } }

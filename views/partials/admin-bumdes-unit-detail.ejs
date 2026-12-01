@@ -1,0 +1,19 @@
+<section>
+  <header class="mb-5 flex items-center justify-between gap-3"><div><p class="text-xs font-bold uppercase text-slate-400">BUMDes</p><h2 class="mt-1 text-xl font-bold">Detail Unit Usaha</h2></div><a href="/admin/bumdes/unit-usaha" class="rounded border border-slate-300 px-4 py-2.5 text-sm font-bold"><i class="fas fa-arrow-left mr-2"></i>Kembali</a></header>
+  <form method="post" action="/admin/bumdes/unit-usaha/<%= encodeURIComponent(unit.id) %>" class="space-y-5">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <section class="rounded-md border border-slate-200 bg-white p-5"><div class="grid gap-5 md:grid-cols-2">
+      <label class="text-sm font-bold">Nama unit usaha<input class="form-control mt-1 font-normal" name="name" value="<%= unit.name %>" maxlength="255" required></label>
+      <label class="text-sm font-bold">Kategori usaha<select class="form-control mt-1 font-normal" name="category"><% ['Perdagangan','Pertanian','Perkebunan','Peternakan','Jasa','Properti','Sembako','Pariwisata','Lainnya'].forEach(category => { %><option <%= unit.category === category ? 'selected' : '' %>><%= category %></option><% }) %></select></label>
+      <div class="grid grid-cols-2 gap-4"><div><p class="text-xs font-bold text-slate-400">Kode Usaha</p><p class="mt-2 text-sm font-bold"><%= unit.id %></p></div><label class="text-sm font-bold">Status<select class="form-control mt-1 font-normal" name="status"><option <%= unit.status === 'Aktif' ? 'selected' : '' %>>Aktif</option><option <%= unit.status === 'Tidak Aktif' ? 'selected' : '' %>>Tidak Aktif</option></select></label></div>
+      <label class="text-sm font-bold">Tanggal Berdiri<input class="form-control mt-1 font-normal" type="date" name="founded" value="<%= unit.founded || '' %>"></label>
+      <label class="text-sm font-bold">Telepon<input class="form-control mt-1 font-normal" name="phone" value="<%= unit.phone || '' %>"></label>
+      <label class="text-sm font-bold">Email<input class="form-control mt-1 font-normal" type="email" name="email" value="<%= unit.email || '' %>"></label>
+      <label class="text-sm font-bold md:col-span-2">Alamat<textarea class="form-control mt-1 font-normal" name="address" rows="2"><%= unit.address || '' %></textarea></label>
+      <label class="text-sm font-bold md:col-span-2">Deskripsi<textarea class="form-control mt-1 font-normal" name="description" rows="5"><%= unit.description || '' %></textarea></label>
+    </div></section>
+    <section class="rounded-md border border-slate-200 bg-white p-5"><div class="flex items-center justify-between"><h3 class="font-bold">Produk / Layanan</h3><span class="text-xs text-slate-400">Kelola melalui detail unit ini</span></div><div class="mt-4 rounded border border-dashed border-slate-200 py-10 text-center text-sm text-slate-400">Belum ada data produk</div></section>
+    <footer class="flex justify-end gap-2"><a class="rounded border border-slate-300 px-4 py-2.5 text-sm font-bold" href="/admin/bumdes/unit-usaha">Batal</a><button type="submit" class="rounded bg-desa-red px-4 py-2.5 text-sm font-bold text-white"><i class="fas fa-save mr-2"></i>Simpan Perubahan</button></footer>
+  </form>
+  <form method="post" action="/admin/bumdes/unit-usaha/<%= encodeURIComponent(unit.id) %>/delete" data-confirm-delete="Hapus unit usaha <%= unit.name %>?" class="mt-5 flex justify-end"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button type="submit" class="rounded border border-red-200 px-4 py-2.5 text-sm font-bold text-red-700"><i class="fas fa-trash mr-2"></i>Hapus Unit Usaha</button></form>
+</section>

@@ -18,6 +18,21 @@ const splitLongTick = value => {
 };
 
 const initInfographicCharts = () => {
+  const populationSummaryCanvas = document.getElementById('population-summary-chart');
+  const populationSummaryDataElement = document.getElementById('population-summary-data');
+  if (populationSummaryCanvas && populationSummaryDataElement && typeof Chart !== 'undefined') {
+    let populationSummary;
+    try { populationSummary = JSON.parse(populationSummaryDataElement.textContent); } catch { populationSummary = null; }
+    if (populationSummary) {
+      if (Chart.getChart(populationSummaryCanvas)) Chart.getChart(populationSummaryCanvas).destroy();
+      new Chart(populationSummaryCanvas, {
+        type: 'doughnut',
+        data: { labels: ['Laki-laki', 'Perempuan'], datasets: [{ data: [populationSummary.laki_laki, populationSummary.perempuan], backgroundColor: ['#0b8d7b', '#e38a64'], borderColor: '#ffffff', borderWidth: 3 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: context => `${context.label}: ${Number(context.parsed).toLocaleString('id-ID')} jiwa` } } } }
+      });
+    }
+  }
+
   const subFilter = document.getElementById('idm-subdimension-filter');
   if (subFilter) {
     subFilter.addEventListener('change', () => {

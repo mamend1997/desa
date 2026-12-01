@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#075b58">
+  <title>Pelayanan Desa | Desa Panyingkiran</title>
+  <link rel="icon" type="image/png" href="/panyingkiran-logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/portal.css">
+  <link rel="stylesheet" href="/css/service.css">
+</head>
+<body class="digital-portal digital-service-page">
+  <main class="digital-portal-main">
+    <header class="digital-portal-brand">
+      <a class="digital-portal-seal" href="/" aria-label="Portal utama Desa Panyingkiran"><img src="/panyingkiran-logo.png" alt=""></a>
+      <div><p class="digital-portal-eyebrow">Pemerintah Desa</p><p class="digital-portal-place">Panyingkiran <span>Ciamis, Jawa Barat</span></p></div>
+    </header>
+    <nav class="digital-quick-nav" aria-label="Navigasi sistem">
+      <a href="/">Portal</a><a href="/web-profil">Web Profil</a><a href="/administrasi">Administrasi</a><a href="/pelayanan">Pelayanan</a><a href="/perpajakan">Perpajakan</a><a href="/bansos">Bansos</a><a href="/resepsionis">Resepsionis</a>
+      <% if (admin) { %><form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button type="submit">Keluar <span aria-hidden="true">&#8594;</span></button></form><a href="/admin/pelayanan">Antrean petugas</a><% } else { %><a href="/login?returnTo=%2Fadmin%2Fpelayanan">Masuk petugas</a><% } %>
+    </nav>
+    <section class="service-heading"><p class="digital-portal-kicker">Pelayanan warga</p><h1>Surat dan keterangan</h1><p>Ajukan keperluan atau cek perkembangan permohonan Anda.</p></section>
+    <% if (submittedReference) { %><p class="service-success" role="status">Permohonan tercatat. Simpan nomor referensi <strong><%= submittedReference %></strong> untuk mengecek status.</p><% } %>
+    <% if (formError) { %><p class="service-error" role="alert"><%= formError %></p><% } %>
+    <div class="service-layout">
+      <section class="service-panel" aria-labelledby="service-form-title">
+        <p class="digital-portal-kicker">Pengajuan baru</p><h2 id="service-form-title">Data pemohon</h2>
+        <form class="service-form" method="post" action="/pelayanan/permohonan" enctype="multipart/form-data">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="service-form-grid">
+            <label>NIK<input name="pemohon_nik" inputmode="numeric" pattern="[0-9]{16}" maxlength="16" required></label>
+            <label>Nama lengkap<input name="pemohon_nama" maxlength="160" autocomplete="name" required></label>
+            <label>Nomor HP / WhatsApp<input name="pemohon_kontak" type="tel" inputmode="numeric" pattern="[0-9]{8,15}" maxlength="15" required></label>
+            <label>Jenis surat<select name="jenis_layanan" required><option value="">Pilih jenis surat</option><% letterTypes.forEach(type => { %><option value="<%= type %>"><%= type %></option><% }) %></select></label>
+            <label class="service-wide">Keperluan<textarea name="keperluan" rows="3" maxlength="2000" required></textarea></label>
+            <label class="service-wide">Data pendukung khusus<textarea name="data_pendukung" rows="3" maxlength="3000" placeholder="Isi data tambahan yang diperlukan untuk jenis surat yang dipilih"></textarea></label>
+            <label class="service-wide">Lampiran (opsional)<input type="file" name="lampiran" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"><small>PDF atau foto, maksimal 8 MB.</small></label>
+          </div>
+          <button type="submit">Kirim permohonan <span aria-hidden="true">&#8594;</span></button>
+        </form>
+      </section>
+      <section class="service-panel" aria-labelledby="service-check-title">
+        <p class="digital-portal-kicker">Pelacakan</p><h2 id="service-check-title">Cek status permohonan</h2>
+        <form class="service-form" method="post" action="/pelayanan/status">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <label>Nomor referensi<input name="nomor_referensi" maxlength="80" value="<%= statusLookup ? statusLookup.nomor_referensi : '' %>" placeholder="SL-2026-XXXXXXXX" required></label>
+          <label>NIK pemohon<input name="pemohon_nik" inputmode="numeric" pattern="[0-9]{16}" maxlength="16" required></label>
+          <button type="submit">Periksa status <span aria-hidden="true">&#8594;</span></button>
+        </form>
+        <% if (statusLookup) { %><div class="service-status-result"><p class="digital-portal-kicker">Status terkini</p><strong><%= statusLookup.status %></strong><dl><div><dt>Jenis surat</dt><dd><%= statusLookup.jenis_layanan %></dd></div><div><dt>Diajukan</dt><dd><%= statusLookup.diajukan_pada ? new Date(statusLookup.diajukan_pada).toLocaleDateString('id-ID') : '-' %></dd></div><% if (statusLookup.nomor_surat) { %><div><dt>Nomor surat</dt><dd><%= statusLookup.nomor_surat %></dd></div><% } %><% if (statusLookup.catatan_verifikasi) { %><div><dt>Catatan petugas</dt><dd><%= statusLookup.catatan_verifikasi %></dd></div><% } %></dl></div><% } %>
+        <% if (statusError) { %><p class="service-error mt-4" role="alert"><%= statusError %></p><% } %>
+      </section>
+    </div>
+    <footer class="digital-portal-footer"><span>Desa Panyingkiran</span><a href="/">Portal utama</a></footer>
+  </main>
+</body>
+</html>

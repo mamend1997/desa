@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= request.jenis_layanan %> | Desa Panyingkiran</title>
+  <style>
+    @page { size: A4; margin: 20mm 22mm; }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: #17231f; font: 12pt/1.6 Georgia, 'Times New Roman', serif; }
+    .toolbar { display: flex; justify-content: flex-end; gap: 8px; margin: 0 auto 18px; max-width: 760px; font: 14px Arial, sans-serif; }
+    .toolbar button { border: 1px solid #0b765a; border-radius: 4px; background: #0b765a; padding: 9px 14px; color: white; font-weight: 700; cursor: pointer; }
+    .letter { max-width: 760px; margin: auto; }
+    .letterhead { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 16px; border-bottom: 4px double #17231f; padding: 0 0 12px; text-align: center; }
+    .letterhead img { width: 82px; height: 82px; object-fit: contain; }
+    .letterhead p,.letterhead h1 { margin: 0; }
+    .letterhead p { font-size: 11pt; }
+    .letterhead h1 { font-size: 17pt; }
+    .letterhead strong { font-size: 10pt; font-weight: 400; }
+    .letter-title { margin: 26px 0 0; text-align: center; }
+    .letter-title h2 { margin: 0; font-size: 14pt; text-decoration: underline; text-transform: uppercase; }
+    .letter-title p { margin: 2px 0 0; }
+    .letter-body { margin-top: 20px; text-align: justify; }
+    .letter-data { width: 100%; margin: 14px 0; border-collapse: collapse; }
+    .letter-data td { padding: 2px 4px; vertical-align: top; }
+    .letter-data td:first-child { width: 165px; }
+    .letter-data td:nth-child(2) { width: 14px; }
+    .signature { width: 260px; margin: 34px 0 0 auto; text-align: center; }
+    .signature-space { height: 72px; }
+    .signature strong { text-decoration: underline; }
+    @media print { .toolbar { display: none; } body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+  </style>
+</head>
+<body>
+  <div class="toolbar"><button type="button" onclick="window.print()">Cetak / Simpan PDF</button></div>
+  <main class="letter">
+    <header class="letterhead"><img src="/panyingkiran-logo.png" alt="Lambang Desa Panyingkiran"><div><p>PEMERINTAH KABUPATEN CIAMIS</p><p>KECAMATAN CIAMIS</p><h1>PEMERINTAH DESA PANYINGKIRAN</h1><strong>Alamat: Kantor Desa Panyingkiran, Kecamatan Ciamis, Kabupaten Ciamis</strong></div></header>
+    <section class="letter-title"><h2><%= request.jenis_layanan %></h2><p>Nomor: <%= request.nomor_surat %></p></section>
+    <section class="letter-body"><p>Yang bertanda tangan di bawah ini, Pemerintah Desa Panyingkiran, Kecamatan Ciamis, Kabupaten Ciamis, menerangkan bahwa:</p>
+      <table class="letter-data"><tbody><tr><td>Nama</td><td>:</td><td><strong><%= request.pemohon_nama %></strong></td></tr><tr><td>NIK</td><td>:</td><td><%= request.pemohon_nik %></td></tr><% if (request.tempat_lahir || request.tanggal_lahir) { %><tr><td>Tempat, tanggal lahir</td><td>:</td><td><%= [request.tempat_lahir, request.tanggal_lahir ? new Date(request.tanggal_lahir).toLocaleDateString('id-ID') : ''].filter(Boolean).join(', ') %></td></tr><% } %><% if (request.alamat) { %><tr><td>Alamat</td><td>:</td><td><%= [request.alamat, request.rt && `RT ${request.rt}`, request.rw && `RW ${request.rw}`, request.dusun].filter(Boolean).join(', ') %></td></tr><% } %></tbody></table>
+      <p>Surat keterangan ini dibuat berdasarkan permohonan yang bersangkutan untuk keperluan <strong><%= request.keperluan %></strong>.</p><% if (request.data_pendukung) { %><p>Keterangan tambahan: <%= request.data_pendukung %></p><% } %><p>Demikian surat keterangan ini dibuat dengan sebenarnya untuk dapat dipergunakan sebagaimana mestinya.</p>
+    </section>
+    <footer class="signature"><p>Panyingkiran, <%= today %><br>Kepala Desa Panyingkiran</p><div class="signature-space"></div><strong>____________________________</strong><p>NIP / NIK. __________________</p></footer>
+  </main>
+</body>
+</html>

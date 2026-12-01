@@ -6,7 +6,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const keyByLabel = { 'Profil Desa': 'profile', 'Pemerintahan Desa': 'government', 'Data Desa': 'data', Regulasi: 'regulations', Layanan: 'services' };
     const nodesByKey = new Map();
     [...publicNav.children].forEach(node => {
-      if (node.matches('a[href="/"]')) nodesByKey.set('home', node);
+      if (node.matches('a[href="/"], a[href="/web-profil"]')) nodesByKey.set('home', node);
       const summary = node.querySelector(':scope > summary');
       const textNode = summary && [...summary.childNodes].find(child => child.nodeType === Node.TEXT_NODE && child.textContent.trim());
       const key = textNode && keyByLabel[textNode.textContent.trim()];
@@ -63,6 +63,58 @@ document.addEventListener('DOMContentLoaded', () => {
       dataSubmenu.append(tourismLink, potentialLink);
     }
   }
+  document.querySelectorAll('form[action="/pengaduan"] input[data-digits-only]').forEach(phoneInput => {
+    phoneInput.addEventListener('input', () => {
+      phoneInput.value = phoneInput.value.replace(/\D/g, '').slice(0, 15);
+    });
+  });
+
+  const complaintTrigger = document.querySelector('[data-open-complaint]');
+  const complaintDropup = document.getElementById('complaint-dropup');
+  const closeComplaintDropup = () => {
+    if (!complaintDropup) return;
+    complaintDropup.classList.add('hidden');
+    complaintDropup.classList.remove('is-open');
+    complaintTrigger?.setAttribute('aria-expanded', 'false');
+  };
+  complaintTrigger?.addEventListener('click', () => {
+    if (!complaintDropup) return;
+    const opening = complaintDropup.classList.contains('hidden');
+    complaintDropup.classList.toggle('hidden', !opening);
+    complaintDropup.classList.toggle('is-open', opening);
+    complaintTrigger.setAttribute('aria-expanded', String(opening));
+    if (opening) complaintDropup.querySelector('input[name="name"]')?.focus();
+  });
+  document.querySelector('[data-close-complaint]')?.addEventListener('click', closeComplaintDropup);
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') closeComplaintDropup();
+  });
+  const complaintDropupForm = document.getElementById('complaint-dropup-form');
+  const complaintDropupMessage = document.getElementById('complaint-dropup-message');
+  complaintDropupForm?.addEventListener('submit', async event => {
+    event.preventDefault();
+    const submitButton = complaintDropupForm.querySelector('button[type="submit"]');
+    if (submitButton) { submitButton.disabled = true; submitButton.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Mengirim...'; }
+    try {
+      const response = await fetch('/pengaduan', {
+        method: 'POST',
+        body: new FormData(complaintDropupForm),
+        headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' }
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Pengaduan gagal dikirim.');
+      complaintDropupMessage.className = 'rounded border border-emerald-200 bg-emerald-50 px-3 py-3 text-sm text-emerald-900';
+      complaintDropupMessage.innerHTML = `<strong>Pengaduan terkirim</strong><br>Nomor tiket: <b>${String(result.reference).replace(/[<>&]/g, '')}</b>`;
+      complaintDropupMessage.classList.remove('hidden');
+      complaintDropupForm.reset();
+    } catch (error) {
+      complaintDropupMessage.className = 'rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800';
+      complaintDropupMessage.textContent = error.message || 'Pengaduan gagal dikirim.';
+      complaintDropupMessage.classList.remove('hidden');
+    } finally {
+      if (submitButton) { submitButton.disabled = false; submitButton.innerHTML = '<i class="fas fa-paper-plane mr-2"></i>Kirim Pengaduan'; }
+    }
+  });
   const footerAddress = document.querySelector('.site-footer .max-w-sm');
   if (footerAddress) footerAddress.textContent = document.body.dataset.officeAddress || 'Alamat kantor desa belum tersedia.';
   const productAddress = document.body.dataset.productAddress || '';

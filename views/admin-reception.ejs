@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= pageTitle %> | Desa Panyingkiran</title>
+  <link rel="icon" type="image/png" href="/panyingkiran-logo.png">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/modules.css">
+  <link rel="stylesheet" href="/theme/css/fontawesome-all.min.css">
+</head>
+<body class="module-shell">
+  <header class="module-topbar">
+    <div class="module-topbar-inner">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <a class="module-brand" href="/"><img src="/panyingkiran-logo.png" alt="">Sistem Digital Desa <span class="text-slate-400">/ Resepsionis</span></a>
+        <div class="flex items-center gap-3"><span class="text-sm font-bold"><%= admin.username %></span><form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="module-button module-button-secondary" type="submit">Keluar <i class="fas fa-sign-out-alt" aria-hidden="true"></i></button></form></div>
+      </div>
+      <nav class="module-nav mt-3" aria-label="Navigasi sistem">
+        <% [['Portal','/'],['Web Profil','/web-profil'],['Administrasi','/administrasi'],['Pelayanan','/pelayanan'],['Perpajakan','/perpajakan'],['Bansos','/bansos'],['Resepsionis','/resepsionis'],['CMS','/admin']].forEach(([label, href]) => { %><a href="<%= href %>"><%= label %></a><% }) %>
+      </nav>
+    </div>
+  </header>
+  <main class="module-main">
+    <% if (notice) { %><p class="module-flash"><%= notice %></p><% } %>
+    <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+      <div><p class="digital-portal-kicker text-emerald-800">Buku tamu</p><h1 class="module-title mt-2">Rekap kunjungan</h1><p class="module-subtitle">Pantau tamu yang sedang berkunjung dan tandai kunjungan selesai.</p></div>
+      <a class="module-button module-button-secondary" href="/resepsionis">Buka formulir tamu <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+    </div>
+    <section class="module-stat-grid mb-5">
+      <article class="module-stat"><span class="module-stat-label">Kunjungan pada filter</span><strong class="module-stat-value"><%= summary.total %></strong></article>
+      <article class="module-stat"><span class="module-stat-label">Sedang berkunjung</span><strong class="module-stat-value"><%= summary.sedang %></strong></article>
+      <article class="module-stat"><span class="module-stat-label">Selesai</span><strong class="module-stat-value"><%= summary.selesai %></strong></article>
+    </section>
+    <section class="module-panel mb-5">
+      <h2 class="module-section-title">Filter kunjungan</h2>
+      <form class="module-filter mt-3" method="get" action="/admin/resepsionis">
+        <label>Dari<input name="from" type="date" value="<%= from %>"></label>
+        <label>Sampai<input name="to" type="date" value="<%= to %>"></label>
+        <label>Status<select name="status"><option value="">Semua status</option><option value="Sedang Berkunjung" <%= statusFilter === 'Sedang Berkunjung' ? 'selected' : '' %>>Sedang Berkunjung</option><option value="Selesai" <%= statusFilter === 'Selesai' ? 'selected' : '' %>>Selesai</option></select></label>
+        <button class="module-button" type="submit">Filter</button>
+      </form>
+    </section>
+    <section class="module-panel">
+      <div class="mb-3 flex items-center justify-between gap-3"><h2 class="module-section-title">Daftar kunjungan</h2><span class="module-note"><%= visits.length %> record</span></div>
+      <div class="module-table-wrap">
+        <table class="module-table min-w-[1100px]">
+          <thead><tr><th>Nama tamu</th><th>Kontak / asal</th><th>Keperluan</th><th>Tujuan</th><th>Waktu masuk</th><th>Waktu keluar</th><th>Status</th><th>Aksi</th></tr></thead>
+          <tbody>
+            <% visits.forEach(visit => { %>
+              <tr>
+                <td><strong><%= visit.nama_tamu %></strong><% if (visit.instansi) { %><br><span class="text-xs text-slate-500"><%= visit.instansi %></span><% } %></td>
+                <td><%= visit.telepon || '-' %><% if (visit.asal) { %><br><span class="text-xs text-slate-500"><%= visit.asal %></span><% } %></td>
+                <td><%= visit.tujuan %></td>
+                <td><%= [visit.unit_tujuan, visit.pejabat_tujuan].filter(Boolean).join(' / ') || '-' %></td>
+                <td><%= visit.waktu_masuk ? new Date(visit.waktu_masuk).toLocaleString('id-ID') : '-' %></td>
+                <td><%= visit.waktu_keluar ? new Date(visit.waktu_keluar).toLocaleString('id-ID') : '-' %></td>
+                <td><span class="module-status <%= visit.status === 'Selesai' ? 'module-status-paid' : 'module-status-pending' %>"><%= visit.status %></span></td>
+                <td>
+                  <div class="module-actions">
+                    <% if (visit.status === 'Sedang Berkunjung' && adminCan('resepsionis.write')) { %><form method="post" action="/admin/resepsionis/<%= visit.id %>/checkout"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="font-bold text-emerald-800" type="submit">Tandai keluar</button></form><% } %>
+                    <% if (visit.foto_path) { %><a class="font-bold text-emerald-800" href="/admin/resepsionis/<%= visit.id %>/foto">Foto</a><% } %>
+                    <% if (visit.tanda_tangan_path) { %><a class="font-bold text-emerald-800" href="/admin/resepsionis/<%= visit.id %>/tanda-tangan">Tanda tangan</a><% } %>
+                    <% if (adminCan('resepsionis.write')) { %><form method="post" action="/admin/resepsionis/<%= visit.id %>/archive"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="text-xs font-bold text-red-700" type="submit">Arsip</button></form><% } %>
+                  </div>
+                </td>
+              </tr>
+            <% }) %>
+            <% if (!visits.length) { %><tr><td colspan="8" class="p-4 text-slate-500">Belum ada kunjungan untuk filter ini.</td></tr><% } %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

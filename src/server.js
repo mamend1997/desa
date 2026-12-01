@@ -17,8 +17,10 @@ const sharp = require('sharp');
 const root = path.resolve(__dirname, '..');
 const storageDir = path.resolve(root, 'storage');
 const uploadDir = path.resolve(root, 'public', 'uploads');
+const privateUploadDir = path.resolve(storageDir, 'private-uploads');
 fs.mkdirSync(storageDir, { recursive: true });
 fs.mkdirSync(uploadDir, { recursive: true });
+fs.mkdirSync(privateUploadDir, { recursive: true });
 
 const client = process.env.DB_CLIENT || 'better-sqlite3';
 const knexConfig = client === 'mysql2'
@@ -124,20 +126,20 @@ const resources = {
     { key: 'status', label: 'Status', type: 'select', options: ['draft', 'published'] }
   ] },
   potensi: { label: 'Potensi Desa', singular: 'Potensi', fields: [
-    { key: 'title', label: 'Nama potensi', required: true }, { key: 'category', label: 'Kategori' },
+    { key: 'title', label: 'Nama potensi', required: true }, { key: 'category', label: 'Kategori', type: 'managed-category' },
     { key: 'excerpt', label: 'Ringkasan', type: 'textarea' }, { key: 'content', label: 'Deskripsi', type: 'richtext' },
     { key: 'coordinates', label: 'Titik koordinat Maps (lintang, bujur)', placeholder: '-7.326, 108.356' },
     { key: 'image', label: 'Foto (bisa pilih beberapa foto)', type: 'image-multiple' }
   ] },
   wisata: { label: 'Wisata Desa', singular: 'Destinasi', fields: [
-    { key: 'title', label: 'Nama wisata', required: true }, { key: 'category', label: 'Kategori' },
+    { key: 'title', label: 'Nama wisata', required: true }, { key: 'category', label: 'Kategori', type: 'managed-category' },
     { key: 'banner_image', label: 'Foto banner wisata utama', type: 'image' },
     { key: 'content', label: 'Deskripsi', type: 'richtext' }, { key: 'location', label: 'Lokasi' },
     { key: 'coordinates', label: 'Koordinat' }, { key: 'facilities', label: 'Fasilitas', type: 'textarea', editor: 'facility-list' },
     { key: 'image', label: 'Foto pendukung wisata (pilih beberapa foto)', type: 'image-multiple' }
   ] },
   galeri: { label: 'Galeri Foto', singular: 'Album foto', fields: [
-    { key: 'title', label: 'Judul album', required: true }, { key: 'category', label: 'Kategori' },
+    { key: 'title', label: 'Judul album', required: true },
     { key: 'caption', label: 'Keterangan', type: 'textarea' },
     { key: 'upload_date', label: 'Tanggal upload', type: 'date' },
     { key: 'image', label: 'Foto (bisa pilih beberapa)', type: 'image-multiple' }
@@ -300,6 +302,48 @@ const richTextSanitizeOptions = {
     }
   }
 };
+const pageBuilderSanitizeOptions = {
+  ...richTextSanitizeOptions,
+  allowedTags: [...richTextSanitizeOptions.allowedTags, 'section', 'article', 'header', 'aside', 'figure', 'figcaption', 'details', 'summary', 'div', 'label', 'small', 'button'],
+  allowedAttributes: {
+    '*': ['class', 'style'],
+    a: ['href', 'title', 'target', 'rel', 'class'],
+    img: ['src', 'alt', 'title', 'class', 'style'],
+    button: ['class', 'aria-label', 'data-pb-action', 'data-pb-drag-handle', 'data-pb-free-handle'],
+    section: ['class', 'style']
+  },
+  allowedStyles: {
+    '*': {
+      'position': [/^(absolute|relative)$/],
+      'left': [/^-?\d{1,4}px$/],
+      'top': [/^-?\d{1,4}px$/],
+      'width': [/^(100%|24[0-9]px|[3-9][0-9]{2}px|1[0-3][0-9]{2}px|1400px)$/],
+      'max-width': [/^(100%|24[0-9]px|[3-9][0-9]{2}px|1[0-3][0-9]{2}px|1400px)$/],
+      'box-sizing': [/^border-box$/],
+      'margin-left': [/^auto$/],
+      'margin-right': [/^auto$/]
+    },
+    section: {
+      'background-color': [/^#[0-9a-f]{6}$/i],
+      'padding': [/^(0|[0-9]{1,3})px (0|[0-9]{1,3})px$/],
+      'border-radius': [/^(0|[0-9]{1,2})px$/],
+      'max-width': [/^(320|[3-9][0-9]{2}|1[0-3][0-9]{2}|1400)px$/],
+      'width': [/^(24[0-9]|[3-9][0-9]{2}|1[0-3][0-9]{2}|1400)px$/],
+      'min-height': [/^(75vh|100vh)$/],
+      'transform': [/^translate\(-?\d{1,4}px, -?\d{1,4}px\)$/]
+    }
+  },
+  transformTags: {
+    '*': (tagName, attributes) => {
+      const classes = String(attributes.class || '').split(/\s+/).filter(Boolean);
+      attributes.class = classes.filter(className => ['pb-block-toolbar','pb-free-position-handle','pb-element-free-handle'].includes(className) || !/^(?:pb-block|pb-drag-handle|is-selected|is-drop-|is-dragging|is-free-selected|is-free-pointer-dragging)/.test(className)).join(' ');
+      if (!attributes.class) delete attributes.class;
+      return { tagName, attribs: attributes };
+    }
+  },
+  exclusiveFilter: frame => String(frame.attribs?.class || '').split(/\s+/).some(className => ['pb-block-toolbar','pb-free-position-handle','pb-element-free-handle'].includes(className)) || frame.attribs?.['data-pb-action'] !== undefined || frame.attribs?.['data-pb-drag-handle'] !== undefined || frame.attribs?.['data-pb-free-handle'] !== undefined
+};
+const sanitizePageBuilderContent = value => sanitizeHtml(String(value || ''), pageBuilderSanitizeOptions);
 const richTextFieldsByKind = { pembangunan: ['description'], wisata: ['content'], umkm: ['content'] };
 function sanitizeResourceRichText(kind, item) {
   for (const key of richTextFieldsByKind[kind] || []) {
@@ -356,6 +400,25 @@ async function saveSiteSetting(settingKey, settingValue) {
   await db('app_settings').insert({ setting_key: settingKey, setting_value: settingValue, updated_at: db.fn.now() })
     .onConflict('setting_key').merge({ setting_value: settingValue, updated_at: db.fn.now() });
 }
+
+async function getBuiltInPageOverrides() {
+  const row = await db('app_settings').where({ setting_key: 'built_in_page_overrides' }).first();
+  try { return JSON.parse(row?.setting_value || '{}'); } catch { return {}; }
+}
+
+const builtInPageSpecs = [
+  ['beranda', 'Beranda', '/'], ['profil-wilayah', 'Profil Wilayah Desa', '/profil/wilayah'],
+  ['profil-sejarah', 'Sejarah Desa', '/profil/sejarah'], ['visi-misi', 'Visi dan Misi', '/profil/visi-misi'],
+  ['pemerintah', 'Aparatur Desa', '/pemerintah'], ['sotk', 'SOTK', '/sotk'],
+  ['listing', 'Peta Desa', '/listing'], ['galeri', 'Galeri Foto', '/galeri'],
+  ['penduduk', 'Kependudukan', '/infografis/penduduk'], ['apbdes', 'APB Desa', '/infografis/apbdes'],
+  ['stunting', 'Stunting', '/infografis/stunting'], ['bansos', 'Bansos', '/infografis/bansos'],
+  ['indeks-desa', 'Indeks Desa', '/infografis/indeks-desa'], ['sdgs', 'SDGs', '/infografis/sdgs'],
+  ['pembangunan', 'Pembangunan', '/pembangunan'], ['berita', 'Berita dan Artikel', '/berita'],
+  ['wisata', 'Wisata Desa', '/wisata'], ['belanja', 'Lapak Warga', '/belanja'],
+  ['pengaduan', 'Pengaduan', '/pengaduan'], ['produk-hukum', 'Produk Hukum', '/halaman/produk-hukum'],
+  ['ppid', 'Informasi Publik', '/halaman/ppid']
+];
 
 async function getItems(kind, { published = false, limit } = {}) {
   let query = db('content_items').where({ kind }).whereNull('deleted_at').orderBy('sort_order', 'asc').orderBy('id', 'desc');
@@ -416,8 +479,182 @@ async function initDb() {
   if (!await db.schema.hasTable('admins')) {
     await db.schema.createTable('admins', table => {
       table.increments('id').primary(); table.string('username', 80).notNullable().unique();
-      table.string('password_hash', 255).notNullable(); table.timestamp('created_at').defaultTo(db.fn.now());
+      table.string('password_hash', 255).notNullable(); table.string('role_key', 40).notNullable().defaultTo('superadmin');
+      table.timestamp('created_at').defaultTo(db.fn.now());
     });
+  }
+  if (!await db.schema.hasColumn('admins', 'role_key')) {
+    await db.schema.alterTable('admins', table => table.string('role_key', 40).notNullable().defaultTo('superadmin'));
+  }
+  if (!await db.schema.hasTable('admin_roles')) {
+    await db.schema.createTable('admin_roles', table => {
+      table.string('role_key', 40).primary(); table.string('label', 100).notNullable();
+      table.text('permissions').notNullable(); table.timestamp('updated_at').defaultTo(db.fn.now());
+    });
+  }
+  await db('admin_roles').insert([
+    { role_key: 'superadmin', label: 'Super Admin', permissions: JSON.stringify(['*']) },
+    { role_key: 'operator', label: 'Operator', permissions: JSON.stringify(['administrasi.read', 'administrasi.write', 'pelayanan.read', 'pelayanan.write', 'perpajakan.read', 'perpajakan.write', 'bansos.read', 'bansos.write', 'resepsionis.read', 'resepsionis.write']) }
+  ]).onConflict('role_key').ignore();
+  if (!await db.schema.hasTable('activity_logs')) {
+    await db.schema.createTable('activity_logs', table => {
+      table.increments('id').primary(); table.integer('admin_id').unsigned().nullable().index();
+      table.string('username', 80).nullable().index(); table.string('module', 60).notNullable().index();
+      table.string('action', 40).notNullable().index(); table.string('summary', 500).nullable();
+      table.string('ip_address', 80).nullable(); table.text('metadata').nullable();
+      table.timestamp('created_at').defaultTo(db.fn.now()).index();
+    });
+  }
+  const operatorRole = await db('admin_roles').where({ role_key: 'operator' }).first();
+  try {
+    const operatorPermissions = JSON.parse(operatorRole?.permissions || '[]');
+    const stageThreePermissions = ['perpajakan.write', 'bansos.write'];
+    if (Array.isArray(operatorPermissions) && stageThreePermissions.some(permission => !operatorPermissions.includes(permission))) {
+      await db('admin_roles').where({ role_key: 'operator' }).update({ permissions: JSON.stringify([...new Set([...operatorPermissions, ...stageThreePermissions])]), updated_at: db.fn.now() });
+    }
+  } catch (_error) { }
+  if (!await db.schema.hasTable('keluarga')) {
+    await db.schema.createTable('keluarga', table => {
+      table.increments('id').primary(); table.string('no_kk', 16).notNullable().unique();
+      table.string('kepala_keluarga', 160).nullable();
+      table.string('alamat', 255).nullable(); table.string('rt', 3).nullable(); table.string('rw', 3).nullable();
+      table.string('desa', 100).nullable(); table.string('kecamatan', 100).nullable();
+      table.string('dusun', 100).nullable(); table.string('status_kependudukan', 20).notNullable().defaultTo('aktif');
+      table.timestamp('created_at').defaultTo(db.fn.now()); table.timestamp('updated_at').defaultTo(db.fn.now()); table.timestamp('deleted_at').nullable();
+    });
+  }
+  for (const column of ['kepala_keluarga', 'desa', 'kecamatan', 'deleted_at']) {
+    if (!await db.schema.hasColumn('keluarga', column)) {
+      await db.schema.alterTable('keluarga', table => column === 'deleted_at' ? table.timestamp(column).nullable() : table.string(column, column === 'kepala_keluarga' ? 160 : 100).nullable());
+    }
+  }
+  if (!await db.schema.hasTable('penduduk')) {
+    await db.schema.createTable('penduduk', table => {
+      table.increments('id').primary(); table.integer('keluarga_id').unsigned().nullable().index();
+      table.string('nik', 16).notNullable().unique(); table.string('no_kk', 16).nullable().index();
+      table.string('nama_lengkap', 160).notNullable(); table.string('tempat_lahir', 100).nullable();
+      table.date('tanggal_lahir').nullable(); table.string('jenis_kelamin', 1).nullable();
+      table.string('alamat', 255).nullable(); table.string('rt', 3).nullable(); table.string('rw', 3).nullable();
+      table.string('dusun', 100).nullable(); table.string('agama', 40).nullable(); table.string('pendidikan', 100).nullable();
+      table.string('pekerjaan', 120).nullable(); table.string('status_perkawinan', 40).nullable(); table.string('hubungan_keluarga', 50).nullable();
+      table.string('status_kependudukan', 20).notNullable().defaultTo('aktif');
+      table.string('status_hidup', 20).notNullable().defaultTo('hidup');
+      table.timestamp('created_at').defaultTo(db.fn.now()); table.timestamp('updated_at').defaultTo(db.fn.now()); table.timestamp('deleted_at').nullable();
+      table.foreign('keluarga_id').references('id').inTable('keluarga').onDelete('SET NULL');
+    });
+  }
+  for (const column of ['agama', 'hubungan_keluarga', 'deleted_at']) {
+    if (!await db.schema.hasColumn('penduduk', column)) {
+      await db.schema.alterTable('penduduk', table => column === 'deleted_at' ? table.timestamp(column).nullable() : table.string(column, column === 'agama' ? 40 : 50).nullable());
+    }
+  }
+  if (!await db.schema.hasTable('surat_layanan')) {
+    await db.schema.createTable('surat_layanan', table => {
+      table.increments('id').primary(); table.integer('penduduk_id').unsigned().nullable().index();
+      table.integer('keluarga_id').unsigned().nullable().index(); table.string('nomor_referensi', 80).nullable().unique();
+      table.string('pemohon_nik', 16).nullable().index(); table.string('pemohon_nama', 160).nullable(); table.string('pemohon_kontak', 40).nullable();
+      table.string('jenis_layanan', 120).notNullable(); table.text('keperluan').nullable(); table.text('data_pendukung').nullable();
+      table.string('nomor_surat', 100).nullable().unique(); table.string('status', 30).notNullable().defaultTo('Menunggu Verifikasi');
+      table.text('catatan').nullable(); table.text('catatan_verifikasi').nullable(); table.string('lampiran_path', 255).nullable();
+      table.integer('diproses_oleh').unsigned().nullable(); table.timestamp('diajukan_pada').defaultTo(db.fn.now());
+      table.timestamp('selesai_pada').nullable(); table.timestamp('created_at').defaultTo(db.fn.now()); table.timestamp('updated_at').defaultTo(db.fn.now()); table.timestamp('deleted_at').nullable();
+      table.foreign('penduduk_id').references('id').inTable('penduduk').onDelete('SET NULL');
+      table.foreign('keluarga_id').references('id').inTable('keluarga').onDelete('SET NULL');
+    });
+  }
+  for (const [column, type] of [['pemohon_nik', 'string'], ['pemohon_nama', 'string'], ['pemohon_kontak', 'string'], ['keperluan', 'text'], ['data_pendukung', 'text'], ['nomor_surat', 'string'], ['catatan_verifikasi', 'text'], ['lampiran_path', 'string'], ['diproses_oleh', 'integer'], ['updated_at', 'timestamp'], ['deleted_at', 'timestamp']]) {
+    if (!await db.schema.hasColumn('surat_layanan', column)) {
+      await db.schema.alterTable('surat_layanan', table => {
+        if (type === 'string') table.string(column, column === 'pemohon_nik' ? 16 : column === 'nomor_surat' ? 100 : column === 'lampiran_path' ? 255 : 160).nullable();
+        else table[type](column).nullable();
+      });
+    }
+  }
+  if (!await db.schema.hasTable('agenda_surat')) {
+    await db.schema.createTable('agenda_surat', table => {
+      table.increments('id').primary(); table.string('arah', 10).notNullable().index(); table.integer('nomor_agenda').notNullable();
+      table.string('nomor_surat', 100).nullable(); table.date('tanggal_surat').nullable(); table.date('tanggal_terima').nullable();
+      table.string('asal', 180).nullable(); table.string('tujuan', 180).nullable(); table.string('perihal', 255).notNullable();
+      table.text('keterangan').nullable(); table.string('lampiran_path', 255).nullable(); table.integer('dicatat_oleh').unsigned().nullable();
+      table.timestamp('created_at').defaultTo(db.fn.now()); table.timestamp('updated_at').defaultTo(db.fn.now()); table.timestamp('deleted_at').nullable();
+      table.unique(['arah', 'nomor_agenda']);
+    });
+  }
+  if (!await db.schema.hasTable('pbb_sppt')) {
+    await db.schema.createTable('pbb_sppt', table => {
+      table.increments('id').primary(); table.integer('penduduk_id').unsigned().nullable().index();
+      table.integer('keluarga_id').unsigned().nullable().index(); table.string('nop', 40).notNullable();
+      table.string('nama_wajib_pajak', 160).nullable(); table.string('alamat_objek_pajak', 255).nullable();
+      table.string('dusun', 100).nullable(); table.string('rt', 3).nullable(); table.string('rw', 3).nullable();
+      table.decimal('luas_bumi', 14, 2).nullable(); table.decimal('luas_bangunan', 14, 2).nullable();
+      table.integer('tahun_pajak').notNullable(); table.decimal('jumlah_pajak', 14, 2).notNullable().defaultTo(0);
+      table.decimal('jumlah_bayar', 14, 2).notNullable().defaultTo(0); table.date('jatuh_tempo').nullable(); table.date('tanggal_bayar').nullable();
+      table.string('status', 30).notNullable().defaultTo('Belum Bayar'); table.text('catatan').nullable();
+      table.timestamp('created_at').defaultTo(db.fn.now()); table.timestamp('updated_at').defaultTo(db.fn.now()); table.timestamp('deleted_at').nullable();
+      table.unique(['nop', 'tahun_pajak']);
+      table.foreign('penduduk_id').references('id').inTable('penduduk').onDelete('SET NULL');
+      table.foreign('keluarga_id').references('id').inTable('keluarga').onDelete('SET NULL');
+    });
+  }
+  try { await db.schema.alterTable('pbb_sppt', table => table.index(['tahun_pajak', 'status', 'dusun'], 'pbb_sppt_filter_index')); } catch (_error) { }
+  for (const [column, type, length] of [['nama_wajib_pajak', 'string', 160], ['alamat_objek_pajak', 'string', 255], ['dusun', 'string', 100], ['rt', 'string', 3], ['rw', 'string', 3], ['luas_bumi', 'decimal'], ['luas_bangunan', 'decimal'], ['tanggal_bayar', 'date'], ['catatan', 'text'], ['deleted_at', 'timestamp']]) {
+    if (!await db.schema.hasColumn('pbb_sppt', column)) {
+      await db.schema.alterTable('pbb_sppt', table => {
+        if (type === 'string') table.string(column, length).nullable();
+        else if (type === 'decimal') table.decimal(column, 14, 2).nullable();
+        else table[type](column).nullable();
+      });
+    }
+  }
+  if (!await db.schema.hasTable('bansos_penerima')) {
+    await db.schema.createTable('bansos_penerima', table => {
+      table.increments('id').primary(); table.integer('penduduk_id').unsigned().nullable().index();
+      table.integer('keluarga_id').unsigned().nullable().index(); table.string('nik', 16).nullable().index();
+      table.string('no_kk', 16).nullable().index(); table.string('nama_penerima', 160).nullable();
+      table.string('dusun', 100).nullable(); table.string('rt', 3).nullable(); table.string('rw', 3).nullable();
+      table.string('nama_program', 160).notNullable(); table.integer('tahun').notNullable();
+      table.string('status', 40).notNullable().defaultTo('Aktif'); table.text('catatan').nullable();
+      table.timestamp('created_at').defaultTo(db.fn.now()); table.timestamp('updated_at').defaultTo(db.fn.now()); table.timestamp('deleted_at').nullable();
+      table.foreign('penduduk_id').references('id').inTable('penduduk').onDelete('SET NULL');
+      table.foreign('keluarga_id').references('id').inTable('keluarga').onDelete('SET NULL');
+    });
+  }
+  try { await db.schema.alterTable('bansos_penerima', table => table.index(['nama_program', 'status', 'dusun'], 'bansos_filter_index')); } catch (_error) { }
+  for (const [column, type, length] of [['nik', 'string', 16], ['no_kk', 'string', 16], ['nama_penerima', 'string', 160], ['dusun', 'string', 100], ['rt', 'string', 3], ['rw', 'string', 3], ['updated_at', 'timestamp'], ['deleted_at', 'timestamp']]) {
+    if (!await db.schema.hasColumn('bansos_penerima', column)) {
+      await db.schema.alterTable('bansos_penerima', table => type === 'string' ? table.string(column, length).nullable() : table.timestamp(column).nullable());
+    }
+  }
+  if (!await db.schema.hasTable('bansos_penyaluran')) {
+    await db.schema.createTable('bansos_penyaluran', table => {
+      table.increments('id').primary(); table.integer('penerima_id').unsigned().notNullable().index();
+      table.string('periode', 80).notNullable(); table.date('tanggal_salur').nullable();
+      table.decimal('nominal', 14, 2).nullable(); table.string('bentuk_barang', 180).nullable();
+      table.string('status', 30).notNullable().defaultTo('Tersalurkan'); table.text('catatan').nullable();
+      table.string('bukti_path', 255).nullable(); table.integer('disalurkan_oleh').unsigned().nullable();
+      table.timestamp('created_at').defaultTo(db.fn.now()); table.timestamp('updated_at').defaultTo(db.fn.now()); table.timestamp('deleted_at').nullable();
+      table.foreign('penerima_id').references('id').inTable('bansos_penerima').onDelete('CASCADE');
+    });
+  }
+  if (!await db.schema.hasTable('buku_tamu')) {
+    await db.schema.createTable('buku_tamu', table => {
+      table.increments('id').primary(); table.integer('penduduk_id').unsigned().nullable().index();
+      table.string('nama_tamu', 160).notNullable(); table.string('instansi', 160).nullable(); table.string('asal', 180).nullable();
+      table.string('alamat_tamu', 255).nullable(); table.string('telepon', 40).nullable();
+      table.string('tujuan', 255).notNullable(); table.string('unit_tujuan', 120).nullable(); table.string('pejabat_tujuan', 120).nullable();
+      table.string('status', 40).notNullable().defaultTo('Sedang Berkunjung');
+      table.string('foto_path', 255).nullable(); table.string('tanda_tangan_path', 255).nullable();
+      table.timestamp('waktu_masuk').defaultTo(db.fn.now()); table.timestamp('waktu_keluar').nullable();
+      table.timestamp('updated_at').defaultTo(db.fn.now()); table.timestamp('deleted_at').nullable();
+      table.foreign('penduduk_id').references('id').inTable('penduduk').onDelete('SET NULL');
+    });
+  }
+  try { await db.schema.alterTable('buku_tamu', table => table.index(['waktu_masuk', 'status'], 'buku_tamu_filter_index')); } catch (_error) { }
+  for (const [column, length] of [['instansi', 160], ['asal', 180], ['alamat_tamu', 255], ['pejabat_tujuan', 120], ['status', 40], ['foto_path', 255], ['tanda_tangan_path', 255]]) {
+    if (!await db.schema.hasColumn('buku_tamu', column)) await db.schema.alterTable('buku_tamu', table => table.string(column, length).nullable());
+  }
+  for (const column of ['updated_at', 'deleted_at']) {
+    if (!await db.schema.hasColumn('buku_tamu', column)) await db.schema.alterTable('buku_tamu', table => table.timestamp(column).nullable());
   }
   if (!await db.schema.hasTable('content_items')) {
     await db.schema.createTable('content_items', table => {
@@ -542,6 +779,7 @@ async function initDb() {
       table.increments('id').primary(); table.string('reference', 20).notNullable().unique();
       table.string('name', 120).notNullable(); table.string('phone', 40).notNullable();
       table.string('subject', 180).notNullable(); table.text('message').notNullable();
+      table.string('attachment', 255).nullable();
       table.string('status', 30).notNullable().defaultTo('Menunggu'); table.text('reply').nullable();
       table.timestamp('created_at').defaultTo(db.fn.now()); table.timestamp('updated_at').defaultTo(db.fn.now());
       table.timestamp('deleted_at').nullable();
@@ -549,6 +787,9 @@ async function initDb() {
   }
   if (!await db.schema.hasColumn('complaints', 'deleted_at')) {
     await db.schema.alterTable('complaints', table => table.timestamp('deleted_at').nullable());
+  }
+  if (!await db.schema.hasColumn('complaints', 'attachment')) {
+    await db.schema.alterTable('complaints', table => table.string('attachment', 255).nullable());
   }
   if (!await db.schema.hasTable('public_documents')) {
     await db.schema.createTable('public_documents', table => {
@@ -561,7 +802,7 @@ async function initDb() {
     });
   }
   if (!await db('admins').first()) {
-    await db('admins').insert({ username: process.env.ADMIN_USERNAME || 'admin', password_hash: bcrypt.hashSync(process.env.ADMIN_PASSWORD || 'barowa123', 12) });
+    await db('admins').insert({ username: process.env.ADMIN_USERNAME || 'admin', password_hash: bcrypt.hashSync(process.env.ADMIN_PASSWORD || 'barowa123', 12), role_key: 'superadmin' });
   }
   const pembangunanRows = await db('content_items').where({ kind: 'pembangunan' }).whereNull('deleted_at');
   for (const row of pembangunanRows) {
@@ -581,6 +822,26 @@ async function initDb() {
   if (managedCategories.length) await db('resource_categories').insert(managedCategories).onConflict(['resource_type', 'name']).ignore();
   await migrateVillageName(db);
   await migrateProfileData(db);
+}
+
+async function getPopulationSummary() {
+  const active = query => query.where({ status_kependudukan: 'aktif', status_hidup: 'hidup' }).whereNull('deleted_at');
+  const [total, male, female, households, moved, deceased, education, marital] = await Promise.all([
+    active(db('penduduk')).count({ total: '*' }).first(),
+    active(db('penduduk')).where({ jenis_kelamin: 'L' }).count({ total: '*' }).first(),
+    active(db('penduduk')).where({ jenis_kelamin: 'P' }).count({ total: '*' }).first(),
+    db('keluarga').where({ status_kependudukan: 'aktif' }).whereNull('deleted_at').count({ total: '*' }).first(),
+    db('penduduk').where({ status_kependudukan: 'pindah' }).whereNull('deleted_at').count({ total: '*' }).first(),
+    db('penduduk').where({ status_hidup: 'meninggal' }).whereNull('deleted_at').count({ total: '*' }).first(),
+    active(db('penduduk')).whereNotNull('pendidikan').whereNot('pendidikan', '').select('pendidikan as label').count({ total: '*' }).groupBy('pendidikan').orderBy('pendidikan'),
+    active(db('penduduk')).whereNotNull('status_perkawinan').whereNot('status_perkawinan', '').select('status_perkawinan as label').count({ total: '*' }).groupBy('status_perkawinan').orderBy('status_perkawinan')
+  ]);
+  return {
+    total: Number(total.total || 0), laki_laki: Number(male.total || 0), perempuan: Number(female.total || 0),
+    kepala_keluarga: Number(households.total || 0), pindah: Number(moved.total || 0), meninggal: Number(deceased.total || 0),
+    pendidikan: education.map(row => ({ label: row.label, total: Number(row.total || 0) })),
+    status_perkawinan: marital.map(row => ({ label: row.label, total: Number(row.total || 0) }))
+  };
 }
 
 const app = express();
@@ -629,18 +890,47 @@ app.use(async (req, res, next) => {
   res.locals.bannerVideoEmbed = info.embed;
   next();
 });
+builtInPageSpecs.forEach(([key, defaultTitle, publicHref]) => {
+  app.get(publicHref, async (req, res, next) => {
+    try {
+      const overrides = await getBuiltInPageOverrides();
+      const override = overrides[key];
+      if (!override) return next();
+      if (override.status === 'deleted') return res.status(404).render('public', { page: 'not-found', pageTitle: 'Halaman tidak tersedia', navPages: [] });
+      if (override.status === 'draft') return next();
+      if (override.content) {
+        return renderPublic(res, 'custom-page', {
+          item: { kind: 'halaman', title: override.title || defaultTitle, slug: override.slug || slugify(defaultTitle), content: sanitizePageBuilderContent(override.content) },
+          publicDocuments: [], pageTitle: override.title || defaultTitle, pageBanner: null
+        });
+      }
+      return next();
+    } catch (error) { next(error); }
+  });
+});
 app.use('/theme', express.static(path.join(root, 'politaro', 'assets')));
 app.use('/vendor/chart.js', express.static(path.join(root, 'node_modules', 'chart.js', 'dist')));
 app.use('/vendor/leaflet', express.static(path.join(root, 'node_modules', 'leaflet', 'dist')));
+const sessionMaxAge = Math.max(1000 * 60 * 15, Number(process.env.SESSION_MAX_AGE_MS || 1000 * 60 * 60 * 12));
+const sessionCookieSecure = process.env.SESSION_COOKIE_SECURE
+  ? process.env.SESSION_COOKIE_SECURE === 'true'
+  : process.env.NODE_ENV === 'production';
+if (process.env.TRUST_PROXY === '1') app.set('trust proxy', 1);
 app.use(session({
   name: 'panyingkiran.sid', secret: process.env.SESSION_SECRET || 'development-secret-change-before-deploy',
-  resave: false, saveUninitialized: false, store: new ConnectSessionKnexStore({ knex: db, tableName: 'sessions', createTable: true }),
-  cookie: { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: 1000 * 60 * 60 * 8 }
+  resave: false, rolling: true, saveUninitialized: false,
+  store: new ConnectSessionKnexStore({ knex: db, tableName: 'sessions', createTable: true }),
+  cookie: { httpOnly: true, sameSite: 'lax', secure: sessionCookieSecure, path: '/', maxAge: sessionMaxAge }
 }));
 app.use(async (req, res, next) => {
+  if (req.path.startsWith('/admin') || req.path.startsWith('/api/')) {
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.set('Pragma', 'no-cache');
+  }
   if (!req.session.csrfToken) req.session.csrfToken = crypto.randomBytes(32).toString('hex');
   res.locals.csrfToken = req.session.csrfToken;
   res.locals.admin = req.session.admin || null;
+  res.locals.adminCan = permission => adminHasPermission(res.locals.admin, permission);
   res.locals.resourceType = '';
   res.locals.resources = resources;
   res.locals.notice = req.session.notice || null;
@@ -689,6 +979,79 @@ const upload = multer({
     cb(error);
   }
 });
+const complaintAttachmentUpload = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, uploadDir),
+    filename: (_req, file, cb) => cb(null, `${crypto.randomUUID()}${path.extname(file.originalname).toLowerCase()}`)
+  }),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    const allowed = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.pdf': 'application/pdf' };
+    const extension = path.extname(file.originalname).toLowerCase();
+    if (allowed[extension] === file.mimetype) return cb(null, true);
+    const error = new Error('Lampiran harus berupa foto JPG, PNG, WebP, atau dokumen PDF.');
+    error.status = 400;
+    cb(error);
+  }
+});
+const privateAttachmentUpload = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, privateUploadDir),
+    filename: (_req, file, cb) => cb(null, `${crypto.randomUUID()}${path.extname(file.originalname).toLowerCase()}`)
+  }),
+  limits: { fileSize: 8 * 1024 * 1024, files: 2 },
+  fileFilter: (_req, file, cb) => {
+    const allowed = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.pdf': 'application/pdf', '.doc': 'application/msword', '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
+    if (allowed[path.extname(file.originalname).toLowerCase()] === file.mimetype) return cb(null, true);
+    const error = new Error('Lampiran harus berupa JPG, PNG, WebP, atau PDF.');
+    error.status = 400;
+    cb(error);
+  }
+});
+const csvFileUpload = multer({
+  storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => path.extname(file.originalname).toLowerCase() === '.csv'
+    ? cb(null, true)
+    : cb(Object.assign(new Error('Pilih file CSV.'), { status: 400 }))
+});
+function parseCsv(input) {
+  const rows = [];
+  let row = [];
+  let value = '';
+  let quoted = false;
+  const text = String(input || '').replace(/^\uFEFF/, '');
+  for (let index = 0; index < text.length; index += 1) {
+    const character = text[index];
+    if (quoted && character === '"' && text[index + 1] === '"') { value += '"'; index += 1; }
+    else if (character === '"') quoted = !quoted;
+    else if (!quoted && character === ',') { row.push(value); value = ''; }
+    else if (!quoted && (character === '\n' || character === '\r')) {
+      row.push(value); value = '';
+      if (row.some(cell => cell.trim())) rows.push(row);
+      row = [];
+      if (character === '\r' && text[index + 1] === '\n') index += 1;
+    } else value += character;
+  }
+  if (quoted) throw new Error('Tanda kutip CSV tidak berpasangan.');
+  row.push(value);
+  if (row.some(cell => cell.trim())) rows.push(row);
+  return rows;
+}
+function csvEscape(value) {
+  let text = String(value ?? '');
+  if (/^\s*[=+\-@]/.test(text)) text = `'${text}`;
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+function verifyPrivateUploadCsrf(req, res, next) {
+  const sent = String(req.body._csrf || '');
+  const expected = String(req.session.csrfToken || '');
+  if (!sent || sent.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sent), Buffer.from(expected))) {
+    if (req.file?.path) fs.promises.unlink(req.file.path).catch(() => {});
+    for (const file of Object.values(req.files || {}).flat()) if (file?.path) fs.promises.unlink(file.path).catch(() => {});
+    return res.status(403).send('Sesi formulir tidak valid. Muat ulang halaman dan coba kembali.');
+  }
+  next();
+}
 
 app.post('/admin/resource-preview/:type/render', requireAdmin, resourceOr404,
   upload.fields([{ name: 'image', maxCount: 18 }, { name: 'banner_image', maxCount: 1 }, { name: 'history_banner', maxCount: 1 }, { name: 'map_image', maxCount: 1 }, { name: 'sotk_image', maxCount: 1 }, { name: 'banner_images', maxCount: 5 }, { name: 'border_images', maxCount: 18 }, { name: 'history_images', maxCount: 18 }, { name: 'history_image', maxCount: 1 }, { name: 'sdg_icons', maxCount: 18 }]),
@@ -752,17 +1115,58 @@ function verifyCsrf(req, res, next) {
   }
   next();
 }
+function wantsJson(req) {
+  return req.xhr || req.get('accept')?.includes('application/json') || req.path.startsWith('/api/');
+}
 function requireAdmin(req, res, next) {
-  if (!req.session.admin) return res.redirect('/admin/login');
+  if (!req.session.admin) {
+    if (wantsJson(req)) return res.status(401).json({ authenticated: false, error: 'Sesi login tidak aktif.' });
+    return res.redirect(`/login?returnTo=${encodeURIComponent(safeReturnTo(req.originalUrl))}`);
+  }
   next();
 }
+function requirePermission(permission) {
+  return (req, res, next) => {
+    if (!req.session.admin) {
+      if (wantsJson(req)) return res.status(401).json({ authenticated: false, error: 'Sesi login tidak aktif.' });
+      return res.redirect(`/login?returnTo=${encodeURIComponent(safeReturnTo(req.originalUrl))}`);
+    }
+    if (!adminHasPermission(req.session.admin, permission)) return res.status(403).send('Akses tidak diizinkan.');
+    next();
+  };
+}
+function safeReturnTo(value, fallback = '/admin') {
+  const target = String(value || '').trim();
+  if (!target.startsWith('/') || target.startsWith('//') || target.includes('\\')) return fallback;
+  const pathname = target.split(/[?#]/, 1)[0];
+  if (pathname === '/login' || pathname === '/admin/login') return fallback;
+  return target.slice(0, 2000);
+}
+function adminHasPermission(admin, permission) {
+  const permissions = admin && Array.isArray(admin.permissions) ? admin.permissions : ['*'];
+  return permissions.includes('*') || permissions.includes(permission);
+}
 function flash(req, message) { req.session.notice = message; }
+async function recordActivity(req, module, action, summary, metadata = {}) {
+  try {
+    await db('activity_logs').insert({
+      admin_id: req.session?.admin?.id || null,
+      username: req.session?.admin?.username || null,
+      module: String(module).slice(0, 60),
+      action: String(action).slice(0, 40),
+      summary: String(summary || '').slice(0, 500),
+      ip_address: String(req.ip || '').slice(0, 80),
+      metadata: JSON.stringify(metadata).slice(0, 4000),
+      created_at: db.fn.now()
+    });
+  } catch (error) { console.error('Gagal mencatat audit log:', error.message); }
+}
 function publicPageLocals(res, page, locals = {}) {
   return {
     page, pageTitle: 'Desa Panyingkiran', profile: res.locals.profile || null, navPages: res.locals.navPages || [], themeColor: res.locals.themeColor || '#267f69', headerMenus: res.locals.headerMenus || headerMenuDefaults, banners: [], greeting: null, news: [], potentials: [],
     tourism: [], products: [], budget: [], people: [], population: null, collection: null, items: [],
     selectedCategory: '', item: null, related: [], infographicTabs: [], infographicYearOptions: [], infographic: null, chartData: null,
-    searchTerm: '', searchResults: [], homeSections: [], homeWidgets: [], homeBannerImages: [], submittedReference: null, formError: null,
+    searchTerm: '', searchResults: [], homeSections: [], homeWidgets: [], homeBannerImages: [], populationSummary: null, submittedReference: null, formError: null,
     formValues: null, checkedReference: '', checkedComplaint: null, checkError: null, errorMessage: '', ...locals
   };
 }
@@ -788,7 +1192,783 @@ function bannerVideoInfo(value) {
   return { type: '', embed: '' };
 }
 
-app.get('/', async (_req, res, next) => {
+app.get('/', (_req, res) => res.render('portal', { pageTitle: 'Sistem Digital Desa' }));
+
+app.get('/administrasi', requirePermission('administrasi.read'), async (req, res, next) => {
+  try {
+    const searchTerm = String(req.query.q || '').trim().slice(0, 100);
+    const statusFilter = String(req.query.status || '').trim().slice(0, 20);
+    const areaFilter = String(req.query.area || '').trim().slice(0, 100);
+    const residentQuery = db('penduduk as p').leftJoin('keluarga as k', 'p.keluarga_id', 'k.id')
+      .select('p.*', 'k.kepala_keluarga as kepala_keluarga').whereNull('p.deleted_at');
+    if (searchTerm) {
+      const pattern = `%${searchTerm}%`;
+      residentQuery.andWhere(query => query.where('p.nik', 'like', pattern).orWhere('p.nama_lengkap', 'like', pattern).orWhere('p.no_kk', 'like', pattern));
+    }
+    if (statusFilter) residentQuery.andWhere('p.status_kependudukan', statusFilter);
+    if (areaFilter) residentQuery.andWhere(query => query.where('p.dusun', 'like', `%${areaFilter}%`).orWhere('p.rt', 'like', `%${areaFilter}%`).orWhere('p.rw', 'like', `%${areaFilter}%`));
+    const [families, residents, summary, agendas] = await Promise.all([
+      db('keluarga').whereNull('deleted_at').orderBy('no_kk').limit(1000),
+      residentQuery.orderBy('p.nama_lengkap').limit(500),
+      getPopulationSummary(),
+      db('agenda_surat').whereNull('deleted_at').orderBy('created_at', 'desc').limit(200)
+    ]);
+    res.render('admin-administration', {
+      page: 'digital-administration', pageTitle: 'Administrasi Desa', resourceType: '',
+      families, residents, summary, agendas, searchTerm, statusFilter, areaFilter,
+      editableFamily: null, editableResident: null, csrfToken: res.locals.csrfToken
+    });
+  } catch (error) { next(error); }
+});
+
+app.get('/administrasi/keluarga/:id/edit', requirePermission('administrasi.read'), async (req, res, next) => {
+  try {
+    const editableFamily = await db('keluarga').where({ id: req.params.id }).whereNull('deleted_at').first();
+    if (!editableFamily) return res.status(404).send('Data keluarga tidak ditemukan.');
+    const [families, residents, summary, agendas] = await Promise.all([
+      db('keluarga').whereNull('deleted_at').orderBy('no_kk').limit(1000),
+      db('penduduk as p').leftJoin('keluarga as k', 'p.keluarga_id', 'k.id').select('p.*', 'k.kepala_keluarga as kepala_keluarga').whereNull('p.deleted_at').orderBy('p.nama_lengkap').limit(500),
+      getPopulationSummary(),
+      db('agenda_surat').whereNull('deleted_at').orderBy('created_at', 'desc').limit(200)
+    ]);
+    res.render('admin-administration', { pageTitle: 'Edit Data Keluarga', families, residents, summary, agendas, editableFamily, editableResident: null, searchTerm: '', statusFilter: '', areaFilter: '', csrfToken: res.locals.csrfToken });
+  } catch (error) { next(error); }
+});
+
+app.get('/administrasi/penduduk/:id/edit', requirePermission('administrasi.read'), async (req, res, next) => {
+  try {
+    const editableResident = await db('penduduk').where({ id: req.params.id }).whereNull('deleted_at').first();
+    if (!editableResident) return res.status(404).send('Data penduduk tidak ditemukan.');
+    const [families, residents, summary, agendas] = await Promise.all([
+      db('keluarga').whereNull('deleted_at').orderBy('no_kk').limit(1000),
+      db('penduduk as p').leftJoin('keluarga as k', 'p.keluarga_id', 'k.id').select('p.*', 'k.kepala_keluarga as kepala_keluarga').whereNull('p.deleted_at').orderBy('p.nama_lengkap').limit(500),
+      getPopulationSummary(),
+      db('agenda_surat').whereNull('deleted_at').orderBy('created_at', 'desc').limit(200)
+    ]);
+    res.render('admin-administration', { pageTitle: 'Edit Data Penduduk', families, residents, summary, agendas, editableFamily: null, editableResident, searchTerm: '', statusFilter: '', areaFilter: '', csrfToken: res.locals.csrfToken });
+  } catch (error) { next(error); }
+});
+
+async function saveFamily(req, res, next, id = null) {
+  try {
+    const noKk = String(req.body.no_kk || '').replace(/\D/g, '');
+    const kepalaKeluarga = String(req.body.kepala_keluarga || '').trim().slice(0, 160);
+    if (!/^\d{16}$/.test(noKk) || !kepalaKeluarga) {
+      flash(req, 'Nomor KK harus 16 digit dan nama kepala keluarga wajib diisi.');
+      return res.redirect('/administrasi');
+    }
+    const duplicate = await db('keluarga').where({ no_kk: noKk }).whereNull('deleted_at').modify(query => id && query.whereNot({ id })).first();
+    if (duplicate) {
+      flash(req, 'Nomor KK sudah terdaftar.');
+      return res.redirect('/administrasi');
+    }
+    const values = {
+      no_kk: noKk, kepala_keluarga: kepalaKeluarga,
+      alamat: String(req.body.alamat || '').trim().slice(0, 255),
+      rt: String(req.body.rt || '').replace(/\D/g, '').slice(0, 3) || null,
+      rw: String(req.body.rw || '').replace(/\D/g, '').slice(0, 3) || null,
+      dusun: String(req.body.dusun || '').trim().slice(0, 100),
+      desa: String(req.body.desa || 'Panyingkiran').trim().slice(0, 100),
+      kecamatan: String(req.body.kecamatan || 'Ciamis').trim().slice(0, 100),
+      updated_at: db.fn.now()
+    };
+    if (id) await db('keluarga').where({ id }).whereNull('deleted_at').update(values);
+    else await db('keluarga').insert({ ...values, status_kependudukan: 'aktif' });
+    await recordActivity(req, 'Administrasi', id ? 'ubah' : 'tambah', `${id ? 'Memperbarui' : 'Menambahkan'} keluarga ${values.no_kk}`, { no_kk: values.no_kk });
+    flash(req, id ? 'Data keluarga berhasil diperbarui.' : 'Data keluarga berhasil ditambahkan.');
+    res.redirect('/administrasi');
+  } catch (error) { next(error); }
+}
+
+async function saveResident(req, res, next, id = null) {
+  try {
+    const nik = String(req.body.nik || '').replace(/\D/g, '');
+    const noKk = String(req.body.no_kk || '').replace(/\D/g, '');
+    const namaLengkap = String(req.body.nama_lengkap || '').trim().slice(0, 160);
+    const jenisKelamin = String(req.body.jenis_kelamin || '');
+    const statusKependudukan = String(req.body.status_kependudukan || 'aktif');
+    const statusHidup = String(req.body.status_hidup || 'hidup');
+    const tanggalLahir = String(req.body.tanggal_lahir || '').trim();
+    if (!/^\d{16}$/.test(nik) || !/^\d{16}$/.test(noKk) || !namaLengkap || !['L', 'P'].includes(jenisKelamin)
+      || !['aktif', 'pindah'].includes(statusKependudukan) || !['hidup', 'meninggal'].includes(statusHidup)
+      || (tanggalLahir && (!/^\d{4}-\d{2}-\d{2}$/.test(tanggalLahir) || Number.isNaN(Date.parse(tanggalLahir))))) {
+      flash(req, 'Periksa kembali NIK/No. KK 16 digit, nama, jenis kelamin, tanggal lahir, dan status.');
+      return res.redirect('/administrasi');
+    }
+    const duplicate = await db('penduduk').where({ nik }).whereNull('deleted_at').modify(query => id && query.whereNot({ id })).first();
+    if (duplicate) {
+      flash(req, 'NIK sudah terdaftar.');
+      return res.redirect('/administrasi');
+    }
+    const family = await db('keluarga').where({ no_kk: noKk }).whereNull('deleted_at').first();
+    if (!family) {
+      flash(req, 'No. KK belum terdaftar. Tambahkan data keluarga terlebih dahulu.');
+      return res.redirect('/administrasi');
+    }
+    const values = {
+      keluarga_id: family.id, nik, no_kk: noKk, nama_lengkap: namaLengkap,
+      tempat_lahir: String(req.body.tempat_lahir || '').trim().slice(0, 100), tanggal_lahir: tanggalLahir || null,
+      jenis_kelamin: jenisKelamin, alamat: String(req.body.alamat || family.alamat || '').trim().slice(0, 255),
+      rt: String(req.body.rt || family.rt || '').replace(/\D/g, '').slice(0, 3) || null,
+      rw: String(req.body.rw || family.rw || '').replace(/\D/g, '').slice(0, 3) || null,
+      dusun: String(req.body.dusun || family.dusun || '').trim().slice(0, 100),
+      agama: String(req.body.agama || '').trim().slice(0, 40), pendidikan: String(req.body.pendidikan || '').trim().slice(0, 100),
+      pekerjaan: String(req.body.pekerjaan || '').trim().slice(0, 120),
+      status_perkawinan: String(req.body.status_perkawinan || '').trim().slice(0, 40),
+      hubungan_keluarga: String(req.body.hubungan_keluarga || '').trim().slice(0, 50),
+      status_kependudukan: statusKependudukan, status_hidup: statusHidup, updated_at: db.fn.now()
+    };
+    if (id) await db('penduduk').where({ id }).whereNull('deleted_at').update(values);
+    else await db('penduduk').insert(values);
+    if (values.hubungan_keluarga.toLowerCase() === 'kepala keluarga' && family.kepala_keluarga !== namaLengkap) {
+      await db('keluarga').where({ id: family.id }).update({ kepala_keluarga: namaLengkap, updated_at: db.fn.now() });
+    }
+    await recordActivity(req, 'Administrasi', id ? 'ubah' : 'tambah', `${id ? 'Memperbarui' : 'Menambahkan'} penduduk ${namaLengkap}`, { nik: nik, no_kk: noKk });
+    flash(req, id ? 'Data penduduk berhasil diperbarui.' : 'Data penduduk berhasil ditambahkan.');
+    res.redirect('/administrasi');
+  } catch (error) { next(error); }
+}
+
+app.post('/administrasi/keluarga', requirePermission('administrasi.write'), verifyCsrf, (req, res, next) => saveFamily(req, res, next));
+app.post('/administrasi/keluarga/:id', requirePermission('administrasi.write'), verifyCsrf, (req, res, next) => saveFamily(req, res, next, Number(req.params.id)));
+app.post('/administrasi/keluarga/:id/archive', requirePermission('administrasi.write'), verifyCsrf, async (req, res, next) => {
+  try { await db('keluarga').where({ id: req.params.id }).whereNull('deleted_at').update({ deleted_at: db.fn.now(), updated_at: db.fn.now() }); flash(req, 'Data keluarga diarsipkan.'); res.redirect('/administrasi'); }
+  catch (error) { next(error); }
+});
+app.post('/administrasi/penduduk', requirePermission('administrasi.write'), verifyCsrf, (req, res, next) => saveResident(req, res, next));
+app.post('/administrasi/penduduk/:id', requirePermission('administrasi.write'), verifyCsrf, (req, res, next) => saveResident(req, res, next, Number(req.params.id)));
+app.post('/administrasi/penduduk/:id/archive', requirePermission('administrasi.write'), verifyCsrf, async (req, res, next) => {
+  try { await db('penduduk').where({ id: req.params.id }).whereNull('deleted_at').update({ deleted_at: db.fn.now(), updated_at: db.fn.now() }); flash(req, 'Data penduduk diarsipkan.'); res.redirect('/administrasi'); }
+  catch (error) { next(error); }
+});
+app.post('/administrasi/agenda', requirePermission('administrasi.write'), privateAttachmentUpload.single('lampiran'), verifyPrivateUploadCsrf, async (req, res, next) => {
+  try {
+    const arah = String(req.body.arah || '');
+    const perihal = String(req.body.perihal || '').trim().slice(0, 255);
+    const tanggalSurat = String(req.body.tanggal_surat || '').trim();
+    const tanggalTerima = String(req.body.tanggal_terima || '').trim();
+    if (!['masuk', 'keluar'].includes(arah) || !perihal || [tanggalSurat, tanggalTerima].some(value => value && (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value))))) {
+      if (req.file?.path) await fs.promises.unlink(req.file.path).catch(() => {});
+      return res.status(422).send('Arah surat, perihal, atau tanggal tidak valid.');
+    }
+    await db.transaction(async trx => {
+      const current = await trx('agenda_surat').where({ arah }).max({ nomor: 'nomor_agenda' }).first();
+      await trx('agenda_surat').insert({
+        arah, nomor_agenda: Number(current.nomor || 0) + 1,
+        nomor_surat: String(req.body.nomor_surat || '').trim().slice(0, 100) || null,
+        tanggal_surat: tanggalSurat || null, tanggal_terima: tanggalTerima || null,
+        asal: String(req.body.asal || '').trim().slice(0, 180) || null,
+        tujuan: String(req.body.tujuan || '').trim().slice(0, 180) || null,
+        perihal, keterangan: String(req.body.keterangan || '').trim().slice(0, 3000) || null,
+        lampiran_path: req.file ? path.basename(req.file.filename) : null,
+        dicatat_oleh: req.session.admin.id, created_at: db.fn.now(), updated_at: db.fn.now()
+      });
+    });
+    flash(req, 'Agenda surat berhasil dicatat.');
+    res.redirect('/administrasi');
+  } catch (error) {
+    if (req.file?.path) await fs.promises.unlink(req.file.path).catch(() => {});
+    next(error);
+  }
+});
+app.post('/administrasi/agenda/:id/archive', requirePermission('administrasi.write'), verifyCsrf, async (req, res, next) => {
+  try { await db('agenda_surat').where({ id: req.params.id }).whereNull('deleted_at').update({ deleted_at: db.fn.now(), updated_at: db.fn.now() }); flash(req, 'Agenda surat diarsipkan.'); res.redirect('/administrasi'); }
+  catch (error) { next(error); }
+});
+app.get('/administrasi/agenda/:id/lampiran', requirePermission('administrasi.read'), async (req, res, next) => {
+  try {
+    const row = await db('agenda_surat').where({ id: req.params.id }).whereNull('deleted_at').first();
+    if (!row?.lampiran_path) return res.status(404).send('Lampiran agenda tidak ditemukan.');
+    res.sendFile(path.join(privateUploadDir, path.basename(row.lampiran_path)));
+  } catch (error) { next(error); }
+});
+app.get('/administrasi/export.csv', requirePermission('administrasi.read'), async (req, res, next) => {
+  try {
+    const type = String(req.query.type || 'penduduk');
+    const fields = type === 'keluarga'
+      ? ['no_kk', 'kepala_keluarga', 'alamat', 'rt', 'rw', 'dusun', 'desa', 'kecamatan']
+      : ['nik', 'no_kk', 'nama_lengkap', 'tempat_lahir', 'tanggal_lahir', 'jenis_kelamin', 'agama', 'pendidikan', 'pekerjaan', 'status_perkawinan', 'hubungan_keluarga', 'status_kependudukan', 'status_hidup', 'alamat', 'rt', 'rw', 'dusun'];
+    const table = type === 'keluarga' ? 'keluarga' : type === 'penduduk' ? 'penduduk' : null;
+    if (!table) return res.status(400).send('Jenis ekspor tidak valid.');
+    const rows = await db(table).select(fields).whereNull('deleted_at').orderBy(fields[0]);
+    const csv = [fields.join(','), ...rows.map(row => fields.map(field => csvEscape(row[field])).join(','))].join('\r\n');
+    res.type('text/csv; charset=utf-8').attachment(`${type}.csv`).send(`\uFEFF${csv}`);
+  } catch (error) { next(error); }
+});
+app.post('/administrasi/import.csv', requirePermission('administrasi.write'), csvFileUpload.single('csv'), verifyPrivateUploadCsrf, async (req, res, next) => {
+  try {
+    if (!req.file) return res.status(422).send('File CSV wajib dipilih.');
+    const type = String(req.body.type || '');
+    if (!['keluarga', 'penduduk'].includes(type)) return res.status(400).send('Jenis impor tidak valid.');
+    const parsedRows = parseCsv(req.file.buffer.toString('utf8'));
+    if (parsedRows.length < 2) return res.status(422).send('CSV harus berisi header dan minimal satu baris data.');
+    const headers = parsedRows[0].map(header => header.trim().toLowerCase());
+    const rows = parsedRows.slice(1).map((cells, index) => {
+      if (cells.length !== headers.length) throw new Error(`Jumlah kolom tidak cocok pada baris ${index + 2}.`);
+      return Object.fromEntries(headers.map((header, cellIndex) => [header, String(cells[cellIndex] || '').trim()]));
+    });
+    const normalizedRows = [];
+    if (type === 'keluarga') {
+      for (const [index, row] of rows.entries()) {
+        const noKk = String(row.no_kk || '').replace(/\D/g, '');
+        if (!/^\d{16}$/.test(noKk) || !row.kepala_keluarga) throw new Error(`No. KK atau kepala keluarga tidak valid pada baris ${index + 2}.`);
+        normalizedRows.push({ no_kk: noKk, kepala_keluarga: row.kepala_keluarga.slice(0, 160), alamat: (row.alamat || '').slice(0, 255), rt: (row.rt || '').replace(/\D/g, '').slice(0, 3) || null, rw: (row.rw || '').replace(/\D/g, '').slice(0, 3) || null, dusun: (row.dusun || '').slice(0, 100), desa: (row.desa || 'Panyingkiran').slice(0, 100), kecamatan: (row.kecamatan || 'Ciamis').slice(0, 100), status_kependudukan: 'aktif', updated_at: db.fn.now() });
+      }
+    } else {
+      for (const [index, row] of rows.entries()) {
+        const nik = String(row.nik || '').replace(/\D/g, '');
+        const noKk = String(row.no_kk || '').replace(/\D/g, '');
+        if (!/^\d{16}$/.test(nik) || !/^\d{16}$/.test(noKk) || !row.nama_lengkap || !['L', 'P'].includes(row.jenis_kelamin)) throw new Error(`NIK, No. KK, nama, atau jenis kelamin tidak valid pada baris ${index + 2}.`);
+        const family = await db('keluarga').where({ no_kk: noKk }).whereNull('deleted_at').first();
+        if (!family) throw new Error(`No. KK tidak ditemukan pada baris ${index + 2}.`);
+        normalizedRows.push({ keluarga_id: family.id, nik, no_kk: noKk, nama_lengkap: row.nama_lengkap.slice(0, 160), tempat_lahir: (row.tempat_lahir || '').slice(0, 100), tanggal_lahir: row.tanggal_lahir || null, jenis_kelamin: row.jenis_kelamin, agama: (row.agama || '').slice(0, 40), pendidikan: (row.pendidikan || '').slice(0, 100), pekerjaan: (row.pekerjaan || '').slice(0, 120), status_perkawinan: (row.status_perkawinan || '').slice(0, 40), hubungan_keluarga: (row.hubungan_keluarga || '').slice(0, 50), status_kependudukan: ['aktif', 'pindah'].includes(row.status_kependudukan) ? row.status_kependudukan : 'aktif', status_hidup: ['hidup', 'meninggal'].includes(row.status_hidup) ? row.status_hidup : 'hidup', alamat: (row.alamat || family.alamat || '').slice(0, 255), rt: (row.rt || family.rt || '').replace(/\D/g, '').slice(0, 3) || null, rw: (row.rw || family.rw || '').replace(/\D/g, '').slice(0, 3) || null, dusun: (row.dusun || family.dusun || '').slice(0, 100), updated_at: db.fn.now() });
+      }
+    }
+    await db.transaction(async trx => {
+      for (const row of normalizedRows) {
+        const key = type === 'keluarga' ? 'no_kk' : 'nik';
+        await trx(type).insert(row).onConflict(key).merge(row);
+      }
+    });
+    flash(req, `${normalizedRows.length} baris ${type === 'keluarga' ? 'keluarga' : 'penduduk'} berhasil diimpor.`);
+    res.redirect('/administrasi');
+  } catch (error) {
+    if (error.status) return res.status(error.status).send(error.message);
+    if (error.message && /CSV|baris|No\. KK|NIK|kepala keluarga|jenis kelamin/i.test(error.message)) return res.status(422).send(error.message);
+    next(error);
+  }
+});
+
+const serviceLetterTypes = ['Surat Keterangan Domisili', 'Surat Keterangan Usaha (SKU)', 'Surat Keterangan Tidak Mampu (SKTM)', 'Surat Pengantar SKCK', 'Surat Keterangan Kelahiran', 'Surat Keterangan Kematian', 'Surat Keterangan Pindah'];
+const serviceRequestLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 8, standardHeaders: true, legacyHeaders: false });
+function renderServicePortal(res, locals = {}) {
+  return res.render('service-portal', { letterTypes: serviceLetterTypes, submittedReference: null, formError: null, statusLookup: null, statusError: null, ...locals });
+}
+function makeServiceLetterNumber(id) {
+  const month = new Date().getMonth() + 1;
+  const romanMonths = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+  return `470/${String(id).padStart(5, '0')}/${romanMonths[month]}/${new Date().getFullYear()}`;
+}
+
+app.get('/pelayanan', (_req, res) => renderServicePortal(res));
+app.post('/pelayanan/permohonan', serviceRequestLimiter, privateAttachmentUpload.single('lampiran'), verifyPrivateUploadCsrf, async (req, res, next) => {
+  try {
+    const pemohonNik = String(req.body.pemohon_nik || '').replace(/\D/g, '');
+    const pemohonNama = String(req.body.pemohon_nama || '').trim().slice(0, 160);
+    const pemohonKontak = String(req.body.pemohon_kontak || '').replace(/\D/g, '').slice(0, 15);
+    const jenisLayanan = String(req.body.jenis_layanan || '').trim();
+    const keperluan = String(req.body.keperluan || '').trim().slice(0, 2000);
+    const dataPendukung = String(req.body.data_pendukung || '').trim().slice(0, 3000);
+    if (!/^\d{16}$/.test(pemohonNik) || !pemohonNama || !/^\d{8,15}$/.test(pemohonKontak) || !serviceLetterTypes.includes(jenisLayanan) || keperluan.length < 5) {
+      if (req.file?.path) await fs.promises.unlink(req.file.path).catch(() => {});
+      return res.status(422).render('service-portal', { letterTypes: serviceLetterTypes, formError: 'Periksa kembali NIK 16 digit, nama, nomor kontak, jenis surat, dan keperluan.' });
+    }
+    const resident = await db('penduduk').where({ nik: pemohonNik }).whereNull('deleted_at').first();
+    const reference = `SL-${new Date().getFullYear()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+    await db('surat_layanan').insert({
+      nomor_referensi: reference, penduduk_id: resident?.id || null, keluarga_id: resident?.keluarga_id || null,
+      pemohon_nik: pemohonNik, pemohon_nama: pemohonNama, pemohon_kontak: pemohonKontak,
+      jenis_layanan: jenisLayanan, keperluan, data_pendukung: dataPendukung || null,
+      status: 'Menunggu Verifikasi', lampiran_path: req.file ? path.basename(req.file.filename) : null,
+      diajukan_pada: db.fn.now(), created_at: db.fn.now(), updated_at: db.fn.now()
+    });
+    renderServicePortal(res, { submittedReference: reference });
+  } catch (error) {
+    if (req.file?.path) await fs.promises.unlink(req.file.path).catch(() => {});
+    next(error);
+  }
+});
+app.post('/pelayanan/status', verifyCsrf, async (req, res, next) => {
+  try {
+    const reference = String(req.body.nomor_referensi || '').trim().toUpperCase().slice(0, 80);
+    const nik = String(req.body.pemohon_nik || '').replace(/\D/g, '');
+    if (!reference || !/^\d{16}$/.test(nik)) return renderServicePortal(res, { statusError: 'Nomor referensi atau NIK tidak valid.' });
+    const statusLookup = await db('surat_layanan').select('nomor_referensi', 'jenis_layanan', 'status', 'catatan_verifikasi', 'nomor_surat', 'diajukan_pada')
+      .where({ nomor_referensi: reference, pemohon_nik: nik }).whereNull('deleted_at').first();
+    renderServicePortal(res, { statusLookup: statusLookup || null, statusError: statusLookup ? null : 'Data tidak ditemukan. Periksa kembali nomor referensi dan NIK pemohon.' });
+  } catch (error) { next(error); }
+});
+app.get('/admin/pelayanan', requirePermission('pelayanan.read'), async (_req, res, next) => {
+  try {
+    const requests = await db('surat_layanan').leftJoin('penduduk', 'surat_layanan.penduduk_id', 'penduduk.id')
+      .select('surat_layanan.*', 'penduduk.tempat_lahir', 'penduduk.tanggal_lahir', 'penduduk.alamat', 'penduduk.rt', 'penduduk.rw', 'penduduk.dusun')
+      .whereNull('surat_layanan.deleted_at').orderBy('surat_layanan.diajukan_pada', 'desc').limit(500);
+    res.render('admin-service-queue', { pageTitle: 'Pelayanan Surat', requests, csrfToken: res.locals.csrfToken });
+  } catch (error) { next(error); }
+});
+app.post('/admin/pelayanan/:id/status', requirePermission('pelayanan.write'), verifyCsrf, async (req, res, next) => {
+  try {
+    const row = await db('surat_layanan').where({ id: req.params.id }).whereNull('deleted_at').first();
+    if (!row) return res.status(404).send('Permohonan tidak ditemukan.');
+    const status = String(req.body.status || '');
+    if (!['Menunggu Verifikasi', 'Diproses', 'Selesai', 'Ditolak'].includes(status)) return res.status(422).send('Status permohonan tidak valid.');
+    const customNumber = String(req.body.nomor_surat || '').trim().slice(0, 100);
+    if (customNumber && await db('surat_layanan').where({ nomor_surat: customNumber }).whereNot({ id: row.id }).whereNull('deleted_at').first()) {
+      flash(req, 'Nomor surat tersebut sudah digunakan.');
+      return res.redirect('/admin/pelayanan');
+    }
+    const nomorSurat = customNumber || (['Diproses', 'Selesai'].includes(status) ? row.nomor_surat || makeServiceLetterNumber(row.id) : row.nomor_surat);
+    await db('surat_layanan').where({ id: row.id }).whereNull('deleted_at').update({
+      status, nomor_surat: nomorSurat || null,
+      catatan_verifikasi: String(req.body.catatan_verifikasi || '').trim().slice(0, 3000) || null,
+      diproses_oleh: req.session.admin.id,
+      selesai_pada: status === 'Selesai' ? db.fn.now() : status === 'Diproses' ? null : row.selesai_pada,
+      updated_at: db.fn.now()
+    });
+    flash(req, 'Status permohonan diperbarui.');
+    res.redirect('/admin/pelayanan');
+  } catch (error) { next(error); }
+});
+app.post('/admin/pelayanan/:id/archive', requirePermission('pelayanan.write'), verifyCsrf, async (req, res, next) => {
+  try {
+    await db('surat_layanan').where({ id: req.params.id }).whereNull('deleted_at').update({ deleted_at: db.fn.now(), updated_at: db.fn.now() });
+    flash(req, 'Permohonan surat diarsipkan.');
+    res.redirect('/admin/pelayanan');
+  } catch (error) { next(error); }
+});
+app.get('/admin/pelayanan/:id/lampiran', requirePermission('pelayanan.read'), async (req, res, next) => {
+  try {
+    const row = await db('surat_layanan').where({ id: req.params.id }).whereNull('deleted_at').first();
+    if (!row?.lampiran_path) return res.status(404).send('Lampiran tidak ditemukan.');
+    res.sendFile(path.join(privateUploadDir, path.basename(row.lampiran_path)));
+  } catch (error) { next(error); }
+});
+app.get('/admin/pelayanan/:id/cetak', requirePermission('pelayanan.read'), async (req, res, next) => {
+  try {
+    const request = await db('surat_layanan').leftJoin('penduduk', 'surat_layanan.penduduk_id', 'penduduk.id')
+      .select('surat_layanan.*', 'penduduk.tempat_lahir', 'penduduk.tanggal_lahir', 'penduduk.alamat', 'penduduk.rt', 'penduduk.rw', 'penduduk.dusun')
+      .where('surat_layanan.id', req.params.id).whereNull('surat_layanan.deleted_at').first();
+    if (!request) return res.status(404).send('Permohonan tidak ditemukan.');
+    if (!['Diproses', 'Selesai'].includes(request.status)) return res.status(409).send('Surat belum siap dicetak.');
+    res.render('service-letter-print', { request, today: new Date().toLocaleDateString('id-ID', { dateStyle: 'long' }) });
+  } catch (error) { next(error); }
+});
+
+function normalizedNop(value) {
+  return String(value || '').trim().toUpperCase().replace(/\s+/g, '');
+}
+function validNop(value) {
+  return /^[0-9][0-9.\-]{9,39}$/.test(value) && (value.match(/\d/g) || []).length >= 10;
+}
+function maskNop(value) {
+  const text = String(value || '');
+  return `${'*'.repeat(Math.max(0, text.length - 4))}${text.slice(-4)}`;
+}
+function maskPersonName(value) {
+  return String(value || '').trim().split(/\s+/).map(part => part.length < 2 ? '*' : `${part[0]}${'*'.repeat(Math.min(5, part.length - 1))}`).join(' ');
+}
+function renderTaxPortal(res, locals = {}) {
+  return res.render('tax-portal', { taxResults: [], taxError: null, ...locals });
+}
+function taxDashboardSummary(rows) {
+  const summary = { ketetapan: 0, terbayar: 0, tunggakan: 0, realisasi: 0, dusun: [] };
+  const regions = new Map();
+  for (const row of rows) {
+    const tax = Number(row.jumlah_pajak || 0);
+    const paid = Number(row.jumlah_bayar || 0);
+    summary.ketetapan += tax;
+    summary.terbayar += paid;
+    const key = [row.dusun || 'Belum diisi', row.rt || ''].join('|');
+    const region = regions.get(key) || { dusun: row.dusun || 'Belum diisi', rt: row.rt || '-', ketetapan: 0, terbayar: 0 };
+    region.ketetapan += tax;
+    region.terbayar += paid;
+    regions.set(key, region);
+  }
+  summary.tunggakan = Math.max(0, summary.ketetapan - summary.terbayar);
+  summary.realisasi = summary.ketetapan ? Math.min(100, summary.terbayar / summary.ketetapan * 100) : 0;
+  summary.dusun = [...regions.values()].sort((first, second) => first.dusun.localeCompare(second.dusun, 'id'));
+  return summary;
+}
+async function loadTaxAdminData(query = {}) {
+  const year = String(query.year || new Date().getFullYear());
+  const status = String(query.status || '').trim();
+  const dusun = String(query.dusun || '').trim().slice(0, 100);
+  const rt = String(query.rt || '').replace(/\D/g, '').slice(0, 3);
+  const rw = String(query.rw || '').replace(/\D/g, '').slice(0, 3);
+  const search = String(query.q || '').trim().slice(0, 100);
+  const builder = db('pbb_sppt').whereNull('deleted_at').where({ tahun_pajak: Number(year) });
+  if (status) builder.andWhere('status', status);
+  if (dusun) builder.andWhere('dusun', 'like', `%${dusun}%`);
+  if (rt) builder.andWhere('rt', rt);
+  if (rw) builder.andWhere('rw', rw);
+  if (search) builder.andWhere(queryBuilder => queryBuilder.where('nop', 'like', `%${search}%`).orWhere('nama_wajib_pajak', 'like', `%${search}%`));
+  const rows = await builder.orderBy('dusun').orderBy('rt').orderBy('nop').limit(2000);
+  const people = await db('penduduk').whereNull('deleted_at').where({ status_kependudukan: 'aktif', status_hidup: 'hidup' }).orderBy('nama_lengkap').limit(2000);
+  return { rows, people, summary: taxDashboardSummary(rows), year, statusFilter: status, dusunFilter: dusun, rtFilter: rt, rwFilter: rw, searchTerm: search };
+}
+async function savePbbSppt(req, res, next, id = null) {
+  try {
+    const nop = normalizedNop(req.body.nop);
+    const year = Number(req.body.tahun_pajak);
+    const tax = Number(String(req.body.jumlah_pajak || '0').replace(',', '.'));
+    const status = String(req.body.status || 'Belum Bayar');
+    const nik = String(req.body.nik || '').replace(/\D/g, '');
+    if (!validNop(nop) || !Number.isInteger(year) || year < 2000 || year > 2100 || !Number.isFinite(tax) || tax < 0 || !['Lunas', 'Belum Bayar'].includes(status)) {
+      flash(req, 'Periksa format NOP, tahun pajak, nominal, dan status pembayaran.');
+      return res.redirect('/admin/perpajakan');
+    }
+    const duplicate = await db('pbb_sppt').where({ nop, tahun_pajak: year }).whereNull('deleted_at').modify(query => id && query.whereNot({ id })).first();
+    if (duplicate) {
+      flash(req, 'NOP tersebut sudah terdaftar untuk tahun pajak ini.');
+      return res.redirect('/admin/perpajakan');
+    }
+    const resident = nik ? await db('penduduk').where({ nik }).whereNull('deleted_at').first() : null;
+    if (nik && !resident) {
+      flash(req, 'NIK wajib pajak tidak ditemukan pada data penduduk.');
+      return res.redirect('/admin/perpajakan');
+    }
+    const paidInput = Number(String(req.body.jumlah_bayar || '0').replace(',', '.'));
+    if (!Number.isFinite(paidInput) || paidInput < 0) {
+      flash(req, 'Nominal pembayaran tidak valid.');
+      return res.redirect('/admin/perpajakan');
+    }
+    const paid = status === 'Lunas' ? tax : Math.min(tax, paidInput);
+    const values = {
+      nop, tahun_pajak: year, penduduk_id: resident?.id || null, keluarga_id: resident?.keluarga_id || null,
+      nama_wajib_pajak: String(req.body.nama_wajib_pajak || resident?.nama_lengkap || '').trim().slice(0, 160),
+      alamat_objek_pajak: String(req.body.alamat_objek_pajak || resident?.alamat || '').trim().slice(0, 255),
+      dusun: String(req.body.dusun || resident?.dusun || '').trim().slice(0, 100),
+      rt: String(req.body.rt || resident?.rt || '').replace(/\D/g, '').slice(0, 3) || null,
+      rw: String(req.body.rw || resident?.rw || '').replace(/\D/g, '').slice(0, 3) || null,
+      luas_bumi: req.body.luas_bumi ? Number(req.body.luas_bumi) : null,
+      luas_bangunan: req.body.luas_bangunan ? Number(req.body.luas_bangunan) : null,
+      jumlah_pajak: tax, jumlah_bayar: paid, jatuh_tempo: String(req.body.jatuh_tempo || '').trim() || null,
+      tanggal_bayar: status === 'Lunas' ? String(req.body.tanggal_bayar || new Date().toISOString().slice(0, 10)) : String(req.body.tanggal_bayar || '').trim() || null,
+      status, catatan: String(req.body.catatan || '').trim().slice(0, 2000) || null, updated_at: db.fn.now()
+    };
+    if (!values.nama_wajib_pajak) {
+      flash(req, 'Nama wajib pajak wajib diisi.');
+      return res.redirect('/admin/perpajakan');
+    }
+    for (const field of ['luas_bumi', 'luas_bangunan']) if (values[field] !== null && (!Number.isFinite(values[field]) || values[field] < 0)) {
+      flash(req, 'Luas objek pajak harus berupa angka positif.');
+      return res.redirect('/admin/perpajakan');
+    }
+    if (id) await db('pbb_sppt').where({ id }).whereNull('deleted_at').update(values);
+    else await db('pbb_sppt').insert({ ...values, created_at: db.fn.now() });
+    await recordActivity(req, 'Perpajakan', id ? 'ubah' : 'tambah', `${id ? 'Memperbarui' : 'Menambahkan'} SPPT ${nop} tahun ${year}`, { nop, tahun_pajak: year });
+    flash(req, id ? 'Data SPPT berhasil diperbarui.' : 'Data SPPT berhasil ditambahkan.');
+    res.redirect('/admin/perpajakan');
+  } catch (error) { next(error); }
+}
+app.get('/perpajakan', (_req, res) => renderTaxPortal(res));
+app.post('/perpajakan/cek', verifyCsrf, async (req, res, next) => {
+  try {
+    const search = String(req.body.q || '').trim().slice(0, 100);
+    const year = String(req.body.tahun_pajak || '').trim();
+    if (!search) return renderTaxPortal(res, { taxError: 'Masukkan NOP atau nama wajib pajak.' });
+    const builder = db('pbb_sppt').select('nop', 'nama_wajib_pajak', 'tahun_pajak', 'dusun', 'rt', 'rw', 'jumlah_pajak', 'jumlah_bayar', 'jatuh_tempo', 'tanggal_bayar', 'status')
+      .whereNull('deleted_at');
+    const nop = normalizedNop(search);
+    if (validNop(nop)) builder.andWhere('nop', nop);
+    else builder.andWhereRaw('LOWER(nama_wajib_pajak) = LOWER(?)', [search]);
+    if (/^\d{4}$/.test(year)) builder.andWhere('tahun_pajak', Number(year));
+    const rows = await builder.orderBy('tahun_pajak', 'desc').limit(12);
+    if (!rows.length) return renderTaxPortal(res, { taxError: 'Tagihan tidak ditemukan. Periksa kembali NOP/nama dan tahun pajak.' });
+    renderTaxPortal(res, { taxResults: rows.map(row => ({ ...row, nop_masked: maskNop(row.nop), nama_masked: maskPersonName(row.nama_wajib_pajak) })) });
+  } catch (error) { next(error); }
+});
+app.get('/admin/perpajakan', requirePermission('perpajakan.read'), async (req, res, next) => {
+  try { res.render('admin-tax', { pageTitle: 'Perpajakan Desa', ...(await loadTaxAdminData(req.query)), editable: null, csrfToken: res.locals.csrfToken }); }
+  catch (error) { next(error); }
+});
+app.get('/admin/perpajakan/:id/edit', requirePermission('perpajakan.read'), async (req, res, next) => {
+  try {
+    const editable = await db('pbb_sppt').where({ id: req.params.id }).whereNull('deleted_at').first();
+    if (!editable) return res.status(404).send('Data SPPT tidak ditemukan.');
+    res.render('admin-tax', { pageTitle: 'Edit SPPT PBB-P2', ...(await loadTaxAdminData({ ...req.query, year: editable.tahun_pajak })), editable, csrfToken: res.locals.csrfToken });
+  } catch (error) { next(error); }
+});
+app.post('/admin/perpajakan', requirePermission('perpajakan.write'), verifyCsrf, (req, res, next) => savePbbSppt(req, res, next));
+app.post('/admin/perpajakan/:id', requirePermission('perpajakan.write'), verifyCsrf, (req, res, next) => savePbbSppt(req, res, next, Number(req.params.id)));
+app.post('/admin/perpajakan/:id/archive', requirePermission('perpajakan.write'), verifyCsrf, async (req, res, next) => {
+  try { await db('pbb_sppt').where({ id: req.params.id }).whereNull('deleted_at').update({ deleted_at: db.fn.now(), updated_at: db.fn.now() }); await recordActivity(req, 'Perpajakan', 'hapus', `Mengarsipkan SPPT ID ${req.params.id}`); flash(req, 'Data SPPT diarsipkan.'); res.redirect('/admin/perpajakan'); }
+  catch (error) { next(error); }
+});
+const pbbCsvFields = ['nop', 'tahun_pajak', 'nama_wajib_pajak', 'alamat_objek_pajak', 'dusun', 'rt', 'rw', 'luas_bumi', 'luas_bangunan', 'jumlah_pajak', 'jumlah_bayar', 'jatuh_tempo', 'tanggal_bayar', 'status', 'catatan'];
+app.get('/admin/perpajakan/export.csv', requirePermission('perpajakan.read'), async (req, res, next) => {
+  try {
+    const rows = await db('pbb_sppt').select(pbbCsvFields).whereNull('deleted_at').orderBy('tahun_pajak').orderBy('nop');
+    const csv = [pbbCsvFields.join(','), ...rows.map(row => pbbCsvFields.map(field => csvEscape(row[field])).join(','))].join('\r\n');
+    res.type('text/csv; charset=utf-8').attachment('data-pbb-sppt.csv').send(`\uFEFF${csv}`);
+  } catch (error) { next(error); }
+});
+app.post('/admin/perpajakan/import.csv', requirePermission('perpajakan.write'), csvFileUpload.single('csv'), verifyPrivateUploadCsrf, async (req, res, next) => {
+  try {
+    if (!req.file) return res.status(422).send('File CSV wajib dipilih.');
+    const rows = parseCsv(req.file.buffer.toString('utf8'));
+    if (rows.length < 2) return res.status(422).send('CSV harus memuat header dan setidaknya satu baris.');
+    const headers = rows[0].map(value => value.trim().toLowerCase());
+    const items = rows.slice(1).map((cells, index) => {
+      if (cells.length !== headers.length) throw new Error(`Jumlah kolom tidak cocok pada baris ${index + 2}.`);
+      return Object.fromEntries(headers.map((header, cellIndex) => [header, String(cells[cellIndex] || '').trim()]));
+    }).map((row, index) => {
+      const nop = normalizedNop(row.nop);
+      const year = Number(row.tahun_pajak);
+      const tax = Number(String(row.jumlah_pajak || '0').replace(',', '.'));
+      const status = ['Lunas', 'Belum Bayar'].includes(row.status) ? row.status : 'Belum Bayar';
+      if (!validNop(nop) || !Number.isInteger(year) || year < 2000 || year > 2100 || !row.nama_wajib_pajak || !Number.isFinite(tax) || tax < 0) throw new Error(`Data NOP, tahun, nama, atau nominal tidak valid pada baris ${index + 2}.`);
+      const amountPaid = status === 'Lunas' ? tax : Math.min(tax, Number(String(row.jumlah_bayar || '0').replace(',', '.')) || 0);
+      return { nop, tahun_pajak: year, nama_wajib_pajak: row.nama_wajib_pajak.slice(0, 160), alamat_objek_pajak: (row.alamat_objek_pajak || '').slice(0, 255), dusun: (row.dusun || '').slice(0, 100), rt: (row.rt || '').replace(/\D/g, '').slice(0, 3) || null, rw: (row.rw || '').replace(/\D/g, '').slice(0, 3) || null, luas_bumi: row.luas_bumi ? Number(row.luas_bumi) : null, luas_bangunan: row.luas_bangunan ? Number(row.luas_bangunan) : null, jumlah_pajak: tax, jumlah_bayar: amountPaid, jatuh_tempo: row.jatuh_tempo || null, tanggal_bayar: row.tanggal_bayar || null, status, catatan: (row.catatan || '').slice(0, 2000) || null, updated_at: db.fn.now(), deleted_at: null };
+    });
+    await db.transaction(async trx => {
+      for (const item of items) await trx('pbb_sppt').insert(item).onConflict(['nop', 'tahun_pajak']).merge(item);
+    });
+    flash(req, `${items.length} baris SPPT berhasil diimpor.`);
+    res.redirect('/admin/perpajakan');
+  } catch (error) {
+    if (error.status) return res.status(error.status).send(error.message);
+    if (error.message && /CSV|baris|Data NOP/i.test(error.message)) return res.status(422).send(error.message);
+    next(error);
+  }
+});
+
+const defaultAidPrograms = ['BLT-DD', 'PKH', 'BPNT', 'Bantuan Pangan/Rastra'];
+function renderAidPortal(res, locals = {}) {
+  return res.render('aid-portal', { aidResults: [], aidError: null, ...locals });
+}
+async function loadAidAdminData(query = {}) {
+  const search = String(query.q || '').trim().slice(0, 100);
+  const programFilter = String(query.program || '').trim().slice(0, 160);
+  const statusFilter = String(query.status || '').trim().slice(0, 40);
+  const dusunFilter = String(query.dusun || '').trim().slice(0, 100);
+  const builder = db('bansos_penerima as b').leftJoin('penduduk as p', 'b.penduduk_id', 'p.id').leftJoin('keluarga as k', 'b.keluarga_id', 'k.id')
+    .select('b.*', 'p.nama_lengkap as current_name', 'p.nik as current_nik', 'p.alamat as current_address', 'k.no_kk as current_no_kk')
+    .whereNull('b.deleted_at');
+  if (search) builder.andWhere(queryBuilder => queryBuilder.where('b.nik', 'like', `%${search}%`).orWhere('p.nik', 'like', `%${search}%`).orWhere('b.nama_penerima', 'like', `%${search}%`).orWhere('p.nama_lengkap', 'like', `%${search}%`));
+  if (programFilter) builder.andWhere('b.nama_program', programFilter);
+  if (statusFilter) builder.andWhere('b.status', statusFilter);
+  if (dusunFilter) builder.andWhere('b.dusun', 'like', `%${dusunFilter}%`);
+  const recipients = await builder.orderBy('b.nama_program').orderBy('b.nama_penerima').limit(1000);
+  const history = recipients.length
+    ? await db('bansos_penyaluran').whereIn('penerima_id', recipients.map(item => item.id)).whereNull('deleted_at').orderBy('tanggal_salur', 'desc').orderBy('id', 'desc')
+    : [];
+  const historyByRecipient = new Map();
+  for (const row of history) historyByRecipient.set(row.penerima_id, [...(historyByRecipient.get(row.penerima_id) || []), row]);
+  recipients.forEach(item => { item.disbursements = historyByRecipient.get(item.id) || []; });
+  const people = await db('penduduk').whereNull('deleted_at').where({ status_kependudukan: 'aktif', status_hidup: 'hidup' }).orderBy('nama_lengkap').limit(2000);
+  const programs = [...new Set([...defaultAidPrograms, ...recipients.map(item => item.nama_program).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'id'));
+  const summary = {
+    total: recipients.length,
+    active: recipients.filter(item => item.status === 'Aktif').length,
+    verified: recipients.filter(item => item.status === 'Diverifikasi').length,
+    closed: recipients.filter(item => item.status === 'Tidak Layak/Selesai').length
+  };
+  return { recipients, people, programs, summary, searchTerm: search, programFilter, statusFilter, dusunFilter };
+}
+async function saveAidRecipient(req, res, next, id = null) {
+  try {
+    const nik = String(req.body.nik || '').replace(/\D/g, '');
+    const program = String(req.body.nama_program || '').trim().slice(0, 160);
+    const year = Number(req.body.tahun);
+    const status = String(req.body.status || 'Aktif');
+    if (!/^\d{16}$/.test(nik) || !program || !Number.isInteger(year) || year < 2000 || year > 2100 || !['Aktif', 'Diverifikasi', 'Tidak Layak/Selesai'].includes(status)) {
+      flash(req, 'Periksa NIK, program, tahun, dan status penerima.');
+      return res.redirect('/admin/bansos');
+    }
+    const person = await db('penduduk').where({ nik, status_kependudukan: 'aktif', status_hidup: 'hidup' }).whereNull('deleted_at').first();
+    if (!person) {
+      flash(req, 'NIK tidak ditemukan pada penduduk aktif.');
+      return res.redirect('/admin/bansos');
+    }
+    const duplicate = await db('bansos_penerima').where({ penduduk_id: person.id, nama_program: program, tahun: year }).whereNull('deleted_at').modify(query => id && query.whereNot({ id })).first();
+    if (duplicate) {
+      flash(req, 'KPM untuk program dan tahun tersebut sudah terdaftar.');
+      return res.redirect('/admin/bansos');
+    }
+    const values = {
+      penduduk_id: person.id, keluarga_id: person.keluarga_id || null, nik: person.nik, no_kk: person.no_kk,
+      nama_penerima: person.nama_lengkap, dusun: person.dusun || null, rt: person.rt || null, rw: person.rw || null,
+      nama_program: program, tahun: year, status, catatan: String(req.body.catatan || '').trim().slice(0, 2000) || null, updated_at: db.fn.now()
+    };
+    if (id) await db('bansos_penerima').where({ id }).whereNull('deleted_at').update(values);
+    else await db('bansos_penerima').insert({ ...values, created_at: db.fn.now() });
+    await recordActivity(req, 'Bansos', id ? 'ubah' : 'tambah', `${id ? 'Memperbarui' : 'Menambahkan'} KPM ${nik} program ${program}`);
+    flash(req, id ? 'Data KPM diperbarui.' : 'KPM berhasil ditambahkan.');
+    res.redirect('/admin/bansos');
+  } catch (error) { next(error); }
+}
+app.get('/bansos', (_req, res) => renderAidPortal(res));
+app.post('/bansos/cek', verifyCsrf, async (req, res, next) => {
+  try {
+    const nik = String(req.body.nik || '').replace(/\D/g, '');
+    if (!/^\d{16}$/.test(nik)) return renderAidPortal(res, { aidError: 'NIK harus terdiri dari 16 digit.' });
+    const recipients = await db('bansos_penerima as b').leftJoin('penduduk as p', 'b.penduduk_id', 'p.id')
+      .select('b.id', 'b.nama_program', 'b.tahun', 'b.status', 'b.nama_penerima', 'p.nama_lengkap as current_name')
+      .where(builder => builder.where('b.nik', nik).orWhere('p.nik', nik)).whereNull('b.deleted_at').orderBy('b.tahun', 'desc').limit(30);
+    if (!recipients.length) return renderAidPortal(res, { aidError: 'Data kepesertaan tidak ditemukan.' });
+    const history = await db('bansos_penyaluran').whereIn('penerima_id', recipients.map(item => item.id)).whereNull('deleted_at').orderBy('tanggal_salur', 'desc');
+    const byRecipient = new Map();
+    history.forEach(row => byRecipient.set(row.penerima_id, [...(byRecipient.get(row.penerima_id) || []), row]));
+    renderAidPortal(res, { aidResults: recipients.map(item => ({ ...item, nama_masked: maskPersonName(item.nama_penerima || item.current_name), disbursements: byRecipient.get(item.id) || [] })) });
+  } catch (error) { next(error); }
+});
+app.get('/admin/bansos', requirePermission('bansos.read'), async (req, res, next) => {
+  try { res.render('admin-aid', { pageTitle: 'Bansos Desa', ...(await loadAidAdminData(req.query)), editable: null, csrfToken: res.locals.csrfToken }); }
+  catch (error) { next(error); }
+});
+app.get('/admin/bansos/export.csv', requirePermission('bansos.read'), async (_req, res, next) => {
+  try {
+    const fields = ['nik', 'no_kk', 'nama_penerima', 'nama_program', 'tahun', 'status', 'catatan'];
+    const rows = await db('bansos_penerima').select(fields).whereNull('deleted_at').orderBy('tahun').orderBy('nama_program');
+    const csv = [fields.join(','), ...rows.map(row => fields.map(field => csvEscape(row[field])).join(','))].join('\r\n');
+    res.type('text/csv; charset=utf-8').attachment('data-kpm.csv').send(`\uFEFF${csv}`);
+  } catch (error) { next(error); }
+});
+app.post('/admin/bansos/import.csv', requirePermission('bansos.write'), csvFileUpload.single('csv'), verifyPrivateUploadCsrf, async (req, res, next) => {
+  try {
+    if (!req.file) return res.status(422).send('File CSV wajib dipilih.');
+    const parsed = parseCsv(req.file.buffer.toString('utf8'));
+    if (parsed.length < 2) return res.status(422).send('CSV harus memuat header dan setidaknya satu baris.');
+    const headers = parsed[0].map(value => value.trim().toLowerCase());
+    const rows = parsed.slice(1).map((cells, index) => {
+      if (cells.length !== headers.length) throw new Error(`Jumlah kolom tidak cocok pada baris ${index + 2}.`);
+      return Object.fromEntries(headers.map((header, cellIndex) => [header, String(cells[cellIndex] || '').trim()]));
+    });
+    const items = [];
+    for (const [index, row] of rows.entries()) {
+      const nik = String(row.nik || '').replace(/\D/g, '');
+      const year = Number(row.tahun);
+      const program = String(row.nama_program || '').trim().slice(0, 160);
+      const status = ['Aktif', 'Diverifikasi', 'Tidak Layak/Selesai'].includes(row.status) ? row.status : 'Aktif';
+      if (!/^\d{16}$/.test(nik) || !program || !Number.isInteger(year) || year < 2000 || year > 2100) throw new Error(`NIK, program, atau tahun tidak valid pada baris ${index + 2}.`);
+      const person = await db('penduduk').where({ nik, status_kependudukan: 'aktif', status_hidup: 'hidup' }).whereNull('deleted_at').first();
+      if (!person) throw new Error(`NIK tidak ditemukan pada penduduk aktif di baris ${index + 2}.`);
+      items.push({ person, program, year, status, catatan: String(row.catatan || '').slice(0, 2000) || null });
+    }
+    await db.transaction(async trx => {
+      for (const item of items) {
+        const values = { penduduk_id: item.person.id, keluarga_id: item.person.keluarga_id || null, nik: item.person.nik, no_kk: item.person.no_kk, nama_penerima: item.person.nama_lengkap, dusun: item.person.dusun || null, rt: item.person.rt || null, rw: item.person.rw || null, nama_program: item.program, tahun: item.year, status: item.status, catatan: item.catatan, updated_at: db.fn.now(), deleted_at: null };
+        const existing = await trx('bansos_penerima').where({ penduduk_id: item.person.id, nama_program: item.program, tahun: item.year }).whereNull('deleted_at').first();
+        if (existing) await trx('bansos_penerima').where({ id: existing.id }).update(values);
+        else await trx('bansos_penerima').insert({ ...values, created_at: db.fn.now() });
+      }
+    });
+    flash(req, `${items.length} KPM berhasil diimpor.`);
+    res.redirect('/admin/bansos');
+  } catch (error) {
+    if (error.status) return res.status(error.status).send(error.message);
+    if (error.message && /CSV|baris|NIK|program|tahun/i.test(error.message)) return res.status(422).send(error.message);
+    next(error);
+  }
+});
+app.post('/admin/bansos', requirePermission('bansos.write'), verifyCsrf, (req, res, next) => saveAidRecipient(req, res, next));
+app.get('/admin/bansos/:id/edit', requirePermission('bansos.read'), async (req, res, next) => {
+  try {
+    const editable = await db('bansos_penerima').where({ id: req.params.id }).whereNull('deleted_at').first();
+    if (!editable) return res.status(404).send('KPM tidak ditemukan.');
+    res.render('admin-aid', { pageTitle: 'Edit KPM', ...(await loadAidAdminData(req.query)), editable, csrfToken: res.locals.csrfToken });
+  } catch (error) { next(error); }
+});
+app.post('/admin/bansos/:id', requirePermission('bansos.write'), verifyCsrf, (req, res, next) => saveAidRecipient(req, res, next, Number(req.params.id)));
+app.post('/admin/bansos/:id/archive', requirePermission('bansos.write'), verifyCsrf, async (req, res, next) => {
+  try { await db('bansos_penerima').where({ id: req.params.id }).whereNull('deleted_at').update({ deleted_at: db.fn.now(), updated_at: db.fn.now() }); await recordActivity(req, 'Bansos', 'hapus', `Mengarsipkan KPM ID ${req.params.id}`); flash(req, 'KPM diarsipkan.'); res.redirect('/admin/bansos'); }
+  catch (error) { next(error); }
+});
+app.post('/admin/bansos/:id/penyaluran', requirePermission('bansos.write'), privateAttachmentUpload.single('bukti'), verifyPrivateUploadCsrf, async (req, res, next) => {
+  try {
+    const penerimaId = Number(req.params.id);
+    const periode = String(req.body.periode || '').trim().slice(0, 80);
+    const nominal = req.body.nominal ? Number(req.body.nominal) : null;
+    const tanggal = String(req.body.tanggal_salur || '').trim();
+    const status = String(req.body.status || 'Tersalurkan');
+    const recipient = await db('bansos_penerima').where({ id: penerimaId }).whereNull('deleted_at').first();
+    if (!recipient || !periode || !['Tersalurkan', 'Belum Tersalurkan'].includes(status) || (nominal !== null && (!Number.isFinite(nominal) || nominal < 0)) || (tanggal && (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal) || Number.isNaN(Date.parse(tanggal))))) {
+      if (req.file?.path) await fs.promises.unlink(req.file.path).catch(() => {});
+      flash(req, 'Periksa kembali data penyaluran.');
+      return res.redirect('/admin/bansos');
+    }
+    await db('bansos_penyaluran').insert({ penerima_id: penerimaId, periode, tanggal_salur: tanggal || null, nominal, bentuk_barang: String(req.body.bentuk_barang || '').trim().slice(0, 180) || null, status, catatan: String(req.body.catatan || '').trim().slice(0, 1000) || null, bukti_path: req.file ? path.basename(req.file.filename) : null, disalurkan_oleh: req.session.admin.id, created_at: db.fn.now(), updated_at: db.fn.now() });
+    flash(req, 'Riwayat penyaluran dicatat.');
+    res.redirect('/admin/bansos');
+  } catch (error) { if (req.file?.path) await fs.promises.unlink(req.file.path).catch(() => {}); next(error); }
+});
+app.post('/admin/bansos/penyaluran/:id/archive', requirePermission('bansos.write'), verifyCsrf, async (req, res, next) => {
+  try { await db('bansos_penyaluran').where({ id: req.params.id }).whereNull('deleted_at').update({ deleted_at: db.fn.now(), updated_at: db.fn.now() }); flash(req, 'Riwayat penyaluran diarsipkan.'); res.redirect('/admin/bansos'); }
+  catch (error) { next(error); }
+});
+app.get('/admin/bansos/penyaluran/:id/bukti', requirePermission('bansos.read'), async (req, res, next) => {
+  try {
+    const row = await db('bansos_penyaluran').where({ id: req.params.id }).whereNull('deleted_at').first();
+    if (!row?.bukti_path) return res.status(404).send('Bukti penyaluran tidak ditemukan.');
+    res.sendFile(path.join(privateUploadDir, path.basename(row.bukti_path)));
+  } catch (error) { next(error); }
+});
+
+const visitorSubmissionLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 12, standardHeaders: true, legacyHeaders: false });
+app.get('/resepsionis', (_req, res) => res.render('reception-portal', { visitSaved: false, visitError: null }));
+app.post('/resepsionis/kunjungan', visitorSubmissionLimiter, privateAttachmentUpload.fields([{ name: 'foto', maxCount: 1 }, { name: 'tanda_tangan', maxCount: 1 }]), verifyPrivateUploadCsrf, async (req, res, next) => {
+  const uploadedFiles = Object.values(req.files || {}).flat();
+  try {
+    const nama = String(req.body.nama_tamu || '').trim().slice(0, 160);
+    const telepon = String(req.body.telepon || '').replace(/\D/g, '').slice(0, 15);
+    const tujuan = String(req.body.tujuan || '').trim().slice(0, 255);
+    if (!nama || !tujuan || (telepon && !/^\d{8,15}$/.test(telepon))) {
+      await Promise.all(uploadedFiles.map(file => fs.promises.unlink(file.path).catch(() => {})));
+      return res.status(422).render('reception-portal', { visitSaved: false, visitError: 'Nama dan tujuan wajib diisi. Nomor kontak harus 8-15 digit.' });
+    }
+    const photo = req.files?.foto?.[0] || null;
+    const signature = req.files?.tanda_tangan?.[0] || null;
+    if ([photo, signature].some(file => file && path.extname(file.originalname).toLowerCase() === '.pdf')) {
+      await Promise.all(uploadedFiles.map(file => fs.promises.unlink(file.path).catch(() => {})));
+      return res.status(422).render('reception-portal', { visitSaved: false, visitError: 'Foto dan tanda tangan harus berupa gambar JPG, PNG, atau WebP.' });
+    }
+    await db('buku_tamu').insert({
+      nama_tamu: nama, instansi: String(req.body.instansi || '').trim().slice(0, 160) || null,
+      asal: String(req.body.asal || '').trim().slice(0, 180) || null,
+      alamat_tamu: String(req.body.alamat_tamu || '').trim().slice(0, 255) || null,
+      telepon: telepon || null, tujuan, unit_tujuan: String(req.body.unit_tujuan || '').trim().slice(0, 120) || null,
+      pejabat_tujuan: String(req.body.pejabat_tujuan || '').trim().slice(0, 120) || null,
+      foto_path: photo ? path.basename(photo.filename) : null,
+      tanda_tangan_path: signature ? path.basename(signature.filename) : null,
+      status: 'Sedang Berkunjung', waktu_masuk: db.fn.now(), updated_at: db.fn.now()
+    });
+    res.render('reception-portal', { visitSaved: true, visitError: null });
+  } catch (error) {
+    await Promise.all(uploadedFiles.map(file => fs.promises.unlink(file.path).catch(() => {})));
+    next(error);
+  }
+});
+app.get('/admin/resepsionis', requirePermission('resepsionis.read'), async (req, res, next) => {
+  try {
+    const from = String(req.query.from || '').trim();
+    const to = String(req.query.to || '').trim();
+    const status = String(req.query.status || '').trim();
+    const builder = db('buku_tamu').whereNull('deleted_at');
+    if (from && /^\d{4}-\d{2}-\d{2}$/.test(from)) builder.where('waktu_masuk', '>=', `${from} 00:00:00`);
+    if (to && /^\d{4}-\d{2}-\d{2}$/.test(to)) builder.where('waktu_masuk', '<=', `${to} 23:59:59`);
+    if (status && ['Sedang Berkunjung', 'Selesai'].includes(status)) builder.where({ status });
+    const visits = await builder.orderBy('waktu_masuk', 'desc').limit(500);
+    const summary = {
+      total: visits.length,
+      sedang: visits.filter(visit => visit.status === 'Sedang Berkunjung').length,
+      selesai: visits.filter(visit => visit.status === 'Selesai').length
+    };
+    res.render('admin-reception', { pageTitle: 'Resepsionis', visits, summary, from, to, statusFilter: status, csrfToken: res.locals.csrfToken });
+  } catch (error) { next(error); }
+});
+app.post('/admin/resepsionis/:id/checkout', requirePermission('resepsionis.write'), verifyCsrf, async (req, res, next) => {
+  try {
+    await db('buku_tamu').where({ id: req.params.id }).whereNull('deleted_at').where({ status: 'Sedang Berkunjung' }).update({ status: 'Selesai', waktu_keluar: db.fn.now(), updated_at: db.fn.now() });
+    await recordActivity(req, 'Resepsionis', 'ubah', `Menandai kunjungan ID ${req.params.id} selesai`);
+    flash(req, 'Kunjungan ditandai selesai.');
+    res.redirect('/admin/resepsionis');
+  } catch (error) { next(error); }
+});
+app.post('/admin/resepsionis/:id/archive', requirePermission('resepsionis.write'), verifyCsrf, async (req, res, next) => {
+  try { await db('buku_tamu').where({ id: req.params.id }).whereNull('deleted_at').update({ deleted_at: db.fn.now(), updated_at: db.fn.now() }); flash(req, 'Catatan kunjungan diarsipkan.'); res.redirect('/admin/resepsionis'); }
+  catch (error) { next(error); }
+});
+app.get('/admin/resepsionis/:id/:file', requirePermission('resepsionis.read'), async (req, res, next) => {
+  try {
+    const row = await db('buku_tamu').where({ id: req.params.id }).whereNull('deleted_at').first();
+    const fileName = req.params.file === 'foto' ? row?.foto_path : req.params.file === 'tanda-tangan' ? row?.tanda_tangan_path : null;
+    if (!fileName) return res.status(404).send('Lampiran kunjungan tidak ditemukan.');
+    res.sendFile(path.join(privateUploadDir, path.basename(fileName)));
+  } catch (error) { next(error); }
+});
+
+app.get('/web-profil', async (_req, res, next) => {
   try {
     const [banners, greeting, news, potentials, tourism, products, budget, people, infographics, homeSections, homeBanner] = await Promise.all([
       getItems('banners', { published: true }), getItems('sambutan', { limit: 1 }),
@@ -804,9 +1984,13 @@ app.get('/', async (_req, res, next) => {
     renderPublic(res, 'home', { banners, greeting: greeting[0], news: limitItems(sortByPublishedAt(news), 'news'), potentials: limitItems(potentials, 'destinations'),
       tourism: limitItems(tourism, 'destinations'), products: limitItems(products, 'marketplace'), budget: yearBudget, people: limitItems(people, 'officials'),
       population: infographics.find(item => item.category === 'Penduduk') || null, homeSections, homeWidgets: await getHomepageWidgets(), homeBanner,
+      populationSummary: await getPopulationSummary(),
       homeBannerImages: (() => { try { return Array.isArray(homeBanner?.banner_images) ? homeBanner.banner_images : JSON.parse(homeBanner?.banner_images || '[]'); } catch (_error) { return []; } })(),
       homeBannerEmbed: bannerVideoInfo(homeBanner?.video_url).embed, homeBannerType: bannerVideoInfo(homeBanner?.video_url).type });
   } catch (error) { next(error); }
+});
+app.get('/api/population-summary', async (_req, res, next) => {
+  try { res.json(await getPopulationSummary()); } catch (error) { next(error); }
 });
 app.get('/api/homepage-sections', async (_req, res, next) => {
   try { res.json(await getHomepageSections()); } catch (error) { next(error); }
@@ -1018,7 +2202,7 @@ async function showInfographic(slug, res, next, requestedYear = '') {
     const apbItems = selected.category === 'APBDes'
       ? await getItems('apb', { published: true }).then(rows => rows.filter(item => Number(item.year) === Number(selected.year)))
       : [];
-    renderPublic(res, 'infografis', { pageTitle: `${selected.category} Desa Panyingkiran`, infographic: selected, infographicTabs, infographicYearOptions, chartData: makeChartData(selected), populationData: makePopulationData(selected), budget: apbItems });
+    renderPublic(res, 'infografis', { pageTitle: `${selected.category} Desa Panyingkiran`, infographic: selected, infographicTabs, infographicYearOptions, chartData: makeChartData(selected), populationData: makePopulationData(selected), populationSummary: selected.category === 'Penduduk' ? await getPopulationSummary() : null, budget: apbItems });
   } catch (error) { next(error); }
 }
 app.get('/infografis', (_req, res, next) => showInfographic(null, res, next));
@@ -1213,58 +2397,95 @@ app.get('/halaman/:slug', async (req, res, next) => {
         ? await db('public_documents').where({ category: 'informasi-publik' }).whereNull('deleted_at').orderBy('year', 'desc').orderBy('title', 'asc')
         : [];
     const pageBannerCategory = req.params.slug === 'produk-hukum' ? 'produk-hukum' : req.params.slug === 'ppid' ? 'informasi-publik' : null;
-    renderPublic(res, 'custom-page', { item, publicDocuments, pageTitle: item.title, pageBanner: pageBannerCategory ? await getPageBanner(pageBannerCategory) : null });
+    renderPublic(res, 'custom-page', { item: { ...item, content: sanitizePageBuilderContent(item.content) }, publicDocuments, pageTitle: item.title, pageBanner: pageBannerCategory ? await getPageBanner(pageBannerCategory) : null });
   } catch (error) { next(error); }
 });
 
+const complaintCategories = ['Umum', 'Sosial', 'Keamanan', 'Kesehatan', 'Kebersihan', 'Pembangunan', 'Permintaan', 'Lainnya'];
 app.get('/pengaduan', async (_req, res, next) => {
-  try { renderPublic(res, 'complaint', {}); } catch (error) { next(error); }
+  try { renderPublic(res, 'complaint', { complaintCategories }); } catch (error) { next(error); }
 });
-app.post('/pengaduan', verifyCsrf, async (req, res, next) => {
+app.post('/pengaduan', complaintAttachmentUpload.single('attachment'), verifyCsrf, async (req, res, next) => {
   try {
     const name = String(req.body.name || '').trim().slice(0, 120);
     const phone = String(req.body.phone || '').trim().slice(0, 40);
     const subject = String(req.body.subject || '').trim().slice(0, 180);
     const message = String(req.body.message || '').trim().slice(0, 5000);
-    if (!name || !phone || !subject || message.length < 10) {
-      return renderPublic(res.status(422), 'complaint', { formError: 'Lengkapi semua kolom. Isi pengaduan minimal 10 karakter.', formValues: req.body });
+    if (!name || !/^\d{8,15}$/.test(phone) || !complaintCategories.includes(subject) || message.length < 10) {
+      if (req.file?.path) await fs.promises.unlink(req.file.path).catch(() => {});
+      if (req.xhr || req.get('accept')?.includes('application/json')) return res.status(422).json({ error: 'Isi nama, nomor telepon/WA 8-15 digit, kategori, dan isi pengaduan minimal 10 karakter.' });
+      return renderPublic(res.status(422), 'complaint', {
+        formError: 'Isi nama, nomor telepon/WA 8-15 digit, kategori, dan isi pengaduan minimal 10 karakter.',
+        formValues: { ...req.body, phone }, complaintCategories
+      });
     }
     const reference = `BW-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
-    await db('complaints').insert({ reference, name, phone, subject, message, status: 'Menunggu' });
-    renderPublic(res, 'complaint', { submittedReference: reference });
-  } catch (error) { next(error); }
+    const attachment = req.file ? `/uploads/${req.file.filename}` : null;
+    await db('complaints').insert({ reference, name, phone, subject, message, attachment, status: 'Menunggu' });
+    if (req.xhr || req.get('accept')?.includes('application/json')) return res.json({ ok: true, reference });
+    renderPublic(res, 'complaint', { submittedReference: reference, complaintCategories });
+  } catch (error) {
+    if (req.file?.path) await fs.promises.unlink(req.file.path).catch(() => {});
+    if (req.xhr || req.get('accept')?.includes('application/json')) return res.status(500).json({ error: 'Pengaduan gagal dikirim. Coba kembali.' });
+    next(error);
+  }
 });
 app.post('/pengaduan/cek', verifyCsrf, async (req, res, next) => {
   try {
     const reference = String(req.body.reference || '').trim().toUpperCase().slice(0, 20);
     const complaint = await db('complaints').where({ reference }).whereNull('deleted_at').first();
-    renderPublic(res, 'complaint', { checkedReference: reference, checkedComplaint: complaint || null,
+    renderPublic(res, 'complaint', { complaintCategories, checkedReference: reference, checkedComplaint: complaint || null,
       checkError: complaint ? null : 'Nomor tiket belum ditemukan. Periksa kembali nomor yang dimasukkan.' });
   } catch (error) { next(error); }
 });
 
 const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false });
-app.get('/admin/login', (req, res) => {
-  if (req.session.admin) return res.redirect('/admin');
-  res.render('admin', { page: 'login', pageTitle: 'Masuk Admin', error: null });
+app.get('/api/me', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (!req.session.admin) return res.status(401).json({ authenticated: false });
+  return res.json({ authenticated: true, admin: { id: req.session.admin.id, username: req.session.admin.username, role_key: req.session.admin.role_key, permissions: req.session.admin.permissions } });
 });
-app.post('/admin/login', loginLimiter, verifyCsrf, async (req, res, next) => {
+app.get('/api/session', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (!req.session.admin) return res.status(401).json({ authenticated: false });
+  return res.json({ authenticated: true, expiresAt: new Date(Date.now() + sessionMaxAge).toISOString(), admin: { id: req.session.admin.id, username: req.session.admin.username, role_key: req.session.admin.role_key } });
+});
+app.get('/login', (req, res) => {
+  const returnTo = safeReturnTo(req.query.returnTo);
+  if (req.session.admin) return res.redirect(returnTo);
+  res.render('login', { pageTitle: 'Masuk Sistem Digital Desa', error: null, returnTo });
+});
+app.get('/admin/login', (req, res) => res.redirect(`/login?returnTo=${encodeURIComponent(safeReturnTo(req.query.returnTo))}`));
+async function authenticateAdmin(req, res, next) {
   try {
     const username = String(req.body.username || '').trim();
     const password = String(req.body.password || '');
     const admin = await db('admins').where({ username }).first();
     if (!admin || !bcrypt.compareSync(password, admin.password_hash)) {
-      return res.status(401).render('admin', { page: 'login', pageTitle: 'Masuk Admin', error: 'Username atau kata sandi tidak sesuai.' });
+      return res.status(401).render('login', { pageTitle: 'Masuk Sistem Digital Desa', error: 'Username atau kata sandi tidak sesuai.', returnTo: safeReturnTo(req.body.returnTo) });
     }
+    const role = await db('admin_roles').where({ role_key: admin.role_key || 'superadmin' }).first();
+    let permissions = ['*'];
+    try { permissions = JSON.parse(role?.permissions || '["*"]'); } catch (_error) { permissions = []; }
     req.session.regenerate(error => {
       if (error) return next(error);
-      req.session.admin = { id: admin.id, username: admin.username };
+      req.session.admin = { id: admin.id, username: admin.username, role_key: role?.role_key || 'superadmin', permissions: Array.isArray(permissions) ? permissions : [] };
       req.session.csrfToken = crypto.randomBytes(32).toString('hex');
-      res.redirect('/admin');
+      req.session.cookie.maxAge = sessionMaxAge;
+      req.session.save(saveError => {
+        if (saveError) return next(saveError);
+        res.redirect(safeReturnTo(req.body.returnTo));
+      });
     });
   } catch (error) { next(error); }
-});
-app.post('/admin/logout', requireAdmin, verifyCsrf, (req, res, next) => req.session.destroy(error => error ? next(error) : res.redirect('/')));
+}
+app.post('/login', loginLimiter, verifyCsrf, authenticateAdmin);
+app.post('/admin/login', loginLimiter, verifyCsrf, authenticateAdmin);
+app.post('/admin/logout', requireAdmin, verifyCsrf, (req, res, next) => req.session.destroy(error => {
+  if (error) return next(error);
+  res.clearCookie('panyingkiran.sid', { path: '/', httpOnly: true, sameSite: 'lax', secure: sessionCookieSecure });
+  res.redirect('/');
+}));
 
 const pageBannerCategories = new Set(['umkm','galeri','visimisi','pemerintah','sotk','pembangunan','produk-hukum','informasi-publik','berita','wisata','potensi','home']);
 app.post('/admin/:type/banner', requireAdmin, (req, res, next) => {
@@ -1339,8 +2560,8 @@ const documentUpload = multer({
   limits: { fileSize: 10 * 1024 * 1024, files: 1 },
   fileFilter: (_req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
-    const allowed = ['.pdf', '.doc', '.docx'];
-    if (!allowed.includes(ext)) {
+    const allowedMime = { '.pdf': 'application/pdf', '.doc': 'application/msword', '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
+    if (!allowedMime[ext] || (file.mimetype && file.mimetype !== allowedMime[ext])) {
       const error = new Error('File harus berupa PDF, DOC, atau DOCX.'); error.status = 400; return cb(error);
     }
     cb(null, true);
@@ -1419,7 +2640,21 @@ app.post('/admin/pengaturan/tema-warna', requireAdmin, verifyCsrf, async (req, r
 app.get('/admin/pengaturan/manajemen-menu', requireAdmin, async (req, res, next) => {
   try {
     const uiSettings = await getSiteUiSettings();
-    res.render('admin', { page: 'menu-settings', pageTitle: 'Manajemen Menu', headerMenus: uiSettings.headerMenus, csrfToken: res.locals.csrfToken });
+    const customPages = await getItems('halaman');
+    const builtInPages = [
+      { title: 'Beranda', href: '/' }, { title: 'Profil Wilayah Desa', href: '/profil/wilayah' },
+      { title: 'Sejarah Desa', href: '/profil/sejarah' }, { title: 'Visi dan Misi', href: '/profil/visi-misi' },
+      { title: 'Aparatur Desa', href: '/pemerintah' }, { title: 'SOTK', href: '/sotk' },
+      { title: 'Peta Desa', href: '/listing' }, { title: 'Galeri Foto', href: '/galeri' },
+      { title: 'Kependudukan', href: '/infografis/penduduk' }, { title: 'APB Desa', href: '/infografis/apbdes' },
+      { title: 'Stunting', href: '/infografis/stunting' }, { title: 'Bansos', href: '/infografis/bansos' },
+      { title: 'Indeks Desa', href: '/infografis/indeks-desa' }, { title: 'SDGs', href: '/infografis/sdgs' },
+      { title: 'Pembangunan', href: '/pembangunan' }, { title: 'Berita dan Artikel', href: '/berita' },
+      { title: 'Wisata Desa', href: '/wisata' }, { title: 'Lapak Warga', href: '/belanja' },
+      { title: 'Pengaduan', href: '/pengaduan' }, { title: 'Produk Hukum', href: '/halaman/produk-hukum' },
+      { title: 'Informasi Publik', href: '/halaman/ppid' }
+    ];
+    res.render('admin', { page: 'menu-settings', pageTitle: 'Manajemen Menu', headerMenus: uiSettings.headerMenus, builtInPages, customPages, csrfToken: res.locals.csrfToken });
   } catch (error) { next(error); }
 });
 app.post('/admin/pengaturan/manajemen-menu', requireAdmin, verifyCsrf, async (req, res, next) => {
@@ -1445,6 +2680,146 @@ app.post('/admin/pengaturan/manajemen-menu', requireAdmin, verifyCsrf, async (re
     await saveSiteSetting('header_menu', JSON.stringify(menus));
     flash(req, 'Manajemen menu berhasil disimpan.');
     res.redirect('/admin/pengaturan/manajemen-menu');
+  } catch (error) { next(error); }
+});
+
+app.get('/admin/pengaturan/manajemen-halaman', requireAdmin, async (req, res, next) => {
+  try {
+    const cmsPages = await getItems('halaman');
+    const overrides = await getBuiltInPageOverrides();
+    const builtInPages = builtInPageSpecs.map(([key, title, href]) => ({
+      id: null, key, title: overrides[key]?.title || title,
+      slug: overrides[key]?.slug || href.split('/').filter(Boolean).pop() || 'beranda', href,
+      editHref: `/admin/pengaturan/manajemen-halaman/editor/bawaan/${key}`, nav_group: 'Halaman bawaan',
+      status: overrides[key]?.status || 'published', builtIn: true
+    })).filter(page => page.status !== 'deleted');
+    const customPages = cmsPages.map(page => ({ ...page, href: page.nav_url || `/halaman/${page.slug}`, editHref: `/admin/pengaturan/manajemen-halaman/editor/${page.id}`, builtIn: false }));
+    const pages = [...builtInPages, ...customPages].sort((first, second) => String(first.nav_group || '').localeCompare(String(second.nav_group || '')) || String(first.title).localeCompare(String(second.title)));
+    res.render('admin', { page: 'page-management', pageTitle: 'Manajemen Halaman', pages, editPage: null, csrfToken: res.locals.csrfToken });
+  } catch (error) { next(error); }
+});
+app.get('/admin/pengaturan/manajemen-halaman/editor/bawaan/:key', requireAdmin, async (req, res, next) => {
+  try {
+    const spec = builtInPageSpecs.find(([key]) => key === req.params.key);
+    if (!spec) return res.status(404).send('Halaman bawaan tidak ditemukan.');
+    const override = (await getBuiltInPageOverrides())[req.params.key] || {};
+    const editPage = {
+      id: null, key: req.params.key, title: override.title || spec[1], slug: override.slug || spec[2].split('/').filter(Boolean).pop() || 'beranda',
+      href: spec[2], nav_visible: override.nav_visible || 'yes', status: override.status || 'published', content: override.content || '', odoo_state: override.odoo_state || '', builtIn: true
+    };
+    res.render('page-builder', { editPage, csrfToken: res.locals.csrfToken });
+  } catch (error) { next(error); }
+});
+app.get('/admin/pengaturan/manajemen-halaman/editor/:id', requireAdmin, async (req, res, next) => {
+  try {
+    const editPage = (await getItems('halaman')).find(page => String(page.id) === String(req.params.id));
+    if (!editPage) return res.status(404).send('Halaman tidak ditemukan.');
+    res.render('page-builder', { editPage: { ...editPage, builtIn: false }, csrfToken: res.locals.csrfToken });
+  } catch (error) { next(error); }
+});
+app.get('/admin/pengaturan/manajemen-halaman/bawaan/:key/edit', requireAdmin, async (req, res, next) => {
+  try {
+    const spec = builtInPageSpecs.find(([key]) => key === req.params.key);
+    if (!spec) return res.status(404).send('Halaman bawaan tidak ditemukan.');
+    const overrides = await getBuiltInPageOverrides();
+    const override = overrides[req.params.key] || {};
+    const editPage = {
+      id: null, key: req.params.key, title: override.title || spec[1], slug: override.slug || spec[2].split('/').filter(Boolean).pop() || 'beranda',
+      href: spec[2], editHref: `/admin/pengaturan/manajemen-halaman/editor/bawaan/${req.params.key}`,
+      nav_visible: override.nav_visible || 'yes', status: override.status || 'published', content: override.content || '', odoo_state: override.odoo_state || '', builtIn: true
+    };
+    const customPages = (await getItems('halaman')).map(page => ({ ...page, href: page.nav_url || `/halaman/${page.slug}`, editHref: `/admin/pengaturan/manajemen-halaman/editor/${page.id}`, builtIn: false }));
+    const overrideEntries = await getBuiltInPageOverrides();
+    const builtInPages = builtInPageSpecs.map(([key, title, href]) => ({
+      id: null, key, title: overrideEntries[key]?.title || title, slug: overrideEntries[key]?.slug || href.split('/').filter(Boolean).pop() || 'beranda',
+      href: overrideEntries[key]?.slug && href.startsWith('/halaman/') ? `/halaman/${overrideEntries[key].slug}` : href,
+      editHref: `/admin/pengaturan/manajemen-halaman/editor/bawaan/${key}`, nav_group: 'Halaman bawaan',
+      status: overrideEntries[key]?.status || 'published', builtIn: true
+    })).filter(page => page.status !== 'deleted');
+    res.redirect(`/admin/pengaturan/manajemen-halaman/editor/bawaan/${req.params.key}`);
+  } catch (error) { next(error); }
+});
+app.post('/admin/pengaturan/manajemen-halaman/bawaan/:key', requireAdmin, verifyCsrf, async (req, res, next) => {
+  try {
+    const spec = builtInPageSpecs.find(([key]) => key === req.params.key);
+    if (!spec) return res.status(404).send('Halaman bawaan tidak ditemukan.');
+    const overrides = await getBuiltInPageOverrides();
+    const slug = slugify(String(req.body.slug || spec[1])) || slugify(spec[1]);
+    overrides[req.params.key] = {
+      title: String(req.body.title || spec[1]).trim().slice(0, 255) || spec[1], slug,
+      nav_visible: req.body.nav_visible === 'yes' ? 'yes' : 'no',
+      status: req.body.status === 'draft' ? 'draft' : 'published', content: sanitizePageBuilderContent(req.body.content), odoo_state: String(req.body.odoo_state || '')
+    };
+    await saveSiteSetting('built_in_page_overrides', JSON.stringify(overrides));
+    flash(req, 'Halaman bawaan berhasil diperbarui.');
+    res.redirect('/admin/pengaturan/manajemen-halaman');
+  } catch (error) { next(error); }
+});
+app.post('/admin/pengaturan/manajemen-halaman/bawaan/:key/delete', requireAdmin, verifyCsrf, async (req, res, next) => {
+  try {
+    const spec = builtInPageSpecs.find(([key]) => key === req.params.key);
+    if (!spec) return res.status(404).send('Halaman bawaan tidak ditemukan.');
+    const overrides = await getBuiltInPageOverrides();
+    overrides[req.params.key] = { ...(overrides[req.params.key] || {}), status: 'deleted' };
+    await saveSiteSetting('built_in_page_overrides', JSON.stringify(overrides));
+    flash(req, 'Halaman bawaan berhasil dihapus.');
+    res.redirect('/admin/pengaturan/manajemen-halaman');
+  } catch (error) { next(error); }
+});
+
+app.get('/admin/pengaturan/manajemen-halaman/:id/edit', requireAdmin, async (req, res, next) => {
+  try {
+    const customPages = await getItems('halaman');
+    const editPage = customPages.find(page => String(page.id) === String(req.params.id));
+    if (!editPage) return res.status(404).send('Halaman tidak ditemukan.');
+    const pages = customPages.map(page => ({ ...page, href: page.nav_url || `/halaman/${page.slug}`, editHref: `/admin/pengaturan/manajemen-halaman/editor/${page.id}`, builtIn: false }));
+    res.redirect(`/admin/pengaturan/manajemen-halaman/editor/${req.params.id}`);
+  } catch (error) { next(error); }
+});
+app.post('/admin/pengaturan/manajemen-halaman', requireAdmin, verifyCsrf, async (req, res, next) => {
+  try {
+    const title = String(req.body.title || '').trim().slice(0, 255);
+    const content = sanitizePageBuilderContent(req.body.content).trim();
+    if (!title || !content) return res.status(422).send('Judul dan konten halaman wajib diisi.');
+    let slug = slugify(String(req.body.slug || title));
+    let suffix = 2;
+    while (await db('content_items').where({ kind: 'halaman', slug }).whereNull('deleted_at').first()) slug = `${slugify(String(req.body.slug || title))}-${suffix++}`;
+    const payload = {
+      title, slug, nav_label: String(req.body.nav_label || '').trim().slice(0, 100),
+      nav_group: String(req.body.nav_group || '').trim().slice(0, 100), nav_url: String(req.body.nav_url || '').trim().slice(0, 300),
+      content, odoo_state: String(req.body.odoo_state || ''), nav_visible: req.body.nav_visible === 'yes' ? 'yes' : 'no',
+      sort_order: Number.parseInt(req.body.sort_order || '0', 10) || 0, status: req.body.status === 'draft' ? 'draft' : 'published'
+    };
+    await db('content_items').insert({ kind: 'halaman', title, slug, payload: JSON.stringify(payload), status: payload.status, sort_order: payload.sort_order, updated_at: db.fn.now() });
+    flash(req, 'Halaman berhasil ditambahkan.'); res.redirect('/admin/pengaturan/manajemen-halaman');
+  } catch (error) { next(error); }
+});
+app.post('/admin/pengaturan/manajemen-halaman/:id', requireAdmin, verifyCsrf, async (req, res, next) => {
+  try {
+    const row = await db('content_items').where({ id: req.params.id, kind: 'halaman' }).whereNull('deleted_at').first();
+    if (!row) return res.status(404).send('Halaman tidak ditemukan.');
+    const title = String(req.body.title || '').trim().slice(0, 255);
+    const content = sanitizePageBuilderContent(req.body.content).trim();
+    if (!title || !content) return res.status(422).send('Judul dan konten halaman wajib diisi.');
+    const baseSlug = slugify(String(req.body.slug || title));
+    let slug = baseSlug;
+    let suffix = 2;
+    while (await db('content_items').where({ kind: 'halaman', slug }).whereNot({ id: row.id }).whereNull('deleted_at').first()) slug = `${baseSlug}-${suffix++}`;
+    const payload = {
+      title, slug, nav_label: String(req.body.nav_label || '').trim().slice(0, 100),
+      nav_group: String(req.body.nav_group || '').trim().slice(0, 100), nav_url: String(req.body.nav_url || '').trim().slice(0, 300),
+      content, odoo_state: String(req.body.odoo_state || ''), nav_visible: req.body.nav_visible === 'yes' ? 'yes' : 'no',
+      sort_order: Number.parseInt(req.body.sort_order || '0', 10) || 0, status: req.body.status === 'draft' ? 'draft' : 'published'
+    };
+    await db('content_items').where({ id: row.id }).update({ title, slug, payload: JSON.stringify(payload), status: payload.status, sort_order: payload.sort_order, updated_at: db.fn.now() });
+    flash(req, 'Halaman berhasil diperbarui.'); res.redirect('/admin/pengaturan/manajemen-halaman');
+  } catch (error) { next(error); }
+});
+app.post('/admin/pengaturan/manajemen-halaman/:id/delete', requireAdmin, verifyCsrf, async (req, res, next) => {
+  try {
+    const deleted = await db('content_items').where({ id: req.params.id, kind: 'halaman' }).whereNull('deleted_at').update({ deleted_at: db.fn.now(), updated_at: db.fn.now() });
+    flash(req, deleted ? 'Halaman dipindahkan ke Sampah.' : 'Halaman tidak ditemukan.');
+    res.redirect('/admin/pengaturan/manajemen-halaman');
   } catch (error) { next(error); }
 });
 
@@ -1533,6 +2908,116 @@ function apbYearOptions(year = new Date().getFullYear()) {
   if (!years.includes(String(year))) years.push(String(year));
   return years.sort((first, second) => Number(second) - Number(first));
 }
+async function getBumdesUnits() {
+  const row = await db('app_settings').where({ setting_key: 'bumdes_units' }).first();
+  try {
+    const units = JSON.parse(row?.setting_value || '[]');
+    if (row && Array.isArray(units)) return units;
+  } catch {}
+  return [
+    { id: 'UNIT-059', name: 'BUMDes Usaha Banjar-Banjaran', category: 'Perdagangan', founded: '2026-10-08', phone: '123456787887656', email: '', address: 'jalan tanjung sari', status: 'Aktif', description: '' },
+    { id: 'UNIT-054', name: 'Test123', category: 'Pertanian', founded: '2026-10-08', phone: '', email: '', address: '', status: 'Aktif', description: '' },
+    { id: 'UNIT-052', name: 'Suka Jaya', category: 'Jasa', founded: '', phone: '', email: '', address: '', status: 'Aktif', description: '' },
+    { id: 'UNIT-046', name: 'Toko Sembako', category: 'Perdagangan', founded: '', phone: '', email: '', address: '', status: 'Aktif', description: '' },
+    { id: 'UNIT-040', name: 'Unit Usaha Mekar Abadi', category: 'Pertanian', founded: '', phone: '', email: '', address: '', status: 'Aktif', description: '' },
+    { id: 'UNIT-039', name: 'Pekerbunan', category: 'Perkebunan', founded: '', phone: '', email: '', address: '', status: 'Aktif', description: '' },
+    { id: 'UNIT-038', name: 'Peternakan', category: 'Peternakan', founded: '', phone: '', email: '', address: '', status: 'Aktif', description: '' }
+  ];
+}
+async function saveBumdesUnits(units) { await saveSiteSetting('bumdes_units', JSON.stringify(units)); }
+async function getBumdesFinance() {
+  const row = await db('app_settings').where({ setting_key: 'bumdes_finance' }).first();
+  try { const finance = JSON.parse(row?.setting_value || '{}'); if (finance && typeof finance === 'object') return { openingBalance: Number(finance.openingBalance || 0), reportMonth: finance.reportMonth || '', transactions: Array.isArray(finance.transactions) ? finance.transactions : [] }; } catch {}
+  return { openingBalance: 0, reportMonth: '', transactions: [] };
+}
+async function saveBumdesFinance(finance) { await saveSiteSetting('bumdes_finance', JSON.stringify(finance)); }
+
+app.get('/admin/bumdes', requireAdmin, (_req, res) => res.redirect('/admin/bumdes/unit-usaha'));
+app.get('/admin/bumdes/unit-usaha', requireAdmin, async (req, res, next) => {
+  try {
+    const units = await getBumdesUnits();
+    res.render('admin', { page: 'bumdes-units', pageTitle: 'Unit Usaha BUMDes', resourceType: 'bumdes', units, editUnit: null, csrfToken: res.locals.csrfToken });
+  } catch (error) { next(error); }
+});
+app.get('/admin/bumdes/unit-usaha/:id/detail', requireAdmin, async (req, res, next) => {
+  try {
+    const units = await getBumdesUnits();
+    const unit = units.find(entry => String(entry.id) === String(req.params.id));
+    if (!unit) return res.status(404).send('Unit usaha tidak ditemukan.');
+    res.render('admin', { page: 'bumdes-unit-detail', pageTitle: 'Detail Unit Usaha', resourceType: 'bumdes', unit, csrfToken: res.locals.csrfToken });
+  } catch (error) { next(error); }
+});
+app.post('/admin/bumdes/unit-usaha', requireAdmin, verifyCsrf, async (req, res, next) => {
+  try {
+    const units = await getBumdesUnits();
+    const numericIds = units.map(unit => Number(String(unit.id).replace(/\D/g, ''))).filter(Number.isFinite);
+    const nextNumber = String(Math.max(37, ...numericIds) + 1).padStart(3, '0');
+    const unit = {
+      id: `UNIT-${nextNumber}`, name: String(req.body.name || '').trim().slice(0, 255),
+      category: String(req.body.category || 'Perdagangan').trim().slice(0, 100), founded: String(req.body.founded || '').trim(),
+      phone: String(req.body.phone || '').trim().slice(0, 30), email: String(req.body.email || '').trim().slice(0, 120),
+      address: String(req.body.address || '').trim().slice(0, 255), status: req.body.status === 'Tidak Aktif' ? 'Tidak Aktif' : 'Aktif',
+      description: String(req.body.description || '').trim()
+    };
+    if (!unit.name) return res.status(422).send('Nama unit usaha wajib diisi.');
+    units.unshift(unit); await saveBumdesUnits(units); flash(req, 'Unit usaha berhasil ditambahkan.');
+    res.redirect('/admin/bumdes/unit-usaha');
+  } catch (error) { next(error); }
+});
+app.post('/admin/bumdes/unit-usaha/:id', requireAdmin, verifyCsrf, async (req, res, next) => {
+  try {
+    const units = await getBumdesUnits();
+    const index = units.findIndex(unit => String(unit.id) === String(req.params.id));
+    if (index < 0) return res.status(404).send('Unit usaha tidak ditemukan.');
+    units[index] = {
+      ...units[index], name: String(req.body.name || units[index].name).trim().slice(0, 255),
+      category: String(req.body.category || units[index].category).trim().slice(0, 100), founded: String(req.body.founded || '').trim(),
+      phone: String(req.body.phone || '').trim().slice(0, 30), email: String(req.body.email || '').trim().slice(0, 120),
+      address: String(req.body.address || '').trim().slice(0, 255), status: req.body.status === 'Tidak Aktif' ? 'Tidak Aktif' : 'Aktif',
+      description: String(req.body.description || '').trim()
+    };
+    await saveBumdesUnits(units); flash(req, 'Unit usaha berhasil diperbarui.');
+    res.redirect(`/admin/bumdes/unit-usaha/${encodeURIComponent(units[index].id)}/detail`);
+  } catch (error) { next(error); }
+});
+app.post('/admin/bumdes/unit-usaha/bulk-delete', requireAdmin, verifyCsrf, async (req, res, next) => {
+  try {
+    const units = await getBumdesUnits();
+    const ids = Array.isArray(req.body.ids) ? req.body.ids : (req.body.ids ? [req.body.ids] : []);
+    const selected = new Set(ids.map(String));
+    if (!selected.size) return res.status(400).send('Pilih minimal satu unit usaha.');
+    await saveBumdesUnits(units.filter(unit => !selected.has(String(unit.id))));
+    flash(req, 'Unit usaha terpilih berhasil dihapus.'); res.redirect('/admin/bumdes/unit-usaha');
+  } catch (error) { next(error); }
+});
+app.post('/admin/bumdes/unit-usaha/:id/delete', requireAdmin, verifyCsrf, async (req, res, next) => {
+  try {
+    const units = await getBumdesUnits();
+    const filtered = units.filter(unit => String(unit.id) !== String(req.params.id));
+    if (filtered.length === units.length) return res.status(404).send('Unit usaha tidak ditemukan.');
+    await saveBumdesUnits(filtered); flash(req, 'Unit usaha berhasil dihapus.');
+    res.redirect('/admin/bumdes/unit-usaha');
+  } catch (error) { next(error); }
+});
+app.get('/admin/bumdes/keuangan', requireAdmin, async (req, res, next) => {
+  try {
+    const finance = await getBumdesFinance();
+    res.render('admin', { page: 'bumdes-finance', pageTitle: 'Keuangan Unit Usaha', resourceType: 'bumdes', finance, csrfToken: res.locals.csrfToken });
+  } catch (error) { next(error); }
+});
+app.post('/admin/bumdes/keuangan', requireAdmin, verifyCsrf, async (req, res, next) => {
+  try {
+    const dates = Array.isArray(req.body.transaction_date) ? req.body.transaction_date : (req.body.transaction_date ? [req.body.transaction_date] : []);
+    const descriptions = Array.isArray(req.body.transaction_description) ? req.body.transaction_description : (req.body.transaction_description ? [req.body.transaction_description] : []);
+    const types = Array.isArray(req.body.transaction_type) ? req.body.transaction_type : (req.body.transaction_type ? [req.body.transaction_type] : []);
+    const categories = Array.isArray(req.body.transaction_category) ? req.body.transaction_category : (req.body.transaction_category ? [req.body.transaction_category] : []);
+    const amounts = Array.isArray(req.body.transaction_amount) ? req.body.transaction_amount : (req.body.transaction_amount ? [req.body.transaction_amount] : []);
+    const transactions = descriptions.map((description, index) => ({ date: String(dates[index] || ''), description: String(description || '').trim(), type: types[index] === 'Pengeluaran' ? 'Pengeluaran' : 'Pemasukan', category: String(categories[index] || ''), amount: Math.max(0, Number(String(amounts[index] || 0).replace(/[^0-9.-]/g, '')) || 0) })).filter(item => item.description || item.amount);
+    await saveBumdesFinance({ openingBalance: Math.max(0, Number(req.body.opening_balance || 0) || 0), reportMonth: String(req.body.report_month || ''), transactions });
+    flash(req, 'Data keuangan BUMDes berhasil diperbarui.'); res.redirect('/admin/bumdes/keuangan');
+  } catch (error) { next(error); }
+});
+
 app.get('/admin/apb', requireAdmin, async (req, res, next) => {
   try {
     const items = await getItems('apb');
@@ -1632,6 +3117,37 @@ app.get('/admin', requireAdmin, async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+app.get('/admin/laporan', requireAdmin, async (req, res, next) => {
+  try {
+    const from = String(req.query.from || '').trim();
+    const to = String(req.query.to || '').trim();
+    const year = String(req.query.year || new Date().getFullYear()).replace(/\D/g, '').slice(0, 4);
+    const [populationRows, agendaRows, letterRows, taxRows, aidRows, aidDisbursementRows, visitRows] = await Promise.all([
+      db('penduduk').select('dusun', 'rt', 'jenis_kelamin', 'pendidikan', 'status_perkawinan').where({ status_kependudukan: 'aktif', status_hidup: 'hidup' }).whereNull('deleted_at').orderBy('dusun').orderBy('rt').limit(5000),
+      db('agenda_surat').whereNull('deleted_at').modify(query => { if (/^\d{4}-\d{2}-\d{2}$/.test(from)) query.where('tanggal_surat', '>=', from); if (/^\d{4}-\d{2}-\d{2}$/.test(to)) query.where('tanggal_surat', '<=', to); }).orderBy('tanggal_surat', 'desc').limit(5000),
+      db('surat_layanan').whereNull('deleted_at').modify(query => { if (/^\d{4}-\d{2}-\d{2}$/.test(from)) query.where('diajukan_pada', '>=', `${from} 00:00:00`); if (/^\d{4}-\d{2}-\d{2}$/.test(to)) query.where('diajukan_pada', '<=', `${to} 23:59:59`); }).orderBy('diajukan_pada', 'desc').limit(5000),
+      db('pbb_sppt').whereNull('deleted_at').modify(query => { if (/^\d{4}$/.test(year)) query.where('tahun_pajak', Number(year)); }).orderBy('dusun').orderBy('rt').limit(5000),
+      db('bansos_penerima').whereNull('deleted_at').orderBy('nama_program').orderBy('nama_penerima').limit(5000),
+      db('bansos_penyaluran as d').leftJoin('bansos_penerima as b', 'd.penerima_id', 'b.id').select('d.*', 'b.nama_program', 'b.nama_penerima', 'b.tahun').whereNull('d.deleted_at').modify(query => { if (/^\d{4}-\d{2}-\d{2}$/.test(from)) query.where('d.tanggal_salur', '>=', from); if (/^\d{4}-\d{2}-\d{2}$/.test(to)) query.where('d.tanggal_salur', '<=', to); }).orderBy('d.tanggal_salur', 'desc').limit(5000),
+      db('buku_tamu').whereNull('deleted_at').modify(query => { if (/^\d{4}-\d{2}-\d{2}$/.test(from)) query.where('waktu_masuk', '>=', `${from} 00:00:00`); if (/^\d{4}-\d{2}-\d{2}$/.test(to)) query.where('waktu_masuk', '<=', `${to} 23:59:59`); }).orderBy('waktu_masuk', 'desc').limit(5000)
+    ]);
+    res.render('admin-reports', { pageTitle: 'Pusat Laporan', populationRows, agendaRows, letterRows, taxRows, aidRows, aidDisbursementRows, visitRows, from, to, year, csrfToken: res.locals.csrfToken });
+  } catch (error) { next(error); }
+});
+app.get('/admin/audit-log', requireAdmin, async (req, res, next) => {
+  try {
+    const page = Math.max(1, Number(req.query.page || 1));
+    const limit = 50;
+    const offset = (page - 1) * limit;
+    const [logs, countRow] = await Promise.all([
+      db('activity_logs').orderBy('created_at', 'desc').orderBy('id', 'desc').limit(limit).offset(offset),
+      db('activity_logs').count({ total: '*' }).first()
+    ]);
+    const total = Number(countRow?.total || 0);
+    res.render('admin-audit', { pageTitle: 'Audit Log Aktivitas', logs, page, totalPages: Math.max(1, Math.ceil(total / limit)), csrfToken: res.locals.csrfToken });
+  } catch (error) { next(error); }
+});
+
 app.get('/admin/sampah', requireAdmin, async (req, res, next) => {
   try {
     const [contents, complaints, comments, categories] = await Promise.all([
@@ -1694,6 +3210,16 @@ app.get('/admin/pengaduan', requireAdmin, async (req, res, next) => {
     res.render('admin', { page: 'complaints', pageTitle: 'Pengaduan Warga', complaints, resources });
   } catch (error) { next(error); }
 });
+app.get('/admin/api/complaints', requireAdmin, async (req, res, next) => {
+  try {
+    const complaints = await db('complaints').whereNull('deleted_at').orderBy('created_at', 'desc');
+    res.json({ complaints: complaints.map(row => ({
+      id: Number(row.id), reference: row.reference, name: row.name, phone: row.phone,
+      category: row.subject, message: row.message, attachment: row.attachment || '',
+      status: row.status, reply: row.reply || '', created_at: row.created_at || ''
+    })) });
+  } catch (error) { next(error); }
+});
 app.post('/admin/pengaduan/bulk-delete', requireAdmin, verifyCsrf, async (req, res, next) => {
   try {
     const ids = Array.isArray(req.body.ids) ? req.body.ids : (req.body.ids ? [req.body.ids] : []);
@@ -1701,6 +3227,13 @@ app.post('/admin/pengaduan/bulk-delete', requireAdmin, verifyCsrf, async (req, r
     if (!numericIds.length) return res.status(400).send('Pilih minimal satu pengaduan.');
     const deleted = await db('complaints').whereIn('id', numericIds).whereNull('deleted_at').update({ deleted_at: db.fn.now(), updated_at: db.fn.now() });
     flash(req, `${deleted} pengaduan dipindahkan ke Sampah.`);
+    res.redirect('/admin/pengaduan');
+  } catch (error) { next(error); }
+});
+app.post('/admin/pengaduan/:id/delete', requireAdmin, verifyCsrf, async (req, res, next) => {
+  try {
+    const deleted = await db('complaints').where({ id: req.params.id }).whereNull('deleted_at').update({ deleted_at: db.fn.now(), updated_at: db.fn.now() });
+    flash(req, deleted ? 'Pengaduan dipindahkan ke Sampah.' : 'Pengaduan tidak ditemukan.');
     res.redirect('/admin/pengaduan');
   } catch (error) { next(error); }
 });
@@ -2063,7 +3596,12 @@ async function getUmkmCategories() {
   return db('umkm_categories').whereNull('deleted_at').orderBy('name', 'asc');
 }
 async function getResourceCategories(resourceType) {
-  return db('resource_categories').where({ resource_type: resourceType }).whereNull('deleted_at').orderBy('name', 'asc');
+  const [resourceCategories, newsCategories] = await Promise.all([
+    db('resource_categories').where({ resource_type: resourceType }).whereNull('deleted_at').orderBy('name', 'asc'),
+    db('news_categories').whereNull('deleted_at').select('name')
+  ]);
+  const newsCategoryNames = new Set(newsCategories.map(category => category.name.trim().toLocaleLowerCase('id')));
+  return resourceCategories.filter(category => !newsCategoryNames.has(category.name.trim().toLocaleLowerCase('id')));
 }
 async function getHomepageWidgets() {
   const rows = await db('homepage_widgets').orderBy('sort_order', 'asc').orderBy('id', 'asc');
@@ -2390,6 +3928,7 @@ app.post('/admin/:type', requireAdmin, resourceOr404, upload.fields([{ name: 'im
     if (req.params.type === 'pembangunan') payload.slug = await uniqueSlug('pembangunan', payload.title);
     await db('content_items').insert({ kind: req.params.type, slug: payload.slug || null, title: req.resource.singleton ? req.resource.label : mainTitle(payload), payload: JSON.stringify(payload),
       status: payload.status || 'published', sort_order: sortValue(payload), updated_at: db.fn.now() });
+    await recordActivity(req, 'CMS', 'tambah', `Menambahkan ${req.resource.singular} ${mainTitle(payload)}`);
     flash(req, `${req.resource.singular} berhasil ditambahkan.`); res.redirect(`/admin/${req.params.type}`);
   } catch (error) { next(error); }
 });
@@ -2407,7 +3946,9 @@ app.post('/admin/:type/:id', requireAdmin, resourceOr404, upload.fields([{ name:
     const row = await db('content_items').where({ id: req.params.id, kind: req.params.type }).whereNull('deleted_at').first();
     if (!row) return res.status(404).send('Konten tidak ditemukan.');
     await compressUploadedImages(req.files);
-    const payload = collectPayload(req, req.resource.fields, safeData(row), req.params.type);
+    const oldPayload = safeData(row);
+    const payload = collectPayload(req, req.resource.fields, oldPayload, req.params.type);
+    if (req.params.type === 'galeri' && oldPayload.category) payload.category = oldPayload.category;
     if (['berita', 'umkm', 'potensi', 'wisata', 'listing', 'pembangunan'].includes(req.params.type)) {
       const requestedStatus = req.body.submit_status || (Array.isArray(req.body.status) ? req.body.status[req.body.status.length - 1] : (req.body.status || ''));
       if (['published', 'draft'].includes(requestedStatus)) payload.status = requestedStatus;
@@ -2423,6 +3964,7 @@ app.post('/admin/:type/:id', requireAdmin, resourceOr404, upload.fields([{ name:
     if (req.params.type === 'wisata') payload.slug = await uniqueSlug('wisata', payload.title, row.id);
     if (req.params.type === 'pembangunan') payload.slug = await uniqueSlug('pembangunan', payload.title, row.id);
     await db('content_items').where({ id: row.id }).update({ slug: payload.slug || null, title: req.resource.singleton ? req.resource.label : mainTitle(payload), payload: JSON.stringify(payload), status: payload.status || 'published', sort_order: sortValue(payload), updated_at: db.fn.now() });
+    await recordActivity(req, 'CMS', 'ubah', `Memperbarui ${req.resource.singular} ${mainTitle(payload)}`);
     flash(req, `${req.resource.singular} berhasil diperbarui.`); res.redirect(`/admin/${req.params.type}`);
   } catch (error) { next(error); }
 });
@@ -2437,15 +3979,20 @@ app.post('/admin/:type/:id/delete', requireAdmin, resourceOr404, verifyCsrf, asy
       if (commentIds.length) await deleteNewsCommentThreads(commentIds.map(Number));
     }
     const deleted = await db('content_items').where({ id: req.params.id, kind: req.params.type }).whereNull('deleted_at').update({ deleted_at: db.fn.now(), updated_at: db.fn.now() });
+    await recordActivity(req, 'CMS', 'hapus', `Mengarsipkan ${req.resource.singular} ID ${req.params.id}`);
     flash(req, deleted ? `${req.resource.singular} dipindahkan ke Sampah.` : 'Konten tidak ditemukan.'); res.redirect(`/admin/${req.params.type}`);
   } catch (error) { next(error); }
 });
 
-app.use((error, _req, res, _next) => {
+app.use((req, res) => {
+  res.status(404).render('public', publicPageLocals(res, 'not-found', { page: 'not-found', pageTitle: 'Halaman tidak ditemukan', navPages: [], profile: null, errorMessage: 'Halaman yang Anda cari tidak tersedia.' }));
+});
+
+app.use((error, req, res, _next) => {
   console.error(error);
   const tooLarge = error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE';
-  const message = tooLarge ? 'Ukuran gambar maksimal 2 MB.' : (error.message || 'Terjadi kesalahan pada server.');
-  res.status(tooLarge ? 413 : (error.status || 500)).render('public', { page: 'error', pageTitle: 'Terjadi kesalahan', errorMessage: message, navPages: [], profile: null });
+  const message = tooLarge ? 'Ukuran file melebihi batas unggah.' : (error.status && error.status < 500 ? error.message : 'Terjadi kesalahan pada server. Silakan coba kembali.');
+  res.status(tooLarge ? 413 : (error.status || 500)).render('public', publicPageLocals(res, 'error', { page: 'error', pageTitle: 'Terjadi kesalahan', errorMessage: message, navPages: [], profile: null }));
 });
 
 const port = Number(process.env.PORT || 3000);

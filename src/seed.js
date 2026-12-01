@@ -11,8 +11,8 @@ const demoContent = [
   ['berita', 'Warga Panyingkiran Gotong Royong Perbaiki Jalan Tani', 'Berita Desa', 'published', 0, { slug: 'gotong-royong-jalan-tani', category: 'Pembangunan', excerpt: 'Pemerintah desa bersama warga melaksanakan kerja bakti untuk memperbaiki akses jalan tani.', content: 'Pemerintah Desa Panyingkiran bersama masyarakat melaksanakan kegiatan gotong royong untuk memperbaiki akses jalan tani. Kegiatan ini menjadi bagian dari upaya menjaga kelancaran aktivitas pertanian dan mempererat kebersamaan warga.\n\nKepala desa mengapresiasi partisipasi masyarakat dan mengajak warga merawat fasilitas yang telah dibangun.', author: 'PPID Desa Panyingkiran', published_at: '2026-10-12', image: '/theme/images/blog/blog-1-1.jpg' }],
   ['berita', 'Peringatan Hari Jadi Daerah Berlangsung Khidmat', 'Berita Desa', 'published', 1, { slug: 'hari-jadi-daerah', category: 'Pemerintahan', excerpt: 'Masyarakat dan pemerintah desa mengikuti rangkaian peringatan hari jadi daerah.', content: 'Pemerintah dan masyarakat Desa Panyingkiran turut mengikuti peringatan hari jadi daerah. Momentum ini menjadi pengingat untuk terus merawat sejarah dan membangun bersama.', author: 'PPID Desa Panyingkiran', published_at: '2026-04-20', image: '/theme/images/blog/blog-1-2.jpg' }],
   ['berita', 'Musyawarah Desa Bahas Prioritas Pembangunan Tahun Depan', 'Berita Desa', 'published', 2, { slug: 'musyawarah-prioritas-pembangunan', category: 'Musyawarah', excerpt: 'Musyawarah desa menghimpun aspirasi warga untuk menyusun prioritas pembangunan.', content: 'Perwakilan masyarakat, lembaga desa, dan pemerintah Desa Panyingkiran mengikuti musyawarah untuk menyepakati usulan prioritas pembangunan. Hasil pembahasan menjadi bahan penyusunan rencana kerja pemerintah desa.', author: 'PPID Desa Panyingkiran', published_at: '2026-03-08', image: '/theme/images/blog/blog-1-3.jpg' }],
-  ['halaman', 'Informasi Publik', 'ppid', 'published', 0, { slug: 'ppid', nav_visible: 'yes', sort_order: '1', content: 'Pejabat Pengelola Informasi dan Dokumentasi Desa Panyingkiran melayani permohonan informasi publik sesuai ketentuan yang berlaku.\n\nInformasi berkala, serta-merta, dan setiap saat dapat diminta melalui kantor desa.' }],
-  ['halaman', 'Produk Hukum', 'produk-hukum', 'published', 1, { slug: 'produk-hukum', nav_visible: 'yes', sort_order: '1', content: 'Produk hukum Desa Panyingkiran memuat peraturan desa, keputusan desa, dan dokumen perundang-undangan yang diterbitkan oleh Pemerintah Desa.' },],
+  ['halaman', 'Informasi Publik', 'ppid', 'published', 0, { slug: 'ppid', nav_visible: 'yes', sort_order: '1', content: '' }],
+  ['halaman', 'Produk Hukum', 'produk-hukum', 'published', 1, { slug: 'produk-hukum', nav_visible: 'yes', sort_order: '1', content: '' }],
   ['potensi', 'Pertanian dan Perkebunan', 'Pertanian', 'published', 0, { category: 'Pertanian', excerpt: 'Pertanian dan perkebunan menjadi bagian penting kehidupan dan penghidupan warga.', content: 'Lahan pertanian dan perkebunan lokal memiliki potensi untuk dikembangkan melalui penguatan hasil panen, pengolahan produk, dan pemasaran bersama.', image: '/theme/images/services/services-1-1.jpg' }],
   ['potensi', 'Kekuatan Gotong Royong Warga', 'Sumber daya manusia', 'published', 1, { category: 'Sumber Daya Manusia', excerpt: 'Kebersamaan warga adalah modal sosial penting bagi pembangunan desa.', content: 'Kelompok masyarakat dan tradisi gotong royong mendukung kegiatan sosial, ekonomi, serta pembangunan lingkungan.', image: '/theme/images/services/services-1-2.jpg' }],
   ['wisata', 'Wisata Alam Wai Tiddo', 'Alam', 'published', 0, { slug: 'wisata-alam-wai-tiddo', category: 'Wisata alam', content: 'Wisata alam Wai Tiddo menawarkan suasana sejuk di sekitar aliran air dan bentang alam yang asri. Contoh destinasi ini dapat dilengkapi informasi operasional dan akses oleh pengelola desa.', location: 'Desa Panyingkiran', coordinates: '', facilities: 'Area bersantai\nAkses jalan desa', gallery: '', image: '/theme/images/event/event-1-1.jpg' }],
@@ -154,6 +154,16 @@ async function migrateProfileData(db) {
   await db('content_items').where({ id: row.id }).update({ payload: JSON.stringify(nextPayload) });
 }
 
+async function migrateRegulationPageCopy(db) {
+  for (const slug of ['ppid', 'produk-hukum']) {
+    const row = await db('content_items').where({ kind: 'halaman', slug }).whereNull('deleted_at').first();
+    if (!row) continue;
+    let payload = {};
+    try { payload = JSON.parse(row.payload || '{}'); } catch (_error) { payload = {}; }
+    await db('content_items').where({ id: row.id }).update({ payload: JSON.stringify({ ...payload, content: '' }), updated_at: db.fn.now() });
+  }
+}
+
 async function seed(db) {
   const row = await db('content_items').first();
   if (!row) {
@@ -161,6 +171,7 @@ async function seed(db) {
       await db('content_items').insert({ kind, title, slug: payload.slug || null, status, sort_order, payload: JSON.stringify(payload) });
     }
   }
+  await migrateRegulationPageCopy(db);
   if (!await db('content_items').where({ kind: 'infografis' }).first()) {
     for (const [title, slug, category, year, sort_order, payload] of infographicContent) {
       await db('content_items').insert({ kind: 'infografis', title, slug, status: 'published', sort_order, payload: JSON.stringify({ ...payload, slug, category, year: String(year), status: 'published', sort_order: String(sort_order) }) });
@@ -168,4 +179,4 @@ async function seed(db) {
   }
 }
 
-module.exports = { seed, migrateVillageName, migrateProfileData };
+module.exports = { seed, migrateVillageName, migrateProfileData, migrateRegulationPageCopy };

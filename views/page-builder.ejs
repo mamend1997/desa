@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= editPage.title %> | Editor Halaman</title>
+  <link rel="stylesheet" href="/theme/css/fontawesome-all.min.css">
+  <link rel="stylesheet" href="/css/page-builder.css">
+  <link rel="stylesheet" href="/css/page-builder-enhancements.css">
+  <script src="/js/page-builder.js" defer></script>
+</head>
+<body class="pb-page">
+  <% const action = editPage.builtIn ? `/admin/pengaturan/manajemen-halaman/bawaan/${editPage.key}` : `/admin/pengaturan/manajemen-halaman/${editPage.id}`; %>
+  <form class="pb-root" id="page-builder-form" method="post" action="<%= action %>">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <input type="hidden" name="content" id="page-builder-content">
+    <input type="hidden" name="odoo_state" id="page-builder-state" value='<%= editPage.odoo_state ? editPage.odoo_state.replace(/'/g, "&#39;") : '' %>'>
+
+    <header class="pb-topbar">
+      <div class="pb-page-meta">
+        <button type="button" id="pb-back" class="pb-icon-button" title="Kembali"><i class="fas fa-arrow-left"></i></button>
+        <div><strong>Editor Halaman</strong><span><%= editPage.title %></span></div>
+      </div>
+      <div class="pb-actions">
+        <button type="button" id="pb-undo" class="pb-icon-button" title="Undo"><i class="fas fa-arrow-left"></i></button>
+        <button type="button" id="pb-redo" class="pb-icon-button" title="Redo"><i class="fas fa-arrow-right"></i></button>
+        <button type="button" data-pb-device="desktop" class="pb-icon-button is-active" title="Desktop"><i class="fas fa-desktop"></i></button>
+        <button type="button" data-pb-device="mobile" class="pb-icon-button" title="Mobile"><i class="fas fa-mobile-alt"></i></button>
+        <button type="button" id="pb-ai" class="pb-text-button" title="AI"><i class="fas fa-magic"></i><span>AI</span></button>
+        <button type="button" id="pb-discard" class="pb-text-button">Buang</button>
+        <button type="submit" class="pb-save"><i class="fas fa-save"></i><span>Simpan</span></button>
+      </div>
+    </header>
+
+    <div class="pb-properties">
+      <label>Judul Halaman *<input id="page-title-input" name="title" value="<%= editPage.title %>" maxlength="255" required></label>
+      <label>Slug URL<input name="slug" value="<%= editPage.slug || '' %>" maxlength="150"></label>
+      <label>Tampilan menu<select name="nav_visible"><option value="yes" <%= editPage.nav_visible === 'yes' ? 'selected' : '' %>>Tampilkan</option><option value="no" <%= editPage.nav_visible !== 'yes' ? 'selected' : '' %>>Sembunyikan</option></select></label>
+      <label>Status<select name="status"><option value="published" <%= editPage.status !== 'draft' ? 'selected' : '' %>>Terbit</option><option value="draft" <%= editPage.status === 'draft' ? 'selected' : '' %>>Draf</option></select></label>
+    </div>
+
+    <main class="pb-workspace">
+      <aside class="pb-control-panel">
+        <nav class="pb-tabs" aria-label="Panel builder">
+          <button type="button" data-pb-tab="blocks" class="is-active"><i class="fas fa-plus"></i><span>+ Blocks</span></button>
+          <button type="button" data-pb-tab="style"><i class="fas fa-sliders-h"></i><span>Gaya</span></button>
+          <button type="button" data-pb-tab="theme"><i class="fas fa-palette"></i><span>Tema</span></button>
+        </nav>
+
+        <section class="pb-panel is-active" data-pb-panel="blocks">
+          <label class="pb-search"><i class="fas fa-search"></i><input id="pb-block-search" type="search" placeholder="Cari blok"></label>
+          <h3>Blocks</h3>
+          <div class="pb-block-grid">
+            <button type="button" data-pb-block="intro"><i class="fas fa-info-circle"></i><span>Intro</span></button><button type="button" data-pb-block="columns"><i class="fas fa-columns"></i><span>Kolom</span></button><button type="button" data-pb-block="content"><i class="fas fa-align-left"></i><span>Konten</span></button><button type="button" data-pb-block="image"><i class="fas fa-image"></i><span>Gambar</span></button><button type="button" data-pb-block="people"><i class="fas fa-user-friends"></i><span>Orang</span></button><button type="button" data-pb-block="text"><i class="fas fa-font"></i><span>Teks</span></button><button type="button" data-pb-block="form"><i class="fas fa-envelope"></i><span>Kontak &amp; Formulir</span></button><button type="button" data-pb-block="social"><i class="fas fa-share-alt"></i><span>Sosial</span></button><button type="button" data-pb-block="commerce"><i class="fas fa-shopping-bag"></i><span>eCommerce</span></button><button type="button" data-pb-block="blog"><i class="fas fa-newspaper"></i><span>Blog</span></button><button type="button" data-pb-block="event"><i class="fas fa-calendar-alt"></i><span>Acara</span></button><button type="button" data-pb-block="appointment"><i class="fas fa-calendar-check"></i><span>Appointment</span></button>
+          </div>
+          <h3>Konten Inner</h3>
+          <div class="pb-inner-grid">
+            <button type="button" data-pb-block="text"><i class="fas fa-font"></i><span>Teks</span></button><button type="button" data-pb-block="button"><i class="fas fa-mouse-pointer"></i><span>Tombol</span></button><button type="button" data-pb-block="divider"><i class="fas fa-minus"></i><span>Pembatas</span></button><button type="button" data-pb-block="image"><i class="fas fa-image"></i><span>Gambar</span></button><button type="button" data-pb-block="video"><i class="fas fa-play-circle"></i><span>Video</span></button><button type="button" data-pb-block="icon"><i class="fas fa-star"></i><span>Ikon</span></button><button type="button" data-pb-block="accordion"><i class="fas fa-stream"></i><span>Accordion</span></button><button type="button" data-pb-block="alert"><i class="fas fa-exclamation-circle"></i><span>Peringatan</span></button><button type="button" data-pb-block="list"><i class="fas fa-list"></i><span>Daftar Ikon</span></button><button type="button" data-pb-block="rating"><i class="fas fa-star-half-alt"></i><span>Rating</span></button><button type="button" data-pb-block="card"><i class="fas fa-th-large"></i><span>Kartu</span></button><button type="button" data-pb-block="search"><i class="fas fa-search"></i><span>Pencarian</span></button><button type="button" data-pb-block="share"><i class="fas fa-share-square"></i><span>Bagikan</span></button><button type="button" data-pb-block="quote"><i class="fas fa-quote-right"></i><span>Blockquote</span></button><button type="button" data-pb-block="number"><i class="fas fa-sort-numeric-up"></i><span>Angka</span></button><button type="button" data-pb-block="form"><i class="fas fa-list-alt"></i><span>Formulir</span></button><button type="button" data-pb-block="countdown"><i class="fas fa-clock"></i><span>Hitung mundur</span></button><button type="button" data-pb-block="map"><i class="fas fa-map-marker-alt"></i><span>Peta</span></button>
+          </div>
+        </section>
+
+        <section class="pb-panel" data-pb-panel="style">
+          <h3>Gaya</h3>
+          <div id="pb-selected-properties" class="pb-selected-properties"><p>Pilih blok untuk mengatur propertinya.</p></div>
+          <h3>Tampilan blok</h3>
+          <label>Layout<select id="pb-layout"><option value="grid">Grid</option><option value="columns">Kolom</option></select></label>
+          <label>Padding vertikal<input id="pb-padding-y" type="range" min="0" max="120" value="32"></label>
+          <label>Padding horizontal<input id="pb-padding-x" type="range" min="0" max="120" value="32"></label>
+          <label>Latar belakang<input id="pb-background" type="color" value="#ffffff"></label>
+          <label>Tinggi<select id="pb-height"><option>Otomatis</option><option>75%</option><option>100%</option></select></label>
+          <label>Lebar konten<input id="pb-width" type="range" min="600" max="1400" value="960"></label>
+          <label class="pb-toggle"><span>Visibilitas</span><input id="pb-visible" type="checkbox" checked></label>
+        </section>
+
+        <section class="pb-panel" data-pb-panel="theme">
+          <h3>Tema</h3>
+          <label>Primer<input id="pb-theme-primary" type="color" value="#267f69"></label>
+          <label>Sekunder<input id="pb-theme-secondary" type="color" value="#ef5b2a"></label>
+          <label>Font<select id="pb-theme-font"><option>Arimo</option><option>Georgia</option><option>Arial</option></select></label>
+          <label>Jarak section<input id="pb-theme-gap" type="range" min="16" max="120" value="48"></label>
+        </section>
+      </aside>
+
+      <section class="pb-canvas-area">
+        <div id="pb-canvas-frame" class="pb-canvas-frame">
+          <div id="pb-canvas" class="pb-canvas" contenteditable="false"><div class="pb-empty-dropzone"><i class="fas fa-plus-circle"></i><strong>Seret blok ke sini</strong><span>atau pilih blok dari panel kiri</span></div></div>
+        </div>
+        <div id="pb-position-indicator" class="pb-position-indicator" aria-live="polite" hidden></div>
+      </section>
+    </main>
+
+    <div id="pb-insert-modal" class="pb-insert-overlay" aria-hidden="true" hidden>
+      <section class="pb-insert-dialog" role="dialog" aria-modal="true" aria-labelledby="pb-insert-title" tabindex="-1">
+        <header class="pb-insert-header">
+          <h2 id="pb-insert-title">Masukkan blok</h2>
+          <div class="pb-insert-header-actions">
+            <button type="button" data-pb-modal-expand aria-label="Perbesar modal" title="Perbesar"><i class="fas fa-expand-alt" aria-hidden="true"></i></button>
+            <button type="button" data-pb-modal-close aria-label="Tutup modal" title="Tutup"><i class="fas fa-times" aria-hidden="true"></i></button>
+          </div>
+        </header>
+        <div class="pb-insert-layout">
+          <aside class="pb-insert-sidebar">
+            <label class="pb-insert-search"><i class="fas fa-search" aria-hidden="true"></i><input id="pb-template-search" type="search" placeholder="Cari blok" autocomplete="off"></label>
+            <nav id="pb-template-categories" aria-label="Kategori blok">
+              <button type="button" data-pb-template-category="intro">Intro</button>
+              <button type="button" data-pb-template-category="columns">Kolom</button>
+              <button type="button" data-pb-template-category="content">Konten</button>
+              <button type="button" data-pb-template-category="image">Gambar</button>
+              <button type="button" data-pb-template-category="people">Orang</button>
+              <button type="button" data-pb-template-category="text">Teks</button>
+              <button type="button" data-pb-template-category="form">Kontak &amp; Formulir</button>
+              <button type="button" data-pb-template-category="social">Sosial</button>
+              <button type="button" data-pb-template-category="commerce">eCommerce</button>
+              <button type="button" data-pb-template-category="blog">Blog</button>
+              <button type="button" data-pb-template-category="event">Acara</button>
+              <button type="button" data-pb-template-category="appointment">Appointment</button>
+            </nav>
+          </aside>
+          <div id="pb-template-grid" class="pb-template-grid" aria-live="polite"></div>
+        </div>
+      </section>
+    </div>
+  </form>
+</body>
+</html>
