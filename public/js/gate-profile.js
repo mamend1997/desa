@@ -89,3 +89,51 @@ avatarInput?.addEventListener('change', () => {
   reader.onload = event => { avatarPreview.src = String(event.target?.result || avatarPreview.src); };
   reader.readAsDataURL(file);
 });
+
+const gateModuleSearch = document.querySelector('[data-gate-module-search]');
+const gateModuleCards = [...document.querySelectorAll('[data-gate-module-card]')];
+const gateMenuEmpty = document.querySelector('[data-gate-menu-empty]');
+
+function filterGateModules() {
+  const query = gateModuleSearch?.value.trim().toLowerCase() || '';
+  let visibleCount = 0;
+  gateModuleCards.forEach(card => {
+    const matches = card.dataset.moduleName?.toLowerCase().includes(query);
+    card.hidden = !matches;
+    if (matches) visibleCount += 1;
+  });
+  if (gateMenuEmpty) gateMenuEmpty.hidden = visibleCount !== 0;
+}
+
+gateModuleSearch?.addEventListener('input', filterGateModules);
+
+const gateThemeToggle = document.querySelector('[data-gate-theme-toggle]');
+const gateThemeIcon = document.querySelector('[data-gate-theme-icon]');
+
+function applyGateTheme(theme) {
+  const dark = theme === 'dark';
+  document.querySelector('.gate-menu-page')?.setAttribute('data-theme', dark ? 'dark' : 'light');
+  if (gateThemeToggle) {
+    gateThemeToggle.setAttribute('aria-pressed', dark ? 'true' : 'false');
+    gateThemeToggle.setAttribute('aria-label', dark ? 'Gunakan mode terang' : 'Gunakan mode gelap');
+    gateThemeToggle.setAttribute('title', dark ? 'Mode terang' : 'Mode gelap');
+  }
+  if (gateThemeIcon) {
+    gateThemeIcon.className = dark ? 'fas fa-sun' : 'fas fa-moon';
+  }
+}
+
+applyGateTheme(localStorage.getItem('gate-theme') || 'light');
+gateThemeToggle?.addEventListener('click', () => {
+  const nextTheme = document.querySelector('.gate-menu-page')?.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  localStorage.setItem('gate-theme', nextTheme);
+  applyGateTheme(nextTheme);
+});
+
+document.addEventListener('keydown', event => {
+  if ((event.key === '/' || ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k')) && gateModuleSearch) {
+    event.preventEvent?.();
+    event.preventDefault();
+    gateModuleSearch.focus();
+  }
+});

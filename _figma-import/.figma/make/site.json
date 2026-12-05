@@ -1,0 +1,10 @@
+{
+  "description": "Temukan dan akses enam layanan digital Desa Panyingkiran, mulai dari administrasi dan pajak hingga bantuan sosial, melalui satu dashboard yang praktis.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
